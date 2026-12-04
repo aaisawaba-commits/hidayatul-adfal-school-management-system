@@ -1,0 +1,686 @@
+import { createClient } from '@supabase/supabase-js';
+
+const SUPABASE_URL = 'https://kpendnweidrocsnrgjyg.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_KhLZTwN8RIqtxBvJaLjybw_57_12Ggb';
+
+export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  auth: {
+    autoRefreshToken: true,
+    persistSession: true,
+    detectSessionInUrl: true,
+  },
+});
+
+type ApiResponse<T = any> = { data: T };
+type AnyRow = Record<string, any>;
+
+const unwrap = <T,>(data: T, error: { message?: string } | null): T => {
+  if (error) throw new Error(error.message || 'Supabase request failed.');
+  return data;
+};
+
+const getCurrentUser = async () => {
+  const { data, error } = await supabase.auth.getUser();
+  if (error) throw error;
+  if (!data.user) throw new Error('Please sign in again.');
+  return data.user;
+};
+
+const mapStudent = (row: AnyRow) => ({
+  id: String(row.id),
+  admissionNo: row.admission_no || '',
+  fullName: row.full_name || '',
+  className: row.class_name || '',
+  gender: row.gender || '',
+  guardian: row.guardian || '',
+  phone: row.phone || '',
+  archivedAt: row.archived_at || null,
+});
+
+const mapResult = (row: AnyRow) => ({
+  id: String(row.id),
+  studentId: String(row.student_id),
+  studentName: row.student_name || '',
+  className: row.class_name || '',
+  subject: row.subject || '',
+  session: row.session || '',
+  term: row.term || '1st Term',
+  ca1: Number(row.ca1 || 0),
+  ca2: Number(row.ca2 || 0),
+  exam: Number(row.exam || 0),
+  total: Number(row.total || 0),
+  published: row.published === true,
+});
+
+const mapAssignment = (row: AnyRow) => ({
+  id: String(row.id),
+  userId: String(row.user_id),
+  email: row.email || '',
+  className: row.class_name || '',
+  subject: row.subject || '',
+  kind: row.kind || 'class',
+});
+
+const api = {
+  async get(path: string, config?: { params?: Record<string, any> }): Promise<ApiResponse> {
+    if (path === '/api/backup/export') {
+      const user = await getCurrentUser();
+      const { data: profile, error: profileError } = await supabase.from('profiles').select('role,is_active').eq('id', user.id).maybeSingle();
+      const owner = unwrap(profile, profileError);
+      if (!owner || owner.role !== 'owner' || owner.is_active !== true) throw new Error('Only an active School Owner can create or restore school backups.');
+      const names = ['school_classes', 'school_students', 'school_assignments', 'school_attendance', 'school_results', 'school_messages'];
+      const tables: Record<string, AnyRow[]> = {};
+      for (const name of names) {
+        const rows: AnyRow[] = [];
+        for (let start = 0; ; start += 1000) {
+          const { data, error } = await supabase
+            .from(name)
+            .select('*')
+            .order('id', { ascending: true })
+            .range(start, start + 999);
+          rows.push(...(unwrap(data, error) || []));
+          if (!data || data.length < 1000) break;
+        }
+        tables[name] = rows;
+      }
+
+      // Keep a staff directory snapshot for reference, but never export credentials
+      // or attempt to recreate Supabase Auth accounts during restore.
+      const staffDirectory: AnyRow[] = [];
+      for (let start = 0; ; start += 1000) {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('id,email,full_name,role,is_active,created_at')
+          .order('created_at', { ascending: true })
+          .range(start, start + 999);
+        staffDirectory.push(...(unwrap(data, error) || []));
+        if (!data || data.length < 1000) break;
+      }
+
+      const recordCounts = Object.fromEntries(
+        Object.entries(tables).map(([name, rows]) => [name, rows.length])
+      );
+      return {
+        data: {
+          format: 'hidayatul-adfal-school-backup',
+          version: 2,
+          createdAt: new Date().toISOString(),
+          tables,
+          staffDirectory,
+          recordCounts,
+          exclusions: [
+            'Supabase Auth accounts and passwords are not included.',
+            'Student portal attempt/rate-limit records are not included.',
+            'Staff directory entries are reference-only and are not recreated by Restore.',
+          ],
+        },
+      };
+    }
+
+    if (path === '/api/me') {
+      const user = await getCurrentUser();
+      const { data: profileData, error: profileError } = await supabase
+        .from('profiles')
+        .select('id,email,full_name,role,is_active')
+        .eq('id', user.id)
+        .maybeSingle();
+      const profile = unwrap(profileData, profileError);
+      return {
+        data: {
+          user: {
+            userId: user.id,
+            email: user.email || profile?.email || '',
+            name: profile?.full_name || user.user_metadata?.full_name || user.email || '',
+          },
+          role: profile?.is_active ? profile.role : null,
+        },
+      };
+    }
+
+    if (path === '/api/students') {
+      const { data, error } = await supabase
+        .from('school_students')
+        .select('*')
+        .is('archived_at', null)
+        .order('created_at', { ascending: false });
+      return { data: { items: (unwrap(data, error) || []).map(mapStudent) } };
+    }
+
+    if (path === '/api/students/archive') {
+      const { data, error } = await supabase
+        .from('school_students')
+        .select('*')
+        .not('archived_at', 'is', null)
+        .order('archived_at', { ascending: false });
+      return { data: { items: (unwrap(data, error) || []).map(mapStudent) } };
+    }
+
+    if (path === '/api/results') {
+      const { data, error } = await supabase
+        .from('school_results')
+        .select('*')
+        .order('created_at', { ascending: false });
+      return { data: { items: (unwrap(data, error) || []).map(mapResult) } };
+    }
+
+    if (path === '/api/classes') {
+      const { data, error } = await supabase
+        .from('school_classes')
+        .select('class_name')
+        .order('class_name');
+      return { data: { classes: (unwrap(data, error) || []).map((row: AnyRow) => row.class_name) } };
+    }
+
+    if (path === '/api/assignments') {
+      const { data, error } = await supabase
+        .from('school_assignments')
+        .select('id,user_id,email,class_name,subject,kind')
+        .order('created_at', { ascending: false });
+      return { data: { assignments: (unwrap(data, error) || []).map(mapAssignment) } };
+    }
+
+    if (path === '/api/team') {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id,email,full_name,role,is_active,created_at')
+        .order('created_at');
+      const members = (unwrap(data, error) || []).map((row: AnyRow) => ({
+        userId: String(row.id),
+        name: row.full_name || null,
+        email: row.email || null,
+        role: row.is_active ? row.role : 'inactive',
+      }));
+      return { data: { members } };
+    }
+
+    if (path === '/api/messages') {
+      const { data, error } = await supabase
+        .from('school_messages')
+        .select('id,sender,email,message,status,created_at')
+        .order('created_at', { ascending: false });
+      return {
+        data: {
+          messages: (unwrap(data, error) || []).map((row: AnyRow) => ({
+            id: String(row.id),
+            sender: row.sender || 'Staff',
+            email: row.email || '',
+            message: row.message || '',
+            status: row.status || 'Open',
+            createdAt: row.created_at,
+          })),
+        },
+      };
+    }
+
+    if (path === '/api/attendance/history') {
+      const className = String(config?.params?.className || 'all');
+      const fromDate = String(config?.params?.fromDate || '');
+      const toDate = String(config?.params?.toDate || '');
+      let query = supabase
+        .from('school_attendance')
+        .select('attendance_date,class_name,entries,updated_at')
+        .order('attendance_date', { ascending: false })
+        .order('class_name')
+        .limit(120);
+      if (className && className !== 'all') query = query.eq('class_name', className);
+      if (fromDate) query = query.gte('attendance_date', fromDate);
+      if (toDate) query = query.lte('attendance_date', toDate);
+      const { data, error } = await query;
+      const rows = unwrap(data, error) || [];
+      return {
+        data: {
+          items: rows.map((row: AnyRow) => ({
+            date: row.attendance_date,
+            className: row.class_name || '',
+            entries: Array.isArray(row.entries) ? row.entries : [],
+            updatedAt: row.updated_at || null,
+          })),
+        },
+      };
+    }
+
+    if (path === '/api/attendance') {
+      const date = String(config?.params?.date || '');
+      const className = String(config?.params?.className || '');
+      if (!date || !className) throw new Error('Choose a valid date and class.');
+      const [sheetResult, rosterResult] = await Promise.all([
+        supabase
+          .from('school_attendance')
+          .select('entries,updated_at')
+          .eq('attendance_date', date)
+          .eq('class_name', className)
+          .maybeSingle(),
+        supabase
+          .from('school_students')
+          .select('id,full_name,admission_no')
+          .eq('class_name', className)
+          .is('archived_at', null)
+          .order('full_name'),
+      ]);
+      const sheet = unwrap(sheetResult.data, sheetResult.error);
+      const roster = unwrap(rosterResult.data, rosterResult.error) || [];
+      return {
+        data: {
+          students: roster.map((row: AnyRow) => ({
+            studentId: String(row.id),
+            fullName: row.full_name || '',
+            admissionNo: row.admission_no || '',
+          })),
+          entries: sheet?.entries || [],
+          updatedAt: sheet?.updated_at || null,
+        },
+      };
+    }
+
+    if (path === '/api/supabase/migration-check') {
+      const tableNames = [
+        'profiles',
+        'school_classes',
+        'school_students',
+        'school_assignments',
+        'school_attendance',
+        'school_results',
+        'school_messages',
+      ] as const;
+      const tables = await Promise.all(tableNames.map(async name => {
+        const { count, error } = await supabase
+          .from(name)
+          .select('*', { count: 'exact', head: true });
+        return {
+          name,
+          ready: !error,
+          rows: error ? null : count || 0,
+          error: error?.message || null,
+        };
+      }));
+      const { data: profiles, error: profileError } = await supabase
+        .from('profiles')
+        .select('role,is_active');
+      const checkedProfiles = unwrap(profiles, profileError) || [];
+      return {
+        data: {
+          connected: tables.every(table => table.ready),
+          tables,
+          profiles: {
+            total: checkedProfiles.length,
+            activeOwners: checkedProfiles.filter((row: AnyRow) => row.role === 'owner' && row.is_active === true).length,
+          },
+        },
+      };
+    }
+
+    throw new Error('This Supabase read operation is not available: ' + path);
+  },
+
+  async post(path: string, body: AnyRow = {}): Promise<ApiResponse> {
+    if (path === '/api/backup/restore') {
+      const user = await getCurrentUser();
+      const { data: profile, error: profileError } = await supabase.from('profiles').select('role,is_active').eq('id', user.id).maybeSingle();
+      const owner = unwrap(profile, profileError);
+      if (!owner || owner.role !== 'owner' || owner.is_active !== true) throw new Error('Only an active School Owner can create or restore school backups.');
+      const backup = body.backup;
+      if (
+        backup?.format !== 'hidayatul-adfal-school-backup' ||
+        ![1, 2].includes(Number(backup?.version)) ||
+        !backup?.tables ||
+        typeof backup.tables !== 'object' ||
+        Array.isArray(backup.tables)
+      ) {
+        throw new Error('Unsupported or invalid school backup file. Choose a Hidayatul Adfal backup in version 1 or 2 format.');
+      }
+
+      const order = ['school_classes', 'school_students', 'school_assignments', 'school_attendance', 'school_results', 'school_messages'];
+      const allowed = new Set(order);
+      for (const name of Object.keys(backup.tables)) {
+        if (!allowed.has(name)) throw new Error('The backup contains an unsupported table: ' + name);
+      }
+
+      // Validate every table and row before the first database write. This prevents
+      // a malformed later table from leaving an avoidable half-restored backup.
+      const validated: Record<string, AnyRow[]> = {};
+      for (const name of order) {
+        const rows = backup.tables[name] ?? [];
+        if (!Array.isArray(rows)) throw new Error('Backup table ' + name + ' is not a valid record list.');
+        if (rows.length > 50000) throw new Error('Backup contains too many records in ' + name + '.');
+        validated[name] = rows.map((source: unknown, index: number) => {
+          if (!source || typeof source !== 'object' || Array.isArray(source)) {
+            throw new Error('Invalid record ' + (index + 1) + ' in backup table ' + name + '.');
+          }
+          const row = { ...(source as AnyRow) };
+          if (typeof row.id !== 'string' || !row.id.trim()) {
+            throw new Error('A record in ' + name + ' is missing its original ID.');
+          }
+          return row;
+        });
+      }
+
+      const counts: { name: string; count: number; skipped: number }[] = [];
+      let inserted = 0;
+      let skipped = 0;
+      for (const name of order) {
+        const rows = validated[name];
+        let tableInserted = 0;
+        let tableSkipped = 0;
+        for (const source of rows) {
+          const row = { ...source };
+          // Supabase calculates this generated column from the component marks.
+          if (name === 'school_results') delete row.total;
+          const { error } = await supabase.from(name).insert(row);
+          if (error) {
+            if (error.code === '23505' || error.code === '23503' || error.code === '42501') {
+              skipped++;
+              tableSkipped++;
+              continue;
+            }
+            throw new Error('Restore stopped at ' + name + ': ' + error.message + '. ' + inserted + ' record(s) were already added; rerun the same backup to continue safely.');
+          }
+          inserted++;
+          tableInserted++;
+        }
+        counts.push({ name, count: tableInserted, skipped: tableSkipped });
+      }
+      return {
+        data: {
+          inserted,
+          skipped,
+          tables: counts,
+          staffDirectoryReferenceOnly: Array.isArray(backup.staffDirectory) ? backup.staffDirectory.length : 0,
+          note: 'Existing records were not overwritten or deleted. Staff login accounts and passwords are not recreated; staff directory data in version 2 backups is reference-only.',
+        },
+      };
+    }
+
+    if (path === '/api/supabase/migrate-legacy-attendance') {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) throw new Error('Your session has expired. Sign in again.');
+      throw new Error('Historical attendance migration must be completed in the original school app before switching to GitHub Pages. This one-time AppDeploy data export is not available in the static version.');
+    }
+
+    if (path === '/api/students') {
+      const { data, error } = await supabase.rpc('school_register_student', {
+        p_full_name: body.fullName,
+        p_class_name: body.className,
+        p_gender: body.gender,
+        p_guardian: body.guardian || '',
+        p_phone: body.phone || '',
+      });
+      const row = unwrap(data, error);
+      return { data: { student: mapStudent(row as AnyRow) } };
+    }
+
+    if (path === '/api/results') {
+      const user = await getCurrentUser();
+      const { data, error } = await supabase
+        .from('school_results')
+        .insert({
+          student_id: body.studentId,
+          student_name: body.studentName,
+          class_name: body.className,
+          subject: body.subject,
+          session: body.session,
+          term: body.term || '1st Term',
+          ca1: Number(body.ca1),
+          ca2: Number(body.ca2),
+          exam: Number(body.exam),
+          created_by: user.id,
+        })
+        .select('*')
+        .single();
+      return { data: { result: mapResult(unwrap(data, error)) } };
+    }
+
+    if (path === '/api/team/invite') {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) throw new Error('Your session has expired. Sign in again.');
+
+      const { data, error } = await supabase.functions.invoke('staff-invite', { body: { ...body } });
+      if (error) throw new Error(error.message || 'Staff invitation failed.');
+      return { data };
+    }
+
+    if (path === '/api/classes') {
+      const className = String(body.className || '').trim();
+      const { data, error } = await supabase
+        .from('school_classes')
+        .insert({ class_name: className })
+        .select('id,class_name')
+        .single();
+      const row = unwrap(data, error);
+      return { data: { id: row.id, className: row.class_name } };
+    }
+
+    if (path === '/api/assignments') {
+      const userId = String(body.userId || '');
+      const className = String(body.className || '');
+      const kind = body.kind === 'subject' ? 'subject' : 'class';
+      const subject = kind === 'subject' ? String(body.subject || '').trim() : '';
+      if (!userId || !className || (kind === 'subject' && !subject)) {
+        throw new Error('Choose a staff member, class and subject when required.');
+      }
+      const { data: previous, error: previousError } = await supabase
+        .from('school_assignments')
+        .select('id')
+        .eq('class_name', className)
+        .eq('kind', kind)
+        .eq('subject', subject);
+      const oldRows = unwrap(previous, previousError) || [];
+      if (oldRows.length) {
+        const { error } = await supabase
+          .from('school_assignments')
+          .delete()
+          .in('id', oldRows.map((row: AnyRow) => row.id));
+        unwrap(null, error);
+      }
+      const { data, error } = await supabase
+        .from('school_assignments')
+        .insert({
+          user_id: userId,
+          email: String(body.email || ''),
+          class_name: className,
+          subject,
+          kind,
+        })
+        .select('id,user_id,email,class_name,subject,kind')
+        .single();
+      const row = unwrap(data, error);
+      return { data: { ...mapAssignment(row), replaced: oldRows.length > 0 } };
+    }
+
+    if (path === '/api/messages') {
+      const user = await getCurrentUser();
+      const { data, error } = await supabase
+        .from('school_messages')
+        .insert({
+          sender: user.user_metadata?.full_name || user.email || 'Staff',
+          email: user.email || '',
+          message: String(body.message || '').trim(),
+          created_by: user.id,
+          status: 'Open',
+        })
+        .select('id')
+        .single();
+      return { data: { id: unwrap(data, error).id, ok: true } };
+    }
+
+    const pinMatch = path.match(/^\/api\/students\/([^/]+)\/pin\/generate$/);
+    if (pinMatch) {
+      const studentId = decodeURIComponent(pinMatch[1]);
+      const { data: studentData, error: studentError } = await supabase
+        .from('school_students')
+        .select('full_name')
+        .eq('id', studentId)
+        .single();
+      const student = unwrap(studentData, studentError);
+      let token = '';
+      let saved = false;
+      for (let attempt = 0; attempt < 5 && !saved; attempt++) {
+        token = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
+        const { error } = await supabase.rpc('school_set_student_pin', {
+          p_student_id: studentId,
+          p_pin: token,
+        });
+        if (!error) {
+          saved = true;
+        } else if (error.code !== '23505') {
+          throw new Error(error.message);
+        }
+      }
+      if (!saved) throw new Error('A unique six-digit token could not be generated. Please try again.');
+      return { data: { ok: true, token, student: { fullName: student.full_name } } };
+    }
+
+    const roleMatch = path.match(/^\/api\/team\/([^/]+)\/role$/);
+    if (roleMatch) {
+      const userId = decodeURIComponent(roleMatch[1]);
+      const { error } = await supabase.rpc('school_set_staff_role', {
+        p_user_id: userId,
+        p_role: body.role,
+      });
+      unwrap(null, error);
+      return { data: { ok: true, role: body.role } };
+    }
+
+    if (path === '/api/public/results') {
+      const { data, error } = await supabase.rpc('school_lookup_student_result', {
+        p_admission_no: String(body.admissionNo || ''),
+        p_pin: String(body.pin || ''),
+        p_session: String(body.session || ''),
+        p_term: String(body.term || ''),
+      });
+      const result = unwrap(data, error) as AnyRow;
+      if (!result?.ok) throw new Error(result?.error || 'Admission number or PIN is incorrect.');
+      return { data: result };
+    }
+
+    if (path === '/api/exams/publish') {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) throw new Error('Your session has expired. Sign in again.');
+      const session = String(body.session || ''), term = String(body.term || '1st Term');
+      const { data: profile, error: profileError } = await supabase.from('profiles').select('role,is_active').eq('id', (await getCurrentUser()).id).maybeSingle();
+      const actor = unwrap(profile, profileError);
+      if (!actor?.is_active) throw new Error('Your school account is inactive.');
+      const role = String(actor.role || '');
+      const schoolWideManager = ['owner', 'principal', 'headmaster'].includes(role);
+      const section = role === 'exam_officer_primary' || role === 'headmaster_primary' ? 'primary' : role === 'exam_officer_junior' || role === 'principal_junior' ? 'junior' : role === 'exam_officer' || role === 'exam_officer_senior' || role === 'principal_senior' ? 'senior' : '';
+      if (!schoolWideManager && !section) throw new Error('Only an Exam Officer or authorized school management can publish results.');
+      const { data: rows, error: queryError } = await supabase.from('school_results').select('id,class_name,published').eq('session', session).eq('term', term);
+      const list = unwrap(rows, queryError) || [];
+      const belongs = (name: string) => { const n=String(name||'').trim().toLowerCase(); return section==='primary' ? n.startsWith('primary')||n.startsWith('pri') : section==='junior' ? n.startsWith('js')||n.startsWith('jss')||n.startsWith('junior') : n.startsWith('ss')||n.startsWith('senior'); };
+      const ids=list.filter((row:AnyRow)=>row.published!==true&&(schoolWideManager||belongs(row.class_name))).map((row:AnyRow)=>row.id);
+      for(let i=0;i<ids.length;i+=200){const {error}=await supabase.from('school_results').update({published:true}).in('id',ids.slice(i,i+200));unwrap(null,error);}
+      return {data:{published:ids.length,session,term,section:schoolWideManager?'all':section}};
+    }
+
+    throw new Error('This Supabase write operation is not available: ' + path);
+  },
+
+  async put(path: string, body: AnyRow = {}): Promise<ApiResponse> {
+    const resultMatch = path.match(/^\/api\/results\/([^/]+)$/);
+    if (resultMatch) {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) throw new Error('Your session has expired. Sign in again.');
+      const ca1=Number(body.ca1),ca2=Number(body.ca2),exam=Number(body.exam);
+      if (![ca1,ca2,exam].every(Number.isFinite)||ca1<0||ca1>20||ca2<0||ca2>20||exam<0||exam>60) throw new Error('Enter valid marks: CA1 and CA2 must be 0–20, Exam must be 0–60.');
+      const {data,error}=await supabase.from('school_results').update({ca1,ca2,exam}).eq('id',decodeURIComponent(resultMatch[1])).select('*').single();
+      return {data:{result:mapResult(unwrap(data,error) as AnyRow)}};
+    }
+
+    const restoreMatch = path.match(/^\/api\/students\/([^/]+)\/restore$/);
+    if (restoreMatch) {
+      const { data, error } = await supabase
+        .from('school_students')
+        .update({ archived_at: null })
+        .eq('id', decodeURIComponent(restoreMatch[1]))
+        .select('*')
+        .single();
+      return { data: { student: mapStudent(unwrap(data, error)) } };
+    }
+
+    const studentMatch = path.match(/^\/api\/students\/([^/]+)$/);
+    if (studentMatch) {
+      const studentId = decodeURIComponent(studentMatch[1]);
+      const { data, error } = await supabase
+        .from('school_students')
+        .update({
+          full_name: String(body.fullName || '').trim(),
+          class_name: String(body.className || '').trim(),
+          gender: body.gender,
+          guardian: String(body.guardian || ''),
+          phone: String(body.phone || ''),
+        })
+        .eq('id', studentId)
+        .select('*')
+        .single();
+      return { data: { student: mapStudent(unwrap(data, error)) } };
+    }
+
+    if (path === '/api/attendance') {
+      const user = await getCurrentUser();
+      const { data, error } = await supabase
+        .from('school_attendance')
+        .upsert({
+          attendance_date: body.date,
+          class_name: body.className,
+          entries: body.entries || [],
+          updated_by: user.id,
+          updated_at: new Date().toISOString(),
+        }, { onConflict: 'attendance_date,class_name' })
+        .select('updated_at')
+        .single();
+      return { data: { ok: true, updatedAt: unwrap(data, error).updated_at } };
+    }
+
+    throw new Error('This Supabase update operation is not available: ' + path);
+  },
+
+  async delete(path: string): Promise<ApiResponse> {
+    const studentMatch = path.match(/^\/api\/students\/([^/]+)$/);
+    if (studentMatch) {
+      const { error } = await supabase
+        .from('school_students')
+        .update({ archived_at: new Date().toISOString() })
+        .eq('id', decodeURIComponent(studentMatch[1]));
+      return { data: unwrap({ ok: true }, error) };
+    }
+
+    const assignmentMatch = path.match(/^\/api\/assignments\/([^/]+)$/);
+    if (assignmentMatch) {
+      const { error } = await supabase
+        .from('school_assignments')
+        .delete()
+        .eq('id', decodeURIComponent(assignmentMatch[1]));
+      return { data: unwrap({ ok: true }, error) };
+    }
+
+    const teamMatch = path.match(/^\/api\/team\/([^/]+)$/);
+    if (teamMatch) {
+      const userId = decodeURIComponent(teamMatch[1]);
+      const { data: actorData, error: actorError } = await supabase.auth.getUser();
+      const actor = unwrap(actorData, actorError).user;
+      if (!actor || actor.id === userId) throw new Error('You cannot deactivate your own account.');
+      const { data: actorProfile, error: actorProfileError } = await supabase
+        .from('profiles')
+        .select('role,is_active')
+        .eq('id', actor.id)
+        .maybeSingle();
+      const activeRole = unwrap(actorProfile, actorProfileError);
+      if (!activeRole?.is_active || !['owner', 'principal', 'headmaster', 'principal_junior', 'principal_senior', 'headmaster_primary'].includes(activeRole.role)) {
+        throw new Error('Only authorized school management can deactivate staff accounts.');
+      }
+      const { error } = await supabase.rpc('school_deactivate_staff', { p_user_id: userId });
+      return { data: { ok: true, deactivated: unwrap(true, error) } };
+    }
+
+    throw new Error('This Supabase delete operation is not available: ' + path);
+  },
+};
+
+export { api };
