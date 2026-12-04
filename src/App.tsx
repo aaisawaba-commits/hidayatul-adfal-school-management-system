@@ -1,0 +1,2494 @@
+import { useEffect, useMemo, useState } from 'react';
+import { api, supabase } from './supabase';
+import {
+  Activity,
+  ArrowDownRight,
+  ArrowUpRight,
+  BookOpen,
+  CalendarCheck,
+  Check,
+  ChevronDown,
+  ClipboardList,
+  GraduationCap,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Plus,
+  Search,
+  ShieldCheck,
+  Users,
+  X,
+  ChartNoAxesCombined,
+  UserPlus,
+  School,
+  Bell,
+  Archive,
+  RotateCcw,
+  Clock3,
+  Download,
+  FileSpreadsheet,
+  Sparkles,
+  Database,
+  Upload,
+  DownloadCloud,
+} from 'lucide-react';
+import { Copy } from 'lucide-react';
+
+type User = { userId: string; email?: string; name?: string };
+type Student = {
+  id: string;
+  admissionNo: string;
+  fullName: string;
+  className: string;
+  gender: string;
+  guardian: string;
+  phone: string;
+  archivedAt: string | null;
+};
+type Entry = {
+  studentId: string;
+  fullName: string;
+  admissionNo: string;
+  status: 'Present' | 'Absent' | 'Late';
+};
+type AttendanceHistoryRecord = {
+  date: string;
+  className: string;
+  entries: Entry[];
+  updatedAt: string | null;
+};
+type Result = {
+  id: string;
+  studentId: string;
+  studentName: string;
+  className: string;
+  subject: string;
+  session: string;
+  term: string;
+  ca1: number;
+  ca2: number;
+  exam: number;
+  total: number;
+};
+type Me = { role: string | null; user: User };
+const gradeFor = (score: number) => {
+  if (score >= 70) return 'A';
+  if (score >= 60) return 'B';
+  if (score >= 50) return 'C';
+  if (score >= 45) return 'D';
+  if (score >= 40) return 'E';
+  return 'F';
+};
+const teacherRemarkFor = (score: number) => {
+  if (score >= 70) return 'Excellent performance. Keep it up.';
+  if (score >= 60) return 'Very good performance. Work harder.';
+  if (score >= 50) return 'Good effort. Aim higher.';
+  if (score >= 45) return 'Fair performance. More effort is needed.';
+  if (score >= 40) return 'Pass. Give more attention to your studies.';
+  return 'Needs serious improvement. Please work harder.';
+};
+const principalRemarkFor = (score: number) => {
+  if (score >= 70) return 'Promoted. Outstanding result.';
+  if (score >= 60) return 'Promoted. Very satisfactory.';
+  if (score >= 50) return 'Promoted. Satisfactory progress.';
+  if (score >= 40) return 'Promoted. Must improve next term.';
+  return 'Requires close academic support and monitoring.';
+};
+const classes = [
+  'Primary 1',
+  'Primary 2',
+  'Primary 3',
+  'Primary 4',
+  'Primary 5',
+  'Primary 6',
+  'JS1',
+  'JS2A',
+  'JS2B',
+  'JS3',
+  'JS3B',
+  'SS1A',
+  'SS1B',
+  'SS2A',
+  'SS2B',
+  'SS3A',
+  'SS3B',
+];
+const nav = [
+  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'students', label: 'Students', icon: Users },
+  { id: 'attendance', label: 'Attendance', icon: CalendarCheck },
+  { id: 'results', label: 'Results & scores', icon: ChartNoAxesCombined },
+  { id: 'team', label: 'Staff & teachers', icon: ShieldCheck },
+  { id: 'classes', label: 'Classes & assignments', icon: School },
+  { id: 'exam', label: 'Exam officer', icon: ClipboardList },
+  { id: 'messages', label: 'Staff messages', icon: Bell },
+  { id: 'student-portal', label: 'Student result portal', icon: GraduationCap },
+  { id: 'backup', label: 'Backup & restore', icon: Database },
+];
+
+const globalSchoolManagers = ['owner', 'principal', 'headmaster'];
+const sectionLeadershipRoles = ['principal_junior', 'principal_senior', 'headmaster_primary'];
+const examOfficerRoles = ['exam_officer_primary', 'exam_officer_junior', 'exam_officer', 'exam_officer_senior'];
+const admissionOfficerRoles = ['admission_officer_primary', 'admission_officer_junior', 'admission_officer_senior'];
+const admissionSectionForRole = (role: string | null | undefined) => role === 'admission_officer_primary' ? 'primary' : role === 'admission_officer_junior' ? 'junior' : role === 'admission_officer_senior' ? 'senior' : '';
+const admissionSectionForClassName = (className: string) => {
+  const value = String(className || '').trim().toLowerCase();
+  if (value.startsWith('primary') || value.startsWith('pri')) return 'primary';
+  if (value.startsWith('js') || value.startsWith('jss') || value.startsWith('junior')) return 'junior';
+  if (value.startsWith('ss') || value.startsWith('senior')) return 'senior';
+  return '';
+};
+const isManagementRole = (role: string | null | undefined) =>
+  Boolean(role && [...globalSchoolManagers, ...sectionLeadershipRoles].includes(role));
+const managementSectionForRole = (role: string | null | undefined) =>
+  role === 'principal_junior' ? 'junior'
+    : role === 'principal_senior' ? 'senior'
+      : role === 'headmaster_primary' ? 'primary' : '';
+const roleLabelFor = (role: string) => ({
+  owner: 'School Owner',
+  principal: 'Principal · Legacy school-wide access',
+  headmaster: 'Headmaster · Legacy school-wide access',
+  principal_junior: 'Principal Junior',
+  principal_senior: 'Principal Senior',
+  headmaster_primary: 'Headmaster · Primary',
+  exam_officer_primary: 'Exam Officer · Primary',
+  exam_officer_junior: 'Exam Officer · Junior',
+  exam_officer: 'Exam Officer · Senior',
+  exam_officer_senior: 'Exam Officer · Senior',
+  admission_officer_primary: 'Admission Officer · Primary',
+  admission_officer_junior: 'Admission Officer · Junior',
+  admission_officer_senior: 'Admission Officer · Senior',
+  teacher: 'Teacher',
+  inactive: 'Inactive',
+} as Record<string, string>)[role] || role.replaceAll('_', ' ');
+const staffRoleOptionsFor = (actorRole: string | null) => {
+  const allOptions = [
+    { value: 'principal_junior', label: 'Principal Junior' },
+    { value: 'principal_senior', label: 'Principal Senior' },
+    { value: 'headmaster_primary', label: 'Headmaster · Primary' },
+    { value: 'exam_officer_primary', label: 'Exam Officer · Primary' },
+    { value: 'exam_officer_junior', label: 'Exam Officer · Junior' },
+    { value: 'exam_officer', label: 'Exam Officer · Senior' },
+    { value: 'admission_officer_primary', label: 'Admission Officer · Primary' },
+    { value: 'admission_officer_junior', label: 'Admission Officer · Junior' },
+    { value: 'admission_officer_senior', label: 'Admission Officer · Senior' },
+    { value: 'teacher', label: 'Teacher' },
+  ];
+  if (globalSchoolManagers.includes(actorRole || '')) return allOptions;
+  const section = managementSectionForRole(actorRole);
+  if (!section) return [{ value: 'teacher', label: 'Teacher' }];
+  return allOptions.filter(option =>
+    option.value === 'teacher' ||
+    (section === 'junior' && ['exam_officer_junior', 'admission_officer_junior'].includes(option.value)) ||
+    (section === 'senior' && ['exam_officer', 'admission_officer_senior'].includes(option.value)) ||
+    (section === 'primary' && ['exam_officer_primary', 'admission_officer_primary'].includes(option.value))
+  );
+};
+
+function App() {
+  const [user, setUser] = useState<User | null>(null);
+  const [role, setRole] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const [tab, setTab] = useState('overview');
+  const [mobileNav, setMobileNav] = useState(false);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [archivedStudents, setArchivedStudents] = useState<Student[]>([]);
+  const [showArchivedStudents, setShowArchivedStudents] = useState(false);
+  const [results, setResults] = useState<Result[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [errorText, setErrorText] = useState('');
+  const [query, setQuery] = useState('');
+  const [studentForm, setStudentForm] = useState({
+    fullName: '',
+    className: 'JS1',
+    gender: 'Male',
+    guardian: '',
+    phone: '',
+  });
+  const [editingStudentId, setEditingStudentId] = useState<string | null>(null);
+  const [attendanceDate, setAttendanceDate] = useState(
+    new Date().toISOString().slice(0, 10)
+  );
+  const [attendanceClass, setAttendanceClass] = useState('');
+  const [attendance, setAttendance] = useState<Entry[]>([]);
+  const [attendanceHistory, setAttendanceHistory] = useState<AttendanceHistoryRecord[]>([]);
+  const [attendanceHistoryClass, setAttendanceHistoryClass] = useState('all');
+  const [attendanceHistoryFrom, setAttendanceHistoryFrom] = useState('');
+  const [attendanceHistoryTo, setAttendanceHistoryTo] = useState('');
+  const [attendanceHistoryLoading, setAttendanceHistoryLoading] = useState(false);
+  const [selectedAttendanceHistory, setSelectedAttendanceHistory] = useState<AttendanceHistoryRecord | null>(null);
+  const [legacyAttendanceFrom, setLegacyAttendanceFrom] = useState('');
+  const [legacyAttendanceTo, setLegacyAttendanceTo] = useState('');
+  const [legacyAttendanceClass, setLegacyAttendanceClass] = useState('all');
+  const [legacyAttendanceBusy, setLegacyAttendanceBusy] = useState(false);
+  const [legacyAttendanceResult, setLegacyAttendanceResult] = useState<any>(null);
+  const [resultForm, setResultForm] = useState({
+    studentId: '',
+    subject: '',
+    session: '2026/2027',
+    term: '1st Term',
+    ca1: '0',
+    ca2: '0',
+    exam: '0',
+  });
+  const [editingResultId, setEditingResultId] = useState<string | null>(null);
+  const [inviteForm, setInviteForm] = useState({ fullName: '', email: '', role: 'teacher' });
+  const [team, setTeam] = useState<
+    {
+      userId: string;
+      name: string | null;
+      email: string | null;
+      role: string;
+    }[]
+  >([]);
+
+  const [classList, setClassList] = useState<string[]>(classes);
+  const [newClass, setNewClass] = useState('');
+  const [assignments, setAssignments] = useState<any[]>([]);
+  const [assignmentForm, setAssignmentForm] = useState({ userId: '', email: '', className: 'JS1', subject: '', kind: 'class' });
+  const [messageText, setMessageText] = useState('');
+  const [messages, setMessages] = useState<any[]>([]);
+  const [portalStudent, setPortalStudent] = useState({ admissionNo: '', pin: '' });
+  const [portalResults, setPortalResults] = useState<any>(null);
+  const [publicPortalResult, setPublicPortalResult] = useState<any>(null);
+  const [publicPortalError, setPublicPortalError] = useState('');
+  const [publicPortalForm, setPublicPortalForm] = useState({ admissionNo: '', pin: '' });
+  const [pinStudentId, setPinStudentId] = useState('');
+  const [pinValue, setPinValue] = useState('');
+  const [pinStudentDetails, setPinStudentDetails] = useState<{ fullName: string; admissionNo: string } | null>(null);
+  const [showPinModal, setShowPinModal] = useState(false);
+  const [pinCopied, setPinCopied] = useState(false);
+  const [publishSession, setPublishSession] = useState('2026/2027');
+  const [publishTerm, setPublishTerm] = useState('1st Term');
+  const [reportStudentId, setReportStudentId] = useState('');
+  const [reportSession, setReportSession] = useState('2026/2027');
+  const [reportTerm, setReportTerm] = useState('1st Term');
+  const [supabaseCheck, setSupabaseCheck] = useState<any>(null);
+  const [checkingSupabase, setCheckingSupabase] = useState(false);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [restoreBusy, setRestoreBusy] = useState(false);
+  const [backupReport, setBackupReport] = useState<any>(null);
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [passwordRecovery, setPasswordRecovery] = useState(
+    () => new URLSearchParams(window.location.search).get('auth') === 'recovery'
+  );
+  const [recoverySessionReady, setRecoverySessionReady] = useState(false);
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [passwordResetRequested, setPasswordResetRequested] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [passwordResetNotice, setPasswordResetNotice] = useState('');
+  const [inviteName, setInviteName] = useState('');
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [invitePassword, setInvitePassword] = useState('');
+  const [inviteMessage, setInviteMessage] = useState('');
+  const [inviteLink, setInviteLink] = useState('');
+  const inviteCode = new URLSearchParams(window.location.search).get('invite_code') || new URLSearchParams(window.location.hash.split('?')[1] || '').get('invite_code') || '';
+
+  const flash = (message: string) => {
+    setNotice(message);
+    window.setTimeout(() => setNotice(''), 3200);
+  };
+  const fail = (err: unknown) =>
+    setErrorText(
+      err instanceof Error
+        ? err.message
+        : 'Something went wrong. Please try again.'
+    );
+  const downloadSchoolBackup = async () => {
+    setBackupBusy(true);
+    setErrorText('');
+    setBackupReport(null);
+    try {
+      const { data } = await api.get('/api/backup/export');
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'hidayatul-adfal-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setBackupReport({ title: 'Backup prepared successfully', message: 'Your version ' + data.version + ' backup has been downloaded. It includes a staff directory reference (' + (data.staffDirectory?.length || 0) + ' staff record(s)); login accounts and passwords are not included. Store the file securely.', tables: Object.entries(data.tables || {}).map(([name, rows]:any) => ({ name, count: rows.length })) });
+      flash('School backup downloaded successfully.');
+    } catch (err) { fail(err); } finally { setBackupBusy(false); }
+  };
+  const restoreSchoolBackup = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setErrorText('');
+    setBackupReport(null);
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (parsed?.format !== 'hidayatul-adfal-school-backup' || ![1, 2].includes(Number(parsed?.version)) || !parsed?.tables || typeof parsed.tables !== 'object' || Array.isArray(parsed.tables)) throw new Error('This file is not a supported Hidayatul Adfal backup (version 1 or 2).');
+      const preview = Object.entries(parsed.tables).map(([name, rows]:any) => name + ': ' + (Array.isArray(rows) ? rows.length : 0) + ' record(s)').join('\\n');
+      if (!window.confirm('Restore records from ' + file.name + '?\\n\\n' + preview + '\\n\\nOnly missing records will be added. Existing records will not be overwritten or deleted.')) return;
+      setRestoreBusy(true);
+      const { data } = await api.post('/api/backup/restore', { backup: parsed });
+      setBackupReport({ title: 'Restore finished', message: 'Added ' + data.inserted + ' record(s); skipped ' + data.skipped + ' record(s). Review the table details below.', tables: data.tables || [] });
+      await loadCore(role);
+      flash('Backup restore finished. Added ' + data.inserted + ' record(s).');
+    } catch (err) { fail(err); } finally { setRestoreBusy(false); }
+  };
+
+  const checkSupabaseConnection = async () => {
+    setCheckingSupabase(true);
+    setErrorText('');
+    try {
+      const { data } = await api.get('/api/supabase/migration-check');
+      setSupabaseCheck(data);
+      if (data.connected && data.profiles?.activeOwners > 0) {
+        flash('Supabase connection and Owner profile verified.');
+      } else if (data.connected) {
+        setErrorText('Supabase tables are reachable, but no active Owner profile was found. Check the Owner role in public.profiles.');
+      } else {
+        setErrorText('Supabase diagnostic finished. Review the detailed error messages below the button.');
+      }
+    } catch (err) {
+      fail(err);
+    } finally {
+      setCheckingSupabase(false);
+    }
+  };
+  const loadCore = async (activeRole: string | null = role) => {
+    const [s, archived, r, c, a] = await Promise.all([
+      api.get('/api/students'),
+      api.get('/api/students/archive'),
+      activeRole?.startsWith('admission_officer_') ? Promise.resolve({ data: { items: [] } }) : api.get('/api/results'),
+      api.get('/api/classes'),
+      api.get('/api/assignments'),
+    ]);
+    setStudents(s.data.items || []);
+    setArchivedStudents(archived.data.items || []);
+    setResults(r.data.items || []);
+    setClassList(c.data.classes || []);
+    setAssignments(a.data.assignments || []);
+    if (activeRole === 'teacher') {
+      const teacherAssignments = a.data.assignments || [];
+      const classAssignments = teacherAssignments.filter((x: any) => x.className && x.kind === 'class');
+      const classAssignment = classAssignments[0];
+      setAttendanceClass(classAssignment?.className || '');
+      if (classAssignment) {
+        setStudentForm(prev => ({ ...prev, className: classAssignment.className }));
+      }
+    } else if (isManagementRole(activeRole)) {
+      const accessibleClasses = c.data.classes || [];
+      setAttendanceClass(accessibleClasses[0] || '');
+      if (accessibleClasses[0]) {
+        setStudentForm(prev => ({ ...prev, className: accessibleClasses[0] }));
+      }
+      const subjectAssignment = (a.data.assignments || []).find((x: any) => x.kind === 'subject');
+      if (subjectAssignment) setResultForm(prev => ({ ...prev, subject: subjectAssignment.subject }));
+    } else if (admissionOfficerRoles.includes(activeRole || '')) {
+      const sectionClasses = (c.data.classes || []).filter((className: string) => admissionSectionForClassName(className) === admissionSectionForRole(activeRole));
+      setStudentForm(prev => ({ ...prev, className: sectionClasses[0] || studentClassOptions[0] || 'JS1' }));
+      setShowArchivedStudents(false);
+      setTab('students');
+    }
+  };
+  const refreshAttendance = async (
+    date = attendanceDate,
+    className = attendanceClass
+  ) => {
+    const { data } = await api.get('/api/attendance', {
+      params: { date, className },
+    });
+    const saved: Entry[] = data.entries || [];
+    const roster: Student[] = (data.students || []).map((student: any) => ({ id: student.studentId, fullName: student.fullName, admissionNo: student.admissionNo, className, gender: '', guardian: '', phone: '' }));
+    const savedById = new Map(saved.map(entry => [entry.studentId, entry]));
+    setAttendance(
+      roster.map(
+        student =>
+          savedById.get(student.id) || {
+            studentId: student.id,
+            fullName: student.fullName,
+            admissionNo: student.admissionNo,
+            status: 'Present' as const,
+          }
+      )
+    );
+  };
+  const loadAttendanceHistory = async () => {
+    const { data } = await api.get('/api/attendance/history', {
+      params: {
+        className: attendanceHistoryClass,
+        fromDate: attendanceHistoryFrom,
+        toDate: attendanceHistoryTo,
+      },
+    });
+    setAttendanceHistory(data.items || []);
+  };
+  const migrateLegacyAttendance = async () => {
+    setErrorText('');
+    setLegacyAttendanceResult(null);
+    if (!legacyAttendanceFrom || !legacyAttendanceTo) {
+      setErrorText('Choose the start date and end date for the old attendance records.');
+      return;
+    }
+    const start = new Date(legacyAttendanceFrom + 'T00:00:00');
+    const end = new Date(legacyAttendanceTo + 'T00:00:00');
+    const days = Math.floor((end.getTime() - start.getTime()) / 86400000) + 1;
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || days < 1) {
+      setErrorText('Choose a valid date range.');
+      return;
+    }
+    if (days > 31) {
+      setErrorText('Choose 31 days or fewer. Import one month at a time.');
+      return;
+    }
+    const classLabel = legacyAttendanceClass === 'all' ? 'all classes' : legacyAttendanceClass;
+    if (!window.confirm('Copy old attendance for ' + classLabel + ' from ' + legacyAttendanceFrom + ' to ' + legacyAttendanceTo + '? Existing Supabase attendance sheets will not be overwritten.')) return;
+    setLegacyAttendanceBusy(true);
+    try {
+      const { data } = await api.post('/api/supabase/migrate-legacy-attendance', {
+        fromDate: legacyAttendanceFrom,
+        toDate: legacyAttendanceTo,
+        className: legacyAttendanceClass,
+      });
+      setLegacyAttendanceResult(data);
+      await loadAttendanceHistory();
+      flash('Legacy attendance scan completed. Imported ' + Number(data.imported || 0) + ' record(s).');
+    } catch (err) {
+      fail(err);
+    } finally {
+      setLegacyAttendanceBusy(false);
+    }
+  };
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        if (passwordRecovery) {
+          const { data: recoveryData, error: recoveryError } = await supabase.auth.getSession();
+          if (recoveryError) throw recoveryError;
+          if (!recoveryData.session) {
+            setErrorText('This password reset link is invalid or has expired. Return to sign in and request a new link.');
+          } else {
+            setRecoverySessionReady(true);
+            setLoginEmail(recoveryData.session.user.email || '');
+          }
+          return;
+        }
+        const { data: authData, error: authError } = await supabase.auth.getUser();
+        if (authError) throw authError;
+        const current = authData.user;
+        if (!active) return;
+        const currentUser = current
+          ? {
+              userId: current.id,
+              email: current.email || '',
+              name: current.user_metadata?.full_name || current.user_metadata?.name || current.email || '',
+            }
+          : null;
+        setUser(currentUser);
+        if (currentUser) {
+          const { data } = await api.get('/api/me');
+          if (!active) return;
+          setUser(data.user || currentUser);
+          setRole(data.role);
+          if (data.role) {
+            await loadCore(data.role);
+            if (!active) return;
+          }
+        }
+      } catch (err) {
+        if (active) fail(err);
+      } finally {
+        if (active) setReady(true);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (user && role && attendanceClass && attendanceClasses.includes(attendanceClass)) {
+      refreshAttendance().catch(err => { setAttendance([]); fail(err); });
+    } else if (role && (!attendanceClass || !attendanceClasses.includes(attendanceClass))) {
+      setAttendance([]);
+    }
+  }, [students, attendanceDate, attendanceClass, user, role, assignments]);
+  const filteredStudents = useMemo(
+    () =>
+      (showArchivedStudents ? archivedStudents : students).filter(s =>
+        (!admissionOfficerRoles.includes(role || '') || admissionSectionForClassName(s.className) === admissionSectionForRole(role)) &&
+        (s.fullName + ' ' + s.admissionNo + ' ' + s.className)
+          .toLowerCase()
+          .includes(query.toLowerCase())
+      ),
+    [students, archivedStudents, showArchivedStudents, query, role]
+  );
+  const attendanceClasses = role === 'teacher'
+    ? [...new Set(assignments.filter(a => a.className && a.kind === 'class').map(a => String(a.className).trim()).filter(Boolean))]
+    : classList;
+  const studentClassOptions = (classList.length ? classList : classes).filter(className =>
+    !admissionOfficerRoles.includes(role || '') || admissionSectionForClassName(className) === admissionSectionForRole(role)
+  );
+  const defaultStudentClass = role === 'teacher'
+    ? (assignments.find(a => a.kind === 'class')?.className || studentForm.className)
+    : admissionOfficerRoles.includes(role || '') ? (studentClassOptions[0] || 'JS1') : 'JS1';
+  useEffect(() => {
+    if (tab !== 'attendance' || !user || !role) return;
+    setAttendanceHistoryLoading(true);
+    setSelectedAttendanceHistory(null);
+    loadAttendanceHistory()
+      .catch(fail)
+      .finally(() => setAttendanceHistoryLoading(false));
+  }, [tab, user, role, attendanceHistoryClass, attendanceHistoryFrom, attendanceHistoryTo]);
+  const presentCount = attendance.filter(a => a.status === 'Present').length;
+  const absentCount = attendance.filter(a => a.status === 'Absent').length;
+  const totalScore =
+    Number(resultForm.ca1 || 0) +
+    Number(resultForm.ca2 || 0) +
+    Number(resultForm.exam || 0);
+  const selectedStudent = students.find(s => s.id === resultForm.studentId);
+  const reportStudent = students.find(s => s.id === reportStudentId);
+  const reportRows = results.filter(r =>
+    r.studentId === reportStudentId &&
+    r.session === reportSession &&
+    (r.term || '1st Term') === reportTerm
+  );
+  const reportTotal = reportRows.reduce((sum, r) => sum + r.total, 0);
+  const reportAverage = reportRows.length ? reportTotal / reportRows.length : 0;
+  const classTotals = new Map<string, number>();
+  results.filter(r =>
+    r.session === reportSession &&
+    (r.term || '1st Term') === reportTerm &&
+    r.className === reportStudent?.className
+  ).forEach(r => classTotals.set(r.studentId, (classTotals.get(r.studentId) || 0) + r.total));
+  const classSubjectCounts = new Map<string, number>();
+  results.filter(r =>
+    r.session === reportSession &&
+    (r.term || '1st Term') === reportTerm &&
+    r.className === reportStudent?.className
+  ).forEach(r => classSubjectCounts.set(r.studentId, (classSubjectCounts.get(r.studentId) || 0) + 1));
+  const rankedStudents = [...classTotals.entries()]
+    .map(([studentId, total]) => ({ studentId, average: total / (classSubjectCounts.get(studentId) || 1) }))
+    .sort((a, b) => b.average - a.average);
+  const reportPosition = reportStudentId ? (rankedStudents.findIndex(x => x.studentId === reportStudentId) + 1) : 0;
+  const printReport = () => window.print();
+
+  const requestPasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const email = loginEmail.trim().toLowerCase();
+    if (!email) {
+      setErrorText('Enter your staff email address first.');
+      return;
+    }
+    setBusy(true);
+    setErrorText('');
+    setPasswordResetRequested(false);
+    try {
+      const redirectUrl = new URL(window.location.href);
+      redirectUrl.search = '?auth=recovery';
+      redirectUrl.hash = '';
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: redirectUrl.toString(),
+      });
+      if (error) throw error;
+      setPasswordResetRequested(true);
+    } catch (err) {
+      fail(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const completePasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorText('');
+    if (newPassword.length < 8) {
+      setErrorText('Use a new password with at least 8 characters.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setErrorText('The two passwords do not match.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (!sessionData.session || !recoverySessionReady) {
+        throw new Error('Your reset session is no longer valid. Request a new password reset link.');
+      }
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+      if (updateError) throw updateError;
+      const email = sessionData.session.user.email || loginEmail;
+      await supabase.auth.signOut();
+      setUser(null);
+      setRole(null);
+      setLoginEmail(email);
+      setLoginPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setRecoverySessionReady(false);
+      setPasswordRecovery(false);
+      setShowForgotPassword(false);
+      setPasswordResetRequested(false);
+      setPasswordResetNotice('Your password has been changed. Sign in with your new password.');
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } catch (err) {
+      fail(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const returnToSignIn = () => {
+    window.history.replaceState({}, document.title, window.location.pathname);
+    setPasswordRecovery(false);
+    setRecoverySessionReady(false);
+    setErrorText('');
+    setShowForgotPassword(true);
+    setPasswordResetRequested(false);
+  };
+  const signIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setErrorText('');
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: loginEmail.trim().toLowerCase(),
+        password: loginPassword,
+      });
+      if (error) throw error;
+      window.location.reload();
+    } catch (err) {
+      fail(err);
+      setBusy(false);
+    }
+  };
+  const signOut = async () => {
+    await supabase.auth.signOut();
+    setUser(null);
+    setRole(null);
+    setStudents([]);
+    setResults([]);
+  };
+  const completeStaffSignup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setInviteMessage('');
+    setErrorText('');
+    try {
+      if (!inviteCode) throw new Error('This invitation link is missing its secure invitation code.');
+      if (!inviteName.trim() || !inviteEmail.trim() || invitePassword.length < 8) {
+        throw new Error('Enter your full name, invited email and a password of at least 8 characters.');
+      }
+
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+
+      if (sessionData.session) {
+        const currentEmail = sessionData.session.user.email?.trim().toLowerCase();
+        if (currentEmail !== inviteEmail.trim().toLowerCase()) {
+          throw new Error('Use the same email address that received this invitation.');
+        }
+        const { error: updateError } = await supabase.auth.updateUser({
+          password: invitePassword,
+          data: { full_name: inviteName.trim() },
+        });
+        if (updateError) throw updateError;
+        await supabase.auth.signOut();
+        setInviteMessage('Invitation accepted. Your password has been saved. Select “Back to staff login” and sign in with your invited email and new password.');
+      } else {
+        const { error: signupError } = await supabase.auth.signUp({
+          email: inviteEmail.trim().toLowerCase(),
+          password: invitePassword,
+          options: {
+            data: {
+              full_name: inviteName.trim(),
+              invite_code: inviteCode,
+            },
+          },
+        });
+        if (signupError) throw signupError;
+        setInviteMessage('Your staff account has been created. Check your email to confirm the account, then sign in here.');
+      }
+    } catch (err) {
+      fail(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const saveStudent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setErrorText('');
+    try {
+      const { data } = await api.post('/api/students', studentForm);
+      setStudents(prev => [data.student, ...prev]);
+      setStudentForm({
+        fullName: '',
+        className: defaultStudentClass,
+        gender: 'Male',
+        guardian: '',
+        phone: '',
+      });
+      flash('Student registered successfully.');
+    } catch (err) {
+      fail(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const startStudentEdit = (student: Student) => {
+    setEditingStudentId(student.id);
+    setStudentForm({
+      fullName: student.fullName,
+      className: student.className,
+      gender: student.gender,
+      guardian: student.guardian || '',
+      phone: student.phone || '',
+    });
+    setErrorText('');
+  };
+  const cancelStudentEdit = () => {
+    setEditingStudentId(null);
+    setStudentForm({ fullName: '', className: defaultStudentClass, gender: 'Male', guardian: '', phone: '' });
+    setErrorText('');
+  };
+  const saveStudentEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingStudentId) return;
+    setBusy(true);
+    setErrorText('');
+    try {
+      const { data } = await api.put('/api/students/' + encodeURIComponent(editingStudentId), studentForm);
+      setStudents(prev => prev.map(s => s.id === editingStudentId ? data.student : s));
+      setEditingStudentId(null);
+      setStudentForm({ fullName: '', className: defaultStudentClass, gender: 'Male', guardian: '', phone: '' });
+      flash('Student information updated successfully.');
+    } catch (err) {
+      fail(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const removeStudent = async (student: Student) => {
+    if (!window.confirm('Move ' + student.fullName + ' to the student archive? Their attendance and results will be kept.')) return;
+    try {
+      await api.delete('/api/students/' + encodeURIComponent(student.id));
+      setStudents(prev => prev.filter(s => s.id !== student.id));
+      setArchivedStudents(prev => [{ ...student, archivedAt: new Date().toISOString() }, ...prev]);
+      flash('Student moved to archive. Existing records were kept.');
+    } catch (err) {
+      fail(err);
+    }
+  };
+  const restoreStudent = async (student: Student) => {
+    if (!window.confirm('Restore ' + student.fullName + ' to the active student register?')) return;
+    try {
+      await api.put('/api/students/' + encodeURIComponent(student.id) + '/restore', {});
+      setArchivedStudents(prev => prev.filter(s => s.id !== student.id));
+      setStudents(prev => [{ ...student, archivedAt: null }, ...prev]);
+      flash('Student restored to the active register.');
+    } catch (err) {
+      fail(err);
+    }
+  };
+  const saveAttendance = async () => {
+    setBusy(true);
+    setErrorText('');
+    try {
+      await api.put('/api/attendance', {
+        date: attendanceDate,
+        className: attendanceClass,
+        entries: attendance,
+      });
+      await refreshAttendance(attendanceDate, attendanceClass);
+      await loadAttendanceHistory();
+      flash('Attendance saved for ' + attendanceClass + '.');
+    } catch (err) {
+      fail(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const saveResult = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setErrorText('');
+    try {
+      const payload = {
+        ...resultForm,
+        ca1: Number(resultForm.ca1),
+        ca2: Number(resultForm.ca2),
+        exam: Number(resultForm.exam),
+        total: totalScore,
+        studentName: selectedStudent?.fullName,
+        className: selectedStudent?.className,
+      };
+      if (editingResultId) {
+        const { data } = await api.put('/api/results/' + encodeURIComponent(editingResultId), payload);
+        setResults(prev => prev.map(item => item.id === editingResultId ? data.result : item));
+        setEditingResultId(null);
+        flash('Assessment marks updated successfully.');
+      } else {
+        const { data } = await api.post('/api/results', payload);
+        setResults(prev => [data.result, ...prev]);
+        flash('Score saved successfully.');
+      }
+      setResultForm({
+        studentId: '',
+        subject: '',
+        session: '2026/2027',
+        term: '1st Term',
+        ca1: '0',
+        ca2: '0',
+        exam: '0',
+      });
+    } catch (err) {
+      fail(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const inviteStaff = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setErrorText('');
+    setInviteLink('');
+    try {
+      const { data } = await api.post('/api/team/invite', inviteForm);
+      setInviteForm({ fullName: '', email: '', role: 'teacher' });
+      if (data.emailed) {
+        flash('Invitation email sent to ' + data.email + '.');
+      } else {
+        setErrorText(data.deliveryError || 'Email could not be sent. Share the secure link manually.');
+        setInviteLink(data.joinUrl || '');
+        flash('Invitation code created. Use the link shown below.');
+      }
+      const { data: teamData } = await api.get('/api/team');
+      setTeam(teamData.members || []);
+    } catch (err) {
+      fail(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const loadClasses = async () => { const { data } = await api.get('/api/classes'); setClassList(data.classes || classes); };
+  const loadAssignments = async () => { const { data } = await api.get('/api/assignments'); setAssignments(data.assignments || []); };
+  const loadMessages = async () => { const { data } = await api.get('/api/messages'); setMessages(data.messages || []); };
+  const addClass = async (e: React.FormEvent) => { e.preventDefault(); const { data } = await api.post('/api/classes', { className: newClass }); setClassList(prev => [...prev, data.className]); setNewClass(''); flash('Class added successfully.'); };
+  const saveAssignment = async (e: React.FormEvent) => { e.preventDefault(); const { data } = await api.post('/api/assignments', assignmentForm);
+      await loadAssignments();
+      flash(data.replaced ? 'Teacher changed for this class/subject.' : 'Teacher assignment saved.'); };
+  const sendMessage = async (e: React.FormEvent) => { e.preventDefault(); await api.post('/api/messages', { message: messageText }); setMessageText(''); await loadMessages(); flash('Message sent to school management.'); };
+  const generateStudentPin = async () => {
+    if (!pinStudentId) return;
+    setBusy(true);
+    setErrorText('');
+    try {
+      const selected = students.find(student => student.id === pinStudentId);
+      const { data } = await api.post('/api/students/' + encodeURIComponent(pinStudentId) + '/pin/generate', {});
+      setPinValue(String(data.token || ''));
+      setPinStudentDetails({
+        fullName: data.student?.fullName || selected?.fullName || 'Student',
+        admissionNo: data.student?.admissionNo || selected?.admissionNo || '',
+      });
+      setPinCopied(false);
+      setShowPinModal(true);
+    } catch (err) {
+      fail(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const copyGeneratedPin = async () => {
+    if (!pinValue) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(pinValue);
+      } else {
+        const temporaryInput = document.createElement('textarea');
+        temporaryInput.value = pinValue;
+        temporaryInput.setAttribute('readonly', '');
+        temporaryInput.style.position = 'fixed';
+        temporaryInput.style.opacity = '0';
+        document.body.appendChild(temporaryInput);
+        temporaryInput.select();
+        const copied = document.execCommand('copy');
+        temporaryInput.remove();
+        if (!copied) throw new Error('Copy was blocked. Select the PIN and copy it manually.');
+      }
+      setPinCopied(true);
+      flash('Exam PIN copied successfully.');
+    } catch (err) {
+      fail(err);
+    }
+  };
+  const closePinModal = () => {
+    setShowPinModal(false);
+    setPinValue('');
+    setPinStudentDetails(null);
+    setPinCopied(false);
+  };
+  const changeStaffRole = async (member: any, nextRole: string) => { if (!nextRole || nextRole === member.role) return; if (!window.confirm('Change ' + (member.name || member.email) + ' from ' + member.role + ' to ' + nextRole + '?')) return; setBusy(true); setErrorText(''); try { await api.post('/api/team/' + encodeURIComponent(member.userId) + '/role', { role: nextRole }); await loadTeam(); flash('Staff role updated successfully.'); } catch (err) { fail(err); await loadTeam(); } finally { setBusy(false); } };
+  const lookupPortal = async (e: React.FormEvent) => { e.preventDefault(); const { data } = await api.post('/api/public/results', portalStudent); setPortalResults(data); };
+  const lookupPublicPortal = async (e: React.FormEvent) => { e.preventDefault(); setPublicPortalError(''); setPublicPortalResult(null); try { const { data } = await api.post('/api/public/results', publicPortalForm); setPublicPortalResult(data); } catch (err) { setPublicPortalError(err instanceof Error ? err.message : 'Unable to find results. Check your details.'); } };
+  const publishResults = async () => {
+    setBusy(true);
+    setErrorText('');
+    try {
+      const { data } = await api.post('/api/exams/publish', {
+        session: publishSession,
+        term: publishTerm,
+      });
+      const publishedCount = Number(data?.published || 0);
+      flash(publishedCount > 0
+        ? publishedCount + ' ' + publishTerm + ' results published successfully.'
+        : 'No unpublished results were found for this session and term.');
+      await loadCore();
+    } catch (err) {
+      fail(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const loadTeam = async () => {
+    try {
+      const { data } = await api.get('/api/team');
+      setTeam(data.members || []);
+    } catch (err) {
+      fail(err);
+    }
+  };
+  const removeAssignment = async (assignment: any) => {
+    if (!window.confirm('Remove this teacher assignment from ' + assignment.className + '?')) return;
+    try {
+      await api.delete('/api/assignments/' + encodeURIComponent(assignment.id));
+      await loadAssignments();
+      flash('Teacher assignment removed.');
+    } catch (err) { fail(err); }
+  };
+  const removeStaff = async (member: any) => {
+    if (!isManagementRole(role) || !member?.userId || member.userId === user?.userId || member.role === 'owner') {
+      fail(new Error('You do not have permission to deactivate this staff account.'));
+      return;
+    }
+    if (!window.confirm('Deactivate access for ' + (member.name || member.email) + '? Their saved class assignments and historical records will be kept.')) return;
+    try {
+      await api.delete('/api/team/' + encodeURIComponent(member.userId));
+      await loadTeam();
+      flash('Staff account deactivated. Historical assignments were kept.');
+    } catch (err) { fail(err); await loadTeam(); }
+  };
+  useEffect(() => {
+    if (tab === 'team' && role && role !== 'teacher') loadTeam();
+    if (tab === 'classes' && role) { loadClasses().catch(fail); loadAssignments().catch(fail); loadTeam().catch(fail); }
+    if (tab === 'messages' && role) loadMessages().catch(fail);
+  }, [tab, role]);
+
+  useEffect(() => {
+    if (!inviteCode) return;
+    supabase.auth.getUser().then(({ data }) => {
+      if (data.user) {
+        setInviteEmail(data.user.email || '');
+        setInviteName(String(data.user.user_metadata?.full_name || ''));
+      }
+    }).catch(() => undefined);
+  }, [inviteCode]);
+
+  if (window.location.hash.startsWith('#/join') || Boolean(new URLSearchParams(window.location.search).get('invite_code'))) {
+    return (
+      <main className="access-page">
+        <div className="access-card">
+          <div className="brand-mark"><ShieldCheck /></div>
+          <h2>Join Hidayatul Adfal staff</h2>
+          <p>Complete your staff account using the invitation email or secure invitation link from school management.</p>
+          {!inviteCode && <div className="error-box">This invitation link is incomplete. Ask the school administrator for a new invitation.</div>}
+          <form onSubmit={completeStaffSignup}>
+            <Field label="Full name">
+              <input required value={inviteName} onChange={e => setInviteName(e.target.value)} />
+            </Field>
+            <Field label="Invited email address">
+              <input type="email" required value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} />
+            </Field>
+            <Field label="Create password">
+              <input type="password" minLength={8} required value={invitePassword} onChange={e => setInvitePassword(e.target.value)} />
+            </Field>
+            <button className="primary-btn full-btn" disabled={!inviteCode || busy}>
+              {busy ? 'Creating account…' : 'Create staff account'}
+            </button>
+          </form>
+          {inviteMessage && <div className="notice-banner">{inviteMessage}</div>}
+          {errorText && <div className="error-box">{errorText}</div>}
+          <a href="/" className="quiet-btn">Back to staff login</a>
+        </div>
+      </main>
+    );
+  }
+  if (window.location.hash.startsWith('#/student-results'))
+    return (<main className="access-page"><div className="access-card"><div className="brand-mark"><GraduationCap /></div><h2>Student result portal</h2><p>Enter your admission number and private six-digit PIN to view published results.</p><form onSubmit={lookupPublicPortal}><Field label="Admission number"><input required value={publicPortalForm.admissionNo} onChange={e=>setPublicPortalForm({...publicPortalForm,admissionNo:e.target.value})}/></Field><Field label="Six-digit PIN"><input required type="password" inputMode="numeric" maxLength={6} pattern="[0-9]{6}" value={publicPortalForm.pin} onChange={e=>setPublicPortalForm({...publicPortalForm,pin:e.target.value})}/></Field><button className="primary-btn full-btn">Check my result</button></form>{publicPortalError && <div className="error-box">{publicPortalError}</div>}{publicPortalResult && <div className="panel table-panel"><h3>{publicPortalResult.student.fullName}</h3><p>{publicPortalResult.student.className} · {publicPortalResult.student.admissionNo}</p>{publicPortalResult.results.length ? publicPortalResult.results.map((r:any,i:number)=><p key={i}><b>{r.term || '1st Term'} · {r.subject}</b>: {r.total}/100 (CA1 {r.ca1}, CA2 {r.ca2}, Exam {r.exam})</p>) : <p>No published results are available for this student yet.</p>}</div>}<a href="/" className="quiet-btn">Staff login</a></div></main>);
+  if (!ready)
+    return (
+      <div className="loading-screen">
+        <div className="brand-mark">
+          <School size={25} />
+        </div>
+        <span>Preparing your school workspace…</span>
+      </div>
+    );
+  if (passwordRecovery)
+    return (
+      <main className="access-page">
+        <div className="access-card password-reset-card">
+          <div className="brand-mark"><ShieldCheck /></div>
+          <span className="eyebrow">HIDAYATUL ADFAL STAFF ACCESS</span>
+          <h2>Choose a new password</h2>
+          <p>Enter your new password below. You will return to the staff sign-in page when it has been updated.</p>
+          {recoverySessionReady ? (
+            <form onSubmit={completePasswordReset}>
+              <Field label="New password">
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={e => setNewPassword(e.target.value)}
+                  placeholder="At least 8 characters"
+                />
+              </Field>
+              <Field label="Confirm new password">
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={confirmNewPassword}
+                  onChange={e => setConfirmNewPassword(e.target.value)}
+                  placeholder="Enter the new password again"
+                />
+              </Field>
+              <button className="primary-btn full-btn" disabled={busy}>
+                {busy ? 'Updating password…' : 'Update password'}
+              </button>
+            </form>
+          ) : (
+            <div className="error-box">
+              {errorText || 'This reset link cannot be verified. Please request a new one.'}
+            </div>
+          )}
+          {errorText && recoverySessionReady && <div className="error-box">{errorText}</div>}
+          <button type="button" className="quiet-btn" onClick={returnToSignIn}>
+            Return to sign in
+          </button>
+        </div>
+      </main>
+    );
+  if (!user)
+    return (
+      <main className="login-page">
+        <div className="login-art">
+          <div className="art-orbit orbit-one" />
+          <div className="art-orbit orbit-two" />
+          <div className="art-copy">
+            <span className="eyebrow">LEARN • GROW • EXCEL</span>
+            <h1>
+              Every learner.
+              <br />
+              <em>Every possibility.</em>
+            </h1>
+            <p>
+              A calmer, clearer way to run your school day — from admission to
+              achievement.
+            </p>
+            <div className="art-footer">
+              <span>HIDAYATUL ADFAL</span>
+              <span>EST. WITH PURPOSE</span>
+            </div>
+          </div>
+        </div>
+        <section className="login-panel">
+          <div className="login-brand">
+            <div className="brand-mark">
+              <School size={25} />
+            </div>
+            <div>
+              <b>Hidayatul Adfal</b>
+              <small>School Management</small>
+            </div>
+          </div>
+          <div className="login-content">
+            {showForgotPassword ? (
+              <>
+                <span className="eyebrow">ACCOUNT RECOVERY</span>
+                <h2>Reset password.</h2>
+                <p>Enter your staff email address. We will send a secure password reset link if an account matches it.</p>
+                {passwordResetRequested ? (
+                  <div className="notice-banner">
+                    If an account matches this email, a reset link has been sent. Check your inbox and spam folder.
+                  </div>
+                ) : (
+                  <form onSubmit={requestPasswordReset}>
+                    <Field label="Staff email address">
+                      <input
+                        type="email"
+                        autoComplete="email"
+                        required
+                        value={loginEmail}
+                        onChange={e => {
+                          setLoginEmail(e.target.value);
+                          setPasswordResetRequested(false);
+                        }}
+                        placeholder="name@example.com"
+                      />
+                    </Field>
+                    <button className="primary-btn full-btn" disabled={busy}>
+                      {busy ? 'Sending reset link…' : 'Send reset link'} <ArrowUpRight size={17} />
+                    </button>
+                  </form>
+                )}
+                <button type="button" className="quiet-btn password-back-btn" onClick={() => {
+                  setShowForgotPassword(false);
+                  setPasswordResetRequested(false);
+                  setErrorText('');
+                }}>
+                  Back to staff sign in
+                </button>
+              </>
+            ) : (
+              <>
+                <span className="eyebrow">YOUR SCHOOL, IN ONE PLACE</span>
+                <h2>Welcome back.</h2>
+                <p>
+                  Sign in with your school workspace account to manage students,
+                  attendance and results.
+                </p>
+                <form onSubmit={signIn}>
+                  <Field label="Staff email address">
+                    <input
+                      type="email"
+                      autoComplete="username"
+                      required
+                      value={loginEmail}
+                      onChange={e => setLoginEmail(e.target.value)}
+                      placeholder="name@example.com"
+                    />
+                  </Field>
+                  <Field label="Password">
+                    <input
+                      type="password"
+                      autoComplete="current-password"
+                      required
+                      value={loginPassword}
+                      onChange={e => setLoginPassword(e.target.value)}
+                      placeholder="Enter your password"
+                    />
+                  </Field>
+                  <button className="primary-btn full-btn" disabled={busy}>
+                    {busy ? 'Signing in…' : 'Sign in to your workspace'} <ArrowUpRight size={17} />
+                  </button>
+                </form>
+                <button type="button" className="forgot-password-link" onClick={() => {
+                  setShowForgotPassword(true);
+                  setErrorText('');
+                  setPasswordResetRequested(false);
+                }}>
+                  Forgot password?
+                </button>
+                {errorText && <div className="error-box">{errorText}</div>}
+                {passwordResetNotice && <div className="notice-banner">{passwordResetNotice}</div>}
+                <div className="login-note">
+                  <ShieldCheck size={16} /> Secure staff access powered by Supabase Auth
+                </div>
+              </>
+            )}
+            {errorText && showForgotPassword && <div className="error-box">{errorText}</div>}
+          </div>
+          <div className="login-bottom">
+            Hidayatul Adfal Group of School <span>•</span> Kano, Nigeria
+          </div>
+        </section>
+      </main>
+    );
+  if (!role)
+    return (
+      <main className="access-page">
+        <div className="access-card">
+          <div className="brand-mark">
+            <ShieldCheck />
+          </div>
+          <h2>Workspace access pending</h2>
+          <p>
+            Your account is signed in, but it has not yet been assigned a school
+            staff role. Ask the school owner or an administrator to invite you
+            using this email:
+          </p>
+          <b>{user.email || user.name || 'Signed-in account'}</b>
+          <button className="quiet-btn" onClick={signOut}>
+            Sign out
+          </button>
+        </div>
+      </main>
+    );
+
+  const pageTitle = nav.find(n => n.id === tab)?.label || 'Overview';
+  const setStatus = (studentId: string, status: Entry['status']) =>
+    setAttendance(prev =>
+      prev.map(e => (e.studentId === studentId ? { ...e, status } : e))
+    );
+  return (
+    <div className="app-shell">
+      <aside className={'sidebar ' + (mobileNav ? 'sidebar-open' : '')}>
+        <div className="side-brand">
+          <div className="brand-mark">
+            <School size={23} />
+          </div>
+          <div>
+            <strong>Hidayatul Adfal</strong>
+            <small>GROUP OF SCHOOL</small>
+          </div>
+          <button className="mobile-close" onClick={() => setMobileNav(false)}>
+            <X size={18} />
+          </button>
+        </div>
+        <div className="school-chip">
+          <span className="school-dot" /> SCHOOL WORKSPACE{' '}
+          <ChevronDown size={14} />
+        </div>
+        <div className="nav-caption">MAIN MENU</div>
+        <nav>
+          {nav
+            .filter(n =>
+              (!admissionOfficerRoles.includes(role || '') || n.id === 'students') &&
+              (n.id !== 'team' || isManagementRole(role)) &&
+              (n.id !== 'students' || isManagementRole(role) || examOfficerRoles.includes(role || '') || admissionOfficerRoles.includes(role || '') || role === 'teacher') &&
+              (n.id !== 'classes' || isManagementRole(role)) &&
+              (n.id !== 'exam' || isManagementRole(role) || examOfficerRoles.includes(role || '')) &&
+              (n.id !== 'student-portal' || isManagementRole(role) || examOfficerRoles.includes(role || '') || admissionOfficerRoles.includes(role || '')) &&
+              (n.id !== 'backup' || role === 'owner') &&
+              (n.id !== 'attendance' || isManagementRole(role) || (role === 'teacher' && assignments.some(a => a.kind === 'class'))) &&
+              (n.id !== 'results' || isManagementRole(role) || role === 'teacher')
+            )
+            .map(item => (
+              <button
+                key={item.id}
+                className={'nav-item ' + (tab === item.id ? 'active' : '')}
+                onClick={() => {
+                  setTab(item.id);
+                  setMobileNav(false);
+                }}
+              >
+                <item.icon size={18} />
+                <span>{item.label}</span>
+                {item.id === 'students' && <small>{students.length}</small>}
+              </button>
+            ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="term-card">
+            <div className="term-icon">
+              <BookOpen size={17} />
+            </div>
+            <div>
+              <small>ACTIVE SESSION</small>
+              <b>2026 / 2027</b>
+            </div>
+          </div>
+          <div className="profile-mini">
+            <div className="avatar">
+              {(user.name || user.email || 'S').slice(0, 1).toUpperCase()}
+            </div>
+            <div className="profile-text">
+              <b>{user.name || 'School staff'}</b>
+              <small>
+{roleLabelFor(role || 'teacher')}
+              </small>
+            </div>
+            <button title="Sign out" onClick={signOut}>
+              <LogOut size={17} />
+            </button>
+          </div>
+        </div>
+      </aside>
+      {mobileNav && (
+        <button
+          className="nav-scrim"
+          onClick={() => setMobileNav(false)}
+          aria-label="Close menu"
+        />
+      )}
+      <main className="main-area">
+        <header className="topbar">
+          <div className="topbar-left">
+            <button className="menu-btn" onClick={() => setMobileNav(true)}>
+              <Menu />
+            </button>
+            <div>
+              <span className="breadcrumb">
+                SCHOOL WORKSPACE <span>/</span>
+              </span>
+              <h1>{pageTitle}</h1>
+            </div>
+          </div>
+          <div className="topbar-right">
+            <div className="date-chip">
+              <Clock3 size={15} />
+              {new Date().toLocaleDateString('en-GB', {
+                weekday: 'short',
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+              })}
+            </div>
+            <div className="top-avatar">
+              {(user.name || user.email || 'S').slice(0, 1).toUpperCase()}
+            </div>
+          </div>
+        </header>
+        {errorText && (
+          <div className="error-banner">
+            <span>{errorText}</span>
+            <button onClick={() => setErrorText('')}>
+              <X size={16} />
+            </button>
+          </div>
+        )}
+        {notice && (
+          <div className="notice-banner">
+            <Check size={16} />
+            <span>{notice}</span>
+            <button onClick={() => setNotice('')}>
+              <X size={16} />
+            </button>
+          </div>
+        )}
+        {tab === 'overview' && (
+          <section className="page-content">
+            <div className="welcome-row">
+              <div>
+                <span className="eyebrow">SUNDAY • SCHOOL ADMINISTRATION</span>
+                <h2>A good day to make progress.</h2>
+                <p>Here’s what’s happening across your school today.</p>
+              </div>
+              <div className="session-pill">
+                <span /> 2026 / 2027 SESSION
+              </div>
+            </div>
+            {role === 'owner' && (
+              <div className="panel form-panel" style={{ marginBottom: 20 }}>
+                <div className="panel-heading">
+                  <div>
+                    <span className="eyebrow">SUPABASE DATABASE</span>
+                    <h3>Database status</h3>
+                    <p>Check the live tables and the active Owner profile in Supabase.</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="quiet-btn"
+                    onClick={checkSupabaseConnection}
+                    disabled={checkingSupabase}
+                  >
+                    {checkingSupabase ? 'Checking…' : 'Refresh database status'}
+                  </button>
+                </div>
+                {supabaseCheck && (
+                  <div className="migration-check-results">
+                    <p>
+                      <b>{supabaseCheck.connected ? 'Supabase is connected' : 'Some Supabase tables need attention'}</b>
+                      {' · '}
+                      Active Owner profiles: {supabaseCheck.profiles?.activeOwners ?? 0}
+                    </p>
+                    <div className="class-list">
+                      {(supabaseCheck.tables || []).map((table: any) => (
+                        <span className="class-tag" key={table.name}>
+                          {table.ready ? '✓ ' : '✕ '}{table.name}
+                          {table.ready ? ' · ' + table.rows + ' rows' : ''}
+                        </span>
+                      ))}
+                    </div>
+                    <p className="form-hint">These counts show records currently stored in Supabase. The legacy AppDeploy database remains untouched until attendance, staff accounts and final cutover checks are complete.</p>
+                  </div>
+                )}
+              </div>
+            )}
+            <div className="stats-grid">
+              <Stat
+                icon={<Users />}
+                label="Registered students"
+                value={students.length.toString()}
+                note="Across all classes"
+                tone="green"
+              />
+              <Stat
+                icon={<CalendarCheck />}
+                label="Present today"
+                value={
+                  attendanceDate === new Date().toISOString().slice(0, 10)
+                    ? presentCount.toString()
+                    : '—'
+                }
+                note="Selected class roster"
+                tone="gold"
+              />
+              <Stat
+                icon={<ClipboardList />}
+                label="Scores recorded"
+                value={results.length.toString()}
+                note="Assessment entries"
+                tone="blue"
+              />
+              <Stat
+                icon={<Activity />}
+                label="Classes"
+                value={classes.length.toString()}
+                note="Primary & senior section"
+                tone="rose"
+              />
+            </div>
+            <div className="dashboard-grid">
+              <div className="panel quick-panel">
+                <div className="panel-heading">
+                  <div>
+                    <span className="eyebrow">GET THINGS DONE</span>
+                    <h3>Quick actions</h3>
+                  </div>
+                  <Sparkles size={19} />
+                </div>
+                <div className="quick-actions">
+                  <button onClick={() => setTab('students')}>
+                    <span className="quick-icon green">
+                      <UserPlus />
+                    </span>
+                    <span>
+                      <b>Register a student</b>
+                      <small>Add a new learner to your school</small>
+                    </span>
+                    <ArrowUpRight />
+                  </button>
+                  <button onClick={() => setTab('attendance')}>
+                    <span className="quick-icon gold">
+                      <CalendarCheck />
+                    </span>
+                    <span>
+                      <b>Take attendance</b>
+                      <small>Record today’s class attendance</small>
+                    </span>
+                    <ArrowUpRight />
+                  </button>
+                  <button onClick={() => setTab('results')}>
+                    <span className="quick-icon blue">
+                      <FileSpreadsheet />
+                    </span>
+                    <span>
+                      <b>Enter examination scores</b>
+                      <small>Record CA and exam marks</small>
+                    </span>
+                    <ArrowUpRight />
+                  </button>
+                </div>
+              </div>
+              <div className="panel snapshot-panel">
+                <div className="panel-heading">
+                  <div>
+                    <span className="eyebrow">SCHOOL SNAPSHOT</span>
+                    <h3>Student distribution</h3>
+                  </div>
+                  <GraduationCap size={20} />
+                </div>
+                {classes.slice(0, 6).map(c => (
+                  <div className="distribution-row" key={c}>
+                    <span>{c}</span>
+                    <div className="bar-track">
+                      <div
+                        style={{
+                          width:
+                            (students.filter(s => s.className === c).length
+                              ? Math.max(
+                                  6,
+                                  (students.filter(s => s.className === c)
+                                    .length /
+                                    Math.max(1, students.length)) *
+                                    100
+                                )
+                              : 0) + '%',
+                        }}
+                      />
+                    </div>
+                    <b>{students.filter(s => s.className === c).length}</b>
+                  </div>
+                ))}
+                <small className="snapshot-foot">
+                  Primary section ·{' '}
+                  {
+                    students.filter(s => s.className.startsWith('Primary'))
+                      .length
+                  }{' '}
+                  learners
+                </small>
+              </div>
+            </div>
+            <div className="bottom-note">
+              <div className="note-seal">
+                <ShieldCheck />
+              </div>
+              <div>
+                <b>Your school records stay organized.</b>
+                <p>
+                  Student, attendance and assessment records are saved to your
+                  secure school workspace.
+                </p>
+              </div>
+            </div>
+          </section>
+        )}
+        {tab === 'students' && (
+          <section className="page-content">
+            <div className="section-intro">
+              <div>
+                <span className="eyebrow">ADMISSIONS & RECORDS</span>
+                <h2>Student register</h2>
+                <p>Keep every learner’s details accurate and up to date. Archived records remain محفوظ for future reference.</p>
+              </div>
+              <span className="count-pill">{showArchivedStudents ? archivedStudents.length + ' ARCHIVED' : students.length + ' ACTIVE STUDENTS'}</span>
+            </div>
+            <div className="students-layout">
+              <form className="panel form-panel" onSubmit={editingStudentId ? saveStudentEdit : saveStudent}>
+                <div className="panel-heading">
+                  <div>
+                    <span className="eyebrow">{editingStudentId ? 'UPDATE STUDENT' : 'NEW ADMISSION'}</span>
+                    <h3>{editingStudentId ? 'Edit student information' : 'Register student'}</h3>
+                  </div>
+                  {editingStudentId ? <button type="button" className="delete-btn" onClick={cancelStudentEdit} title="Cancel edit"><X size={15} /></button> : <Plus />}
+                </div>
+                {!editingStudentId && <div className="admission-auto-note">
+                  <b>Admission / Registration Number</b>
+                  <span>Generated automatically after selecting the student's section and saving the registration.</span>
+                  <small>Primary: HAP · Junior Secondary: HAJ · Senior Secondary: HAS</small>
+                </div>}
+                <Field label="Student full name">
+                  <input
+                    required
+                    value={studentForm.fullName}
+                    onChange={e =>
+                      setStudentForm({
+                        ...studentForm,
+                        fullName: e.target.value,
+                      })
+                    }
+                    placeholder="Enter full name"
+                  />
+                </Field>
+                <div className="form-two">
+                  <Field label="Class">
+                    <select
+                      value={studentForm.className}
+                      onChange={e =>
+                        setStudentForm({
+                          ...studentForm,
+                          className: e.target.value,
+                        })
+                      }
+                    >
+                      {studentClassOptions.map(c => (
+                        <option key={c}>{c}</option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label="Gender">
+                    <select
+                      value={studentForm.gender}
+                      onChange={e =>
+                        setStudentForm({
+                          ...studentForm,
+                          gender: e.target.value,
+                        })
+                      }
+                    >
+                      <option>Male</option>
+                      <option>Female</option>
+                    </select>
+                  </Field>
+                </div>
+                <Field label="Parent / guardian">
+                  <input
+                    value={studentForm.guardian}
+                    onChange={e =>
+                      setStudentForm({
+                        ...studentForm,
+                        guardian: e.target.value,
+                      })
+                    }
+                    placeholder="Guardian’s name"
+                  />
+                </Field>
+                <Field label="Guardian phone">
+                  <input
+                    value={studentForm.phone}
+                    onChange={e =>
+                      setStudentForm({ ...studentForm, phone: e.target.value })
+                    }
+                    placeholder="080…"
+                  />
+                </Field>
+                <button className="primary-btn full-btn" disabled={busy}>
+                  {busy ? 'Saving…' : editingStudentId ? 'Update student details' : 'Save student record'}{' '}
+                  <ArrowUpRight size={16} />
+                </button>
+                {editingStudentId && <button type="button" className="secondary-btn full-btn" onClick={cancelStudentEdit}>Cancel editing</button>}
+              </form>
+              <div className="panel table-panel">
+                <div className="panel-heading">
+                  <div>
+                    <span className="eyebrow">OFFICIAL RECORDS</span>
+                    <h3>{showArchivedStudents ? 'Archived students' : 'Active students'}</h3>
+                    <div className="student-actions">
+                      <button type="button" className={showArchivedStudents ? 'edit-btn' : 'secondary-btn'} onClick={() => setShowArchivedStudents(false)}>Active</button>
+                      <button type="button" className={showArchivedStudents ? 'secondary-btn' : 'edit-btn'} onClick={() => setShowArchivedStudents(true)}><Archive size={14} /> Archive ({archivedStudents.length})</button>
+                    </div>
+                  </div>
+                  <div className="search-box">
+                    <Search size={15} />
+                    <input
+                      value={query}
+                      onChange={e => setQuery(e.target.value)}
+                      placeholder={showArchivedStudents ? 'Search archived students' : 'Search active students'}
+                    />
+                  </div>
+                </div>
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>STUDENT</th>
+                        <th>ADMISSION NO.</th>
+                        <th>CLASS</th>
+                        <th>GENDER</th>
+                        <th />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredStudents.map(s => (
+                        <tr key={s.id}>
+                          <td>
+                            <div className="student-cell">
+                              <div className="student-avatar">
+                                {s.fullName.slice(0, 1).toUpperCase()}
+                              </div>
+                              <div>
+                                <b>{s.fullName}</b>
+                                <small>
+                                  {s.guardian || 'Guardian not added'}
+                                </small>
+                              </div>
+                            </div>
+                          </td>
+                          <td>{s.admissionNo}</td>
+                          <td>
+                            <span className="class-tag">{s.className}</span>
+                          </td>
+                          <td>{s.gender}</td>
+                          <td>
+                            <div className="student-actions">
+                              {showArchivedStudents ? (
+                                <button type="button" className="edit-btn" onClick={() => restoreStudent(s)} title="Restore student"><RotateCcw size={14} /> Restore</button>
+                              ) : (
+                                <>
+                                  <button type="button" className="edit-btn" onClick={() => startStudentEdit(s)} title="Edit student information">Edit</button>
+                                  <button type="button" className="delete-btn" onClick={() => removeStudent(s)} title="Move student to archive"><Archive size={15} /></button>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                      {filteredStudents.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="empty-cell">
+                            {showArchivedStudents ? 'No archived students found.' : 'No students found. Register your first learner to get started.'}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+        {tab === 'attendance' && (
+          <section className="page-content">
+            <div className="section-intro">
+              <div>
+                <span className="eyebrow">DAILY CLASS RECORD</span>
+                <h2>Attendance register</h2>
+                <p>Mark each learner present, absent or late.</p>
+              </div>
+              <span className="count-pill">DAILY ATTENDANCE</span>
+            </div>
+            <div className="panel attendance-panel">
+              <div className="attendance-controls">
+                <Field label="Attendance date">
+                  <input
+                    type="date"
+                    value={attendanceDate}
+                    onChange={e => setAttendanceDate(e.target.value)}
+                  />
+                </Field>
+                <Field label="Select class">
+                  <select
+                    value={attendanceClass}
+                    onChange={e => setAttendanceClass(e.target.value)}
+                    disabled={role === 'teacher' && attendanceClasses.length === 0}
+                  >
+                    {attendanceClasses.length === 0 && <option value="">No class assigned</option>}
+                    {attendanceClasses.map(c => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </Field>
+                <div className="attendance-totals">
+                  <span className="present-total">{presentCount} Present</span>
+                  <span className="absent-total">{absentCount} Absent</span>
+                  <span className="late-total">
+                    {attendance.filter(a => a.status === 'Late').length} Late
+                  </span>
+                </div>
+              </div>
+              <div className="attendance-heading">
+                <div>
+                  <h3>{attendanceClass ? attendanceClass + ' class list' : 'No class assigned'}</h3>
+                  <p>
+                    {new Date(attendanceDate + 'T12:00:00').toLocaleDateString(
+                      'en-GB',
+                      {
+                        weekday: 'long',
+                        day: 'numeric',
+                        month: 'long',
+                        year: 'numeric',
+                      }
+                    )}{' '}
+                    · {attendance.length} learners
+                  </p>
+                </div>
+                <button
+                  className="primary-btn"
+                  onClick={saveAttendance}
+                  disabled={busy || attendance.length === 0 || (role === 'teacher' && !attendanceClasses.includes(attendanceClass))}
+                >
+                  {busy ? 'Saving…' : 'Save attendance'} <Check size={16} />
+                </button>
+              </div>
+              <div className="attendance-list">
+                {attendance.map((entry, i) => (
+                  <div className="attendance-row" key={entry.studentId}>
+                    <span className="row-number">
+                      {String(i + 1).padStart(2, '0')}
+                    </span>
+                    <div className="student-avatar">
+                      {entry.fullName.slice(0, 1).toUpperCase()}
+                    </div>
+                    <div className="attendance-name">
+                      <b>{entry.fullName}</b>
+                      <small>{entry.admissionNo}</small>
+                    </div>
+                    <div className="status-options">
+                      {(['Present', 'Absent', 'Late'] as const).map(status => (
+                        <button
+                          key={status}
+                          className={
+                            'status-btn ' +
+                            status.toLowerCase() +
+                            (entry.status === status ? ' selected' : '')
+                          }
+                          onClick={() => setStatus(entry.studentId, status)}
+                        >
+                          {entry.status === status && <Check size={13} />}{' '}
+                          {status}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                {attendance.length === 0 && (
+                  <div className="empty-state">
+                    <Users size={27} />
+                    <b>{attendanceClass ? 'No learners in ' + attendanceClass : 'Attendance is unavailable'}</b>
+                    <p>
+                      Register students in this class before taking attendance.
+                    </p>
+                    <button
+                      className="quiet-btn"
+                      onClick={() => setTab('students')}
+                    >
+                      Go to student register <ArrowUpRight size={15} />
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+            {role === 'owner' && (
+              <div className="panel legacy-attendance-panel">
+                <div className="attendance-history-heading">
+                  <div>
+                    <span className="eyebrow">OLD DATABASE RECOVERY</span>
+                    <h3>Copy previous attendance into Supabase</h3>
+                    <p>Find attendance saved in the previous AppDeploy database and copy it into the new school records.</p>
+                  </div>
+                  <span className="history-count">OWNER ONLY</span>
+                </div>
+                <div className="legacy-attendance-controls">
+                  <Field label="From date">
+                    <input type="date" value={legacyAttendanceFrom} onChange={e => setLegacyAttendanceFrom(e.target.value)} />
+                  </Field>
+                  <Field label="To date">
+                    <input type="date" value={legacyAttendanceTo} onChange={e => setLegacyAttendanceTo(e.target.value)} />
+                  </Field>
+                  <Field label="Class">
+                    <select value={legacyAttendanceClass} onChange={e => setLegacyAttendanceClass(e.target.value)}>
+                      <option value="all">All classes</option>
+                      {classList.map(className => <option key={className} value={className}>{className}</option>)}
+                    </select>
+                  </Field>
+                  <button type="button" className="primary-btn" onClick={migrateLegacyAttendance} disabled={legacyAttendanceBusy}>
+                    {legacyAttendanceBusy ? 'Checking and copying…' : 'Find and copy old records'} <ArrowUpRight size={16} />
+                  </button>
+                </div>
+                <p className="legacy-attendance-note">Choose up to 31 days at a time. You can repeat this month by month. The operation copies records only: it does not delete old data or replace attendance already saved in Supabase.</p>
+                {legacyAttendanceResult && (
+                  <div className="legacy-attendance-result">
+                    <b>Migration summary · {legacyAttendanceResult.range?.fromDate} to {legacyAttendanceResult.range?.toDate}</b>
+                    <div className="legacy-attendance-stats">
+                      <span><strong>{legacyAttendanceResult.scannedTables ?? 0}</strong><small>Tables checked</small></span>
+                      <span><strong>{legacyAttendanceResult.recordsFound ?? 0}</strong><small>Old sheets found</small></span>
+                      <span><strong>{legacyAttendanceResult.imported ?? 0}</strong><small>Copied to Supabase</small></span>
+                      <span><strong>{legacyAttendanceResult.alreadyPresent ?? 0}</strong><small>Already existed / skipped</small></span>
+                      <span><strong>{legacyAttendanceResult.unmatchedEntries ?? 0}</strong><small>Names not matched to current students</small></span>
+                    </div>
+                    {legacyAttendanceResult.scanWarnings?.length > 0 && (
+                      <p className="legacy-attendance-warning">Some old attendance tables could not be checked. The scan reported {legacyAttendanceResult.scanWarnings.length} warning(s).</p>
+                    )}
+                    <p>{legacyAttendanceResult.note}</p>
+                  </div>
+                )}
+              </div>
+            )}
+            <div className="panel attendance-history-panel">
+              <div className="attendance-history-heading">
+                <div>
+                  <span className="eyebrow">PAST CLASS RECORDS</span>
+                  <h3>Previous attendance</h3>
+                  <p>Review saved attendance sheets and open the full learner list for any date.</p>
+                </div>
+                <span className="history-count">{attendanceHistory.length} RECORDS</span>
+              </div>
+              <div className="history-filters">
+                <Field label="Class">
+                  <select value={attendanceHistoryClass} onChange={e => setAttendanceHistoryClass(e.target.value)}>
+                    <option value="all">All assigned classes</option>
+                    {attendanceClasses.map(className => <option key={className} value={className}>{className}</option>)}
+                  </select>
+                </Field>
+                <Field label="From date">
+                  <input type="date" value={attendanceHistoryFrom} onChange={e => setAttendanceHistoryFrom(e.target.value)} />
+                </Field>
+                <Field label="To date">
+                  <input type="date" value={attendanceHistoryTo} onChange={e => setAttendanceHistoryTo(e.target.value)} />
+                </Field>
+              </div>
+              {attendanceHistoryLoading ? (
+                <div className="history-empty">Loading previous attendance…</div>
+              ) : attendanceHistory.length === 0 ? (
+                <div className="history-empty">
+                  <CalendarCheck size={24} />
+                  <b>No saved attendance found</b>
+                  <span>Records will appear here after attendance has been saved for a class and date.</span>
+                </div>
+              ) : (
+                <div className="history-table-wrap">
+                  <table className="history-table">
+                    <thead>
+                      <tr>
+                        <th>DATE</th>
+                        <th>CLASS</th>
+                        <th>PRESENT</th>
+                        <th>ABSENT</th>
+                        <th>LATE</th>
+                        <th>LEARNERS</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {attendanceHistory.map(record => {
+                        const entries = record.entries || [];
+                        const present = entries.filter(entry => entry.status === 'Present').length;
+                        const absent = entries.filter(entry => entry.status === 'Absent').length;
+                        const late = entries.filter(entry => entry.status === 'Late').length;
+                        return (
+                          <tr key={record.className + '-' + record.date}>
+                            <td>{new Date(record.date + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
+                            <td><span className="class-tag">{record.className}</span></td>
+                            <td><span className="history-status present">{present}</span></td>
+                            <td><span className="history-status absent">{absent}</span></td>
+                            <td><span className="history-status late">{late}</span></td>
+                            <td>{entries.length}</td>
+                            <td><button className="history-view-btn" type="button" onClick={() => setSelectedAttendanceHistory(record)}>View list</button></td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {selectedAttendanceHistory && (
+                <div className="history-detail">
+                  <div className="history-detail-heading">
+                    <div>
+                      <b>{selectedAttendanceHistory.className} · Attendance detail</b>
+                      <span>{new Date(selectedAttendanceHistory.date + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
+                    </div>
+                    <button type="button" className="quiet-btn" onClick={() => setSelectedAttendanceHistory(null)}>Close</button>
+                  </div>
+                  <div className="history-detail-list">
+                    {selectedAttendanceHistory.entries.map((entry, index) => (
+                      <div className="history-detail-row" key={entry.studentId || entry.admissionNo || index}>
+                        <span>{String(index + 1).padStart(2, '0')}</span>
+                        <div><b>{entry.fullName}</b><small>{entry.admissionNo}</small></div>
+                        <strong className={'history-status ' + entry.status.toLowerCase()}>{entry.status}</strong>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <p className="history-footnote">Showing up to the latest 120 saved attendance sheets available to your account.</p>
+            </div>
+          </section>
+        )}
+        {tab === 'results' && (
+          <section className="page-content">
+            <div className="section-intro">
+              <div>
+                <span className="eyebrow">ASSESSMENT & PERFORMANCE</span>
+                <h2>Results and scores</h2>
+                <p>Record continuous assessment and examination marks.</p>
+              </div>
+              <span className="count-pill">{results.length} ENTRIES</span>
+            </div>
+            <div className="results-layout">
+              <form className="panel form-panel" onSubmit={saveResult}>
+                <div className="panel-heading">
+                  <div>
+                    <span className="eyebrow">ASSESSMENT ENTRY</span>
+                    <h3>{editingResultId ? 'Edit assessment marks' : 'Enter student score'}</h3>
+                  </div>
+                  <FileSpreadsheet />
+                </div>
+                <Field label="Student">
+                  <select
+                    required
+                    value={resultForm.studentId}
+                    onChange={e =>
+                      setResultForm({
+                        ...resultForm,
+                        studentId: e.target.value,
+                      })
+                    }
+                  >
+                    <option value="">Choose student</option>
+                    {students.map(s => (
+                      <option value={s.id} key={s.id}>
+                        {s.fullName} · {s.className}
+                      </option>                    ))}
+                  </select>
+                </Field>
+                <Field label="Subject">
+                  {role === 'teacher' ? (
+                    <select required value={resultForm.subject} onChange={e => setResultForm({ ...resultForm, subject: e.target.value })}>
+                      <option value="">Choose assigned subject</option>
+                      {[...new Set(assignments.filter(a => a.kind === 'subject' && (!selectedStudent || a.className === selectedStudent.className)).map(a => a.subject))].map(subject => <option key={subject} value={subject}>{subject}</option>)}
+                    </select>
+                  ) : (
+                    <input required value={resultForm.subject} onChange={e => setResultForm({ ...resultForm, subject: e.target.value })} placeholder="e.g. Mathematics" />
+                  )}
+                </Field>
+                <Field label="Term">
+                  <select
+                    required
+                    value={resultForm.term}
+                    onChange={e => setResultForm({ ...resultForm, term: e.target.value })}
+                  >
+                    <option value="1st Term">1st Term</option>
+                    <option value="2nd Term">2nd Term</option>
+                    <option value="3rd Term">3rd Term</option>
+                  </select>
+                </Field>
+                <Field label="Academic session">
+                  <input
+                    required
+                    value={resultForm.session}
+                    onChange={e =>
+                      setResultForm({ ...resultForm, session: e.target.value })
+                    }
+                  />
+                </Field>
+                <div className="form-three">
+                  <Field label="CA 1">
+                    <input
+                      type="number"
+                      min="0"
+                      max="20"
+                      value={resultForm.ca1}
+                      onChange={e =>
+                        setResultForm({ ...resultForm, ca1: e.target.value })
+                      }
+                    />
+                  </Field>
+                  <Field label="CA 2">
+                    <input
+                      type="number"
+                      min="0"
+                      max="20"
+                      value={resultForm.ca2}
+                      onChange={e =>
+                        setResultForm({ ...resultForm, ca2: e.target.value })
+                      }
+                    />
+                  </Field>
+                  <Field label="Exam">
+                    <input
+                      type="number"
+                      min="0"
+                      max="60"
+                      value={resultForm.exam}
+                      onChange={e =>
+                        setResultForm({ ...resultForm, exam: e.target.value })
+                      }
+                    />
+                  </Field>
+                </div>
+                <div className="score-total">
+                  <span>Calculated total</span>
+                  <b>
+                    {totalScore}
+                    <small> / 100</small>
+                  </b>
+                </div>
+                <button
+                  className="primary-btn full-btn"
+                  disabled={busy || !students.length}
+                >
+                  {busy ? 'Saving…' : editingResultId ? 'Update assessment marks' : 'Save assessment score'}{' '}
+                  <ArrowUpRight size={16} />
+                </button>
+                {editingResultId && <button type="button" className="quiet-btn full-btn" onClick={() => { setEditingResultId(null); setResultForm({ studentId: '', subject: '', session: '2026/2027', term: '1st Term', ca1: '0', ca2: '0', exam: '0' }); }}>Cancel editing</button>}
+              </form>
+              <div className="panel table-panel">
+                <div className="panel-heading">
+                  <div>
+                    <span className="eyebrow">RECENT ASSESSMENTS</span>
+                    <h3>Recorded scores</h3>
+                  </div>
+                  <span className="count-pill">{results.length} SCORES</span>
+                </div>
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>STUDENT</th>
+                        <th>SUBJECT</th>
+                        <th>SESSION</th>
+                        <th>TERM</th>
+                        <th>CA 1</th>
+                        <th>CA 2</th>
+                        <th>EXAM</th>
+                        <th>TOTAL</th>
+                        {([...globalSchoolManagers, ...sectionLeadershipRoles, ...examOfficerRoles].includes(role || '')) && <th>ACTION</th>}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {results.map(r => (
+                        <tr key={r.id}>
+                          <td>
+                            <b>{r.studentName}</b>
+                            <small className="table-sub">{r.className}</small>
+                          </td>
+                          <td>{r.subject}</td>
+                          <td>{r.session}</td>
+                          <td>{r.term || '1st Term'}</td>
+                          <td>{r.ca1}</td>
+                          <td>{r.ca2}</td>
+                          <td>{r.exam}</td>
+                          <td>
+                            <b className="score-value">{r.total}</b>
+                          </td>
+                          {([...globalSchoolManagers, ...sectionLeadershipRoles, ...examOfficerRoles].includes(role || '')) && <td><button type="button" className="quiet-btn" onClick={() => { setEditingResultId(r.id); setResultForm({ studentId: r.studentId, subject: r.subject, session: r.session, term: r.term || '1st Term', ca1: String(r.ca1), ca2: String(r.ca2), exam: String(r.exam) }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Edit marks</button></td>}
+                        </tr>
+                      ))}
+                      {results.length === 0 && (
+                        <tr>
+                          <td colSpan={([...globalSchoolManagers, ...sectionLeadershipRoles, ...examOfficerRoles].includes(role || '')) ? 9 : 8} className="empty-cell">
+                            No scores have been recorded yet.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+            <div className="panel table-panel report-builder">
+              <div className="panel-heading">
+                <div>
+                  <span className="eyebrow">ACADEMIC SUMMARY</span>
+                  <h3>Student report sheet</h3>
+                  <p>Select a learner, academic session and term to prepare a printable report.</p>
+                </div>
+                <button type="button" className="primary-btn" onClick={printReport} disabled={!reportStudent || !reportRows.length}>
+                  <Download size={15} /> Print / Save PDF
+                </button>
+              </div>
+              <div className="report-controls">
+                <Field label="Student">
+                  <select value={reportStudentId} onChange={e => setReportStudentId(e.target.value)}>
+                    <option value="">Choose student</option>
+                    {students.map(s => <option key={s.id} value={s.id}>{s.fullName} · {s.className}</option>)}
+                  </select>
+                </Field>
+                <Field label="Academic session">
+                  <input value={reportSession} onChange={e => setReportSession(e.target.value)} />
+                </Field>
+                <Field label="Term">
+                  <select value={reportTerm} onChange={e => setReportTerm(e.target.value)}>
+                    <option value="1st Term">1st Term</option>
+                    <option value="2nd Term">2nd Term</option>
+                    <option value="3rd Term">3rd Term</option>
+                  </select>
+                </Field>
+              </div>
+              {reportStudent && reportRows.length > 0 && (
+                <div className="report-sheet" id="print-report">
+                  <div className="report-school-heading">
+                    <img className="report-school-logo" src={import.meta.env.BASE_URL + 'resources/school-logo.png'} alt="Hidayatul Adfal School crest" />
+                    <div>
+                      <h2>HIDAYATUL ADFAL GROUP OF SCHOOL</h2>
+                      <p>STUDENT ACADEMIC REPORT SHEET</p>
+                    </div>
+                  </div>
+                  <div className="report-student-meta">
+                    <span><b>Student:</b> {reportStudent.fullName}</span>
+                    <span><b>Admission No:</b> {reportStudent.admissionNo}</span>
+                    <span><b>Class:</b> {reportStudent.className}</span>
+                    <span><b>Session:</b> {reportSession}</span>
+                    <span><b>Term:</b> {reportTerm}</span>
+                  </div>
+                  <div className="table-wrap">
+                    <table>
+                      <thead><tr><th>SUBJECT</th><th>CA 1</th><th>CA 2</th><th>EXAM</th><th>TOTAL</th><th>GRADE</th><th>REMARK</th></tr></thead>
+                      <tbody>{reportRows.map(r => <tr key={r.id}><td>{r.subject}</td><td>{r.ca1}</td><td>{r.ca2}</td><td>{r.exam}</td><td>{r.total}</td><td>{gradeFor(r.total)}</td><td>{teacherRemarkFor(r.total)}</td></tr>)}</tbody>
+                    </table>
+                  </div>
+                  <div className="report-summary">
+                    <span><b>Total:</b> {reportTotal}</span>
+                    <span><b>Average:</b> {reportAverage.toFixed(1)}%</span>
+                    <span><b>Position:</b> {reportPosition}{reportPosition ? (reportPosition === 1 ? 'st' : reportPosition === 2 ? 'nd' : reportPosition === 3 ? 'rd' : 'th') : ''}</span>
+                    <span><b>Overall Grade:</b> {gradeFor(reportAverage)}</span>
+                  </div>
+                  <div className="report-remarks">
+                    <p><b>Class Teacher's Remark:</b> {teacherRemarkFor(reportAverage)}</p>
+                    <p><b>Principal's Remark:</b> {principalRemarkFor(reportAverage)}</p>
+                  </div>
+                  <div className="report-signatures"><span>Class Teacher's Signature: __________________</span><span>Principal's Signature: __________________</span></div>
+                </div>
+              )}
+              {reportStudent && reportRows.length === 0 && <p className="form-hint">No scores found for this student in the selected session.</p>}
+            </div>
+          </section>
+        )}
+        {tab === 'classes' && ( <section className="page-content"><div className="section-intro"><div><span className="eyebrow">CLASSROOM ORGANISATION</span><h2>Classes & teacher assignments</h2><p>Create classes and link teachers to their classes or subjects.</p></div></div><div className="team-layout"><form className="panel form-panel" onSubmit={addClass}><h3>Add a class</h3><Field label="Class name"><input required value={newClass} onChange={e=>setNewClass(e.target.value)} placeholder="e.g. JS4 or Primary 7" /></Field><button className="primary-btn full-btn">Add class <Plus size={16}/></button><div className="class-list">{classList.map(c=><span className="class-tag" key={c}>{c}</span>)}</div></form><form className="panel form-panel" onSubmit={saveAssignment}><h3>Assign a teacher</h3><Field label="Choose teacher"><select required value={assignmentForm.userId} onChange={e=>{const m=team.find(x=>x.userId===e.target.value);setAssignmentForm({...assignmentForm,userId:e.target.value,email:m?.email||''});}}><option value="">Select a staff member</option>{team.filter(m=>m.role==='teacher').map(m=><option key={m.userId} value={m.userId}>{m.name||m.email} · {m.email}</option>)}</select></Field><Field label="Teacher email"><input type="email" value={assignmentForm.email} onChange={e=>setAssignmentForm({...assignmentForm,email:e.target.value})}/></Field><Field label="Class"><select value={assignmentForm.className} onChange={e=>setAssignmentForm({...assignmentForm,className:e.target.value})}>{classList.map(c=><option key={c}>{c}</option>)}</select></Field><Field label="Assignment type"><select value={assignmentForm.kind} onChange={e=>setAssignmentForm({...assignmentForm,kind:e.target.value})}><option value="class">Class teacher</option><option value="subject">Subject teacher</option></select></Field>{assignmentForm.kind==='subject' && <Field label="Subject"><input required value={assignmentForm.subject} onChange={e=>setAssignmentForm({...assignmentForm,subject:e.target.value})}/></Field>}<button className="primary-btn full-btn">Save assignment</button></form></div><div className="panel table-panel"><h3>Current assignments</h3>{assignments.map((x,i)=><div className="assignment-row" key={x.id||i}><span>{x.email||x.userId} — {x.kind==='class'?'Class teacher':'Subject teacher'} — {x.className} {x.subject}</span><button type="button" className="delete-btn" onClick={()=>removeAssignment(x)} title="Remove assignment"><X size={15}/></button></div>)}</div></section> )}
+        {tab === 'exam' && ( <section className="page-content"><div className="section-intro"><div><span className="eyebrow">EXAMINATION CONTROL</span><h2>Exam officer</h2><p>Review recorded marks and publish approved results to the student portal.</p></div></div><div className="panel form-panel">
+              <Field label="Academic session to publish">
+                <input value={publishSession} onChange={e => setPublishSession(e.target.value)} />
+              </Field>
+              <Field label="Term to publish">
+                <select value={publishTerm} onChange={e => setPublishTerm(e.target.value)}>
+                  <option value="1st Term">1st Term</option>
+                  <option value="2nd Term">2nd Term</option>
+                  <option value="3rd Term">3rd Term</option>
+                </select>
+              </Field>
+              <p>{results.filter(r => r.session === publishSession && (r.term || '1st Term') === publishTerm).length} score entries for {publishTerm} in this session.</p>
+              <button className="primary-btn" onClick={publishResults} disabled={busy}>{busy ? 'Publishing…' : 'Publish ' + publishTerm + ' results'} <Check size={16}/></button>
+            </div>
+            <div className="panel table-panel">
+              <h3>Scores awaiting publication</h3>
+              {results.filter(r => r.session === publishSession && (r.term || '1st Term') === publishTerm).map(r =>
+                <p key={r.id}>{r.studentName} · {r.className} · {r.subject} · {r.total}/100</p>
+              )}
+            </div>
+            <div className="panel table-panel report-builder">
+              <div className="panel-heading">
+                <div>
+                  <span className="eyebrow">ACADEMIC SUMMARY</span>
+                  <h3>Student report sheet</h3>
+                  <p>Select a learner, academic session and term to prepare a printable report.</p>
+                </div>
+                <button type="button" className="primary-btn" onClick={printReport} disabled={!reportStudent || !reportRows.length}>
+                  <Download size={15} /> Print / Save PDF
+                </button>
+              </div>
+              <div className="report-controls">
+                <Field label="Student">
+                  <select value={reportStudentId} onChange={e => setReportStudentId(e.target.value)}>
+                    <option value="">Choose student</option>
+                    {students.map(s => <option key={s.id} value={s.id}>{s.fullName} · {s.className}</option>)}
+                  </select>
+                </Field>
+                <Field label="Academic session">
+                  <input value={reportSession} onChange={e => setReportSession(e.target.value)} />
+                </Field>
+                <Field label="Term">
+                  <select value={reportTerm} onChange={e => setReportTerm(e.target.value)}>
+                    <option value="1st Term">1st Term</option>
+                    <option value="2nd Term">2nd Term</option>
+                    <option value="3rd Term">3rd Term</option>
+                  </select>
+                </Field>
+              </div>
+              {reportStudent && reportRows.length > 0 && (
+                <div className="report-sheet" id="print-report">
+                  <div className="report-school-heading">
+                    <img className="report-school-logo" src={import.meta.env.BASE_URL + 'resources/school-logo.png'} alt="Hidayatul Adfal School crest" />
+                    <div>
+                      <h2>HIDAYATUL ADFAL GROUP OF SCHOOL</h2>
+                      <p>STUDENT ACADEMIC REPORT SHEET</p>
+                    </div>
+                  </div>
+                  <div className="report-student-meta">
+                    <span><b>Student:</b> {reportStudent.fullName}</span>
+                    <span><b>Admission No:</b> {reportStudent.admissionNo}</span>
+                    <span><b>Class:</b> {reportStudent.className}</span>
+                    <span><b>Session:</b> {reportSession}</span>
+                    <span><b>Term:</b> {reportTerm}</span>
+                  </div>
+                  <div className="table-wrap">
+                    <table>
+                      <thead><tr><th>SUBJECT</th><th>CA 1</th><th>CA 2</th><th>EXAM</th><th>TOTAL</th><th>GRADE</th><th>REMARK</th></tr></thead>
+                      <tbody>{reportRows.map(r => <tr key={r.id}><td>{r.subject}</td><td>{r.ca1}</td><td>{r.ca2}</td><td>{r.exam}</td><td>{r.total}</td><td>{gradeFor(r.total)}</td><td>{teacherRemarkFor(r.total)}</td></tr>)}</tbody>
+                    </table>
+                  </div>
+                  <div className="report-summary">
+                    <span><b>Total:</b> {reportTotal}</span>
+                    <span><b>Average:</b> {reportAverage.toFixed(1)}%</span>
+                    <span><b>Position:</b> {reportPosition}{reportPosition ? (reportPosition === 1 ? 'st' : reportPosition === 2 ? 'nd' : reportPosition === 3 ? 'rd' : 'th') : ''}</span>
+                    <span><b>Overall Grade:</b> {gradeFor(reportAverage)}</span>
+                  </div>
+                  <div className="report-remarks">
+                    <p><b>Class Teacher's Remark:</b> {teacherRemarkFor(reportAverage)}</p>
+                    <p><b>Principal's Remark:</b> {principalRemarkFor(reportAverage)}</p>
+                  </div>
+                  <div className="report-signatures"><span>Class Teacher's Signature: __________________</span><span>Principal's Signature: __________________</span></div>
+                </div>
+              )}
+              {reportStudent && reportRows.length === 0 && <p className="form-hint">No scores found for this student in the selected session and term.</p>}
+            </div>
+          </section>
+        )}
+        {tab === 'backup' && role === 'owner' && (
+          <section className="page-content">
+            <div className="section-intro"><div><span className="eyebrow">DATA PROTECTION</span><h2>Backup & restore</h2><p>Download a copy of your school records and safely merge records back when needed.</p></div><span className="count-pill"><Database size={14} /> OWNER ONLY</span></div>
+            <div className="backup-grid">
+              <div className="panel backup-card"><div className="backup-icon"><DownloadCloud size={22} /></div><span className="eyebrow">CREATE A BACKUP</span><h3>Download school backup</h3><p>Save students (including archived records), attendance, results, classes, teacher assignments and staff messages as one JSON file.</p><button type="button" className="primary-btn full-btn" disabled={backupBusy || restoreBusy} onClick={downloadSchoolBackup}>{backupBusy ? 'Preparing backup…' : 'Download backup file'} <Download size={16} /></button></div>
+              <div className="panel backup-card"><div className="backup-icon restore"><Upload size={22} /></div><span className="eyebrow">RESTORE A BACKUP</span><h3>Import backup file</h3><p>Choose a backup created by this app. Restore adds missing records only; it will not overwrite existing records or delete anything.</p><label className="backup-file-label"><span>Select backup JSON file</span><input type="file" accept=".json,application/json" disabled={restoreBusy || backupBusy} onChange={restoreSchoolBackup} /></label></div>
+            </div>
+            <div className="panel backup-warning"><ShieldCheck size={19} /><div><b>Important protection notes</b><p>Keep the downloaded file somewhere private and secure. It contains student and academic information, including exam-token verification data. Staff login accounts and passwords are not included; restoring staff assignments requires the same staff accounts to exist in Supabase. Restore skips duplicates and may report records it cannot add because a linked staff account or student is missing.</p></div></div>
+            {backupReport && <div className="panel backup-report"><h3>{backupReport.title}</h3><p>{backupReport.message}</p>{backupReport.tables?.map((item:any)=><div className="backup-report-row" key={item.name}><span>{item.name.replace('school_', '').replaceAll('_', ' ')}</span><b>{item.count}</b></div>)}</div>}
+          </section>
+        )}
+        {tab === 'messages' && ( <section className="page-content"><div className="section-intro"><div><span className="eyebrow">STAFF COMMUNICATION</span><h2>Messages & complaints</h2><p>Send a message, complaint or correction request to school management.</p></div></div><form className="panel form-panel" onSubmit={sendMessage}><Field label="Your message"><textarea required rows={5} value={messageText} onChange={e=>setMessageText(e.target.value)} placeholder="Write your complaint, correction or message..."/></Field><button className="primary-btn">Send message</button></form><div className="panel table-panel"><h3>Staff messages</h3>{messages.map(m=><div key={m.id} className="message-row"><b>{m.sender}</b><small>{m.email} · {new Date(m.createdAt).toLocaleString()}</small><p>{m.message}</p><span className="class-tag">{m.status}</span></div>)}</div></section> )}
+        {tab === 'student-portal' && ( <section className="page-content"><div className="section-intro"><div><span className="eyebrow">STUDENT SELF SERVICE</span><h2>Student result portal</h2><p>Students can check published results using admission number and six-digit exam token.</p></div></div><div className="panel form-panel"><h3>Generate exam token automatically</h3><Field label="Select student by name"><select required value={pinStudentId} onChange={e=>setPinStudentId(e.target.value)}><option value="">Choose student</option>{students.map(s=><option key={s.id} value={s.id}>{s.fullName} · {s.className} · {s.admissionNo}</option>)}</select></Field><button type="button" className="primary-btn" disabled={!pinStudentId || busy} onClick={generateStudentPin}>{busy ? 'Generating…' : 'Generate exam token automatically'} <Sparkles size={16}/></button><p className="form-hint">The token is saved securely as a hash. Copy the six-digit token from the confirmation message and share it with the student or guardian.</p><p>Student portal link: {window.location.origin}/#/student-results</p></div><form className="panel form-panel" onSubmit={lookupPortal}><h3>Preview student result lookup</h3><Field label="Select student by name"><select required value={portalStudent.admissionNo} onChange={e=>setPortalStudent({...portalStudent,admissionNo:e.target.value})}><option value="">Choose student</option>{students.map(s=><option key={s.id} value={s.admissionNo}>{s.fullName} · {s.className} · {s.admissionNo}</option>)}</select></Field><Field label="Six-digit exam token"><input required maxLength={6} inputMode="numeric" value={portalStudent.pin} onChange={e=>setPortalStudent({...portalStudent,pin:e.target.value})}/></Field><button className="primary-btn">Check result</button></form>{portalResults && <div className="panel table-panel"><h3>{portalResults.student.fullName} · {portalResults.student.className}</h3>{portalResults.results.map((r:any,i:number)=><p key={i}>{r.term || '1st Term'} · {r.subject}: {r.total}/100 (CA1 {r.ca1}, CA2 {r.ca2}, Exam {r.exam})</p>)}</div>}</section> )}
+        {tab === 'team' && (
+          <section className="page-content">
+            <div className="section-intro">
+              <div>
+                <span className="eyebrow">PEOPLE & PERMISSIONS</span>
+                <h2>Staff and teachers</h2>
+                <p>Invite trusted colleagues to your school workspace.</p>
+              </div>
+              <span className="count-pill">{team.length} MEMBERS</span>
+            </div>
+            <div className="team-layout">
+              <form className="panel form-panel" onSubmit={inviteStaff}>
+                <div className="panel-heading">
+                  <div>
+                    <span className="eyebrow">TEAM INVITATION</span>
+                    <h3>Invite a colleague</h3>
+                  </div>
+                  <UserPlus />
+                </div>
+                <Field label="Staff full name">
+                  <input
+                    required
+                    value={inviteForm.fullName}
+                    onChange={e =>
+                      setInviteForm({ ...inviteForm, fullName: e.target.value })
+                    }
+                    placeholder="Teacher full name"
+                  />
+                </Field>
+                <Field label="Staff email address">
+                  <input
+                    type="email"
+                    required
+                    value={inviteForm.email}
+                    onChange={e =>
+                      setInviteForm({ ...inviteForm, email: e.target.value })
+                    }
+                    placeholder="teacher@example.com"
+                  />
+                </Field>
+                <Field label="Access level">
+                  <select
+                    value={inviteForm.role}
+                    onChange={e =>
+                      setInviteForm({ ...inviteForm, role: e.target.value })
+                    }
+                  >
+                    <option value="teacher">Teacher</option>
+                    {staffRoleOptionsFor(role).map(option => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                </Field>
+                <button className="primary-btn full-btn" disabled={busy}>
+                  {busy ? 'Sending…' : 'Send invitation'}{' '}
+                  <ArrowUpRight size={16} />
+                </button>
+                <p className="form-hint">
+                  A secure invitation email is sent to the address above. The invited staff member must open that email, set a password and sign in with the same email. If Supabase email delivery is unavailable, a manual invitation link will appear here.
+                </p>
+                {inviteLink && (
+                  <div className="notice-banner">
+                    <b>Email was not delivered. Share this invitation link with the staff member:</b>
+                    <p><a href={inviteLink} target="_blank" rel="noreferrer">{inviteLink}</a></p>
+                  </div>
+                )}
+              </form>
+              <div className="panel table-panel">
+                <div className="panel-heading">
+                  <div>
+                    <span className="eyebrow">SCHOOL WORKSPACE</span>
+                    <h3>Team members</h3>
+                  </div>
+                  <button className="quiet-btn" onClick={loadTeam}>
+                    Refresh
+                  </button>
+                </div>
+                <div className="team-list">
+                  {team.map(m => (
+                    <div className="team-row" key={m.userId}>
+                      <div className="student-avatar">
+                        {(m.name || m.email || 'S').slice(0, 1).toUpperCase()}
+                      </div>
+                      <div>
+                        <b>{m.name || 'School colleague'}</b>
+                        <small>{m.email || 'No email available'}</small>
+                      </div>
+                      {m.role !== 'owner' && m.userId !== user.userId && isManagementRole(role) ? (
+                        <select
+                          aria-label={'Change role for ' + (m.name || m.email)}
+                          value={m.role}
+                          disabled={busy}
+                          onChange={e => changeStaffRole(m, e.target.value)}
+                        >
+                          <option value={m.role}>{roleLabelFor(m.role)}</option>
+                          {staffRoleOptionsFor(role)
+                            .filter(option => option.value !== m.role)
+                            .map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                        </select>
+                      ) : <span className="class-tag">{roleLabelFor(m.role)}</span>}
+                      {isManagementRole(role) && m.role !== 'owner' && m.userId !== user.userId && <button type="button" className="delete-btn" onClick={() => removeStaff(m)} title="Deactivate staff access"><X size={15}/></button>}
+                    </div>
+                  ))}
+                  {team.length === 0 && (
+                    <div className="empty-cell">No staff members found.</div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+        {showPinModal && (
+          <div className="pin-modal-backdrop">
+            <section
+              className="pin-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="generated-pin-title"
+            >
+              <button type="button" className="pin-modal-close" onClick={closePinModal} aria-label="Close PIN dialog">
+                <X size={20} />
+              </button>
+              <div className="pin-modal-symbol"><ShieldCheck size={27} /></div>
+              <span className="eyebrow">STUDENT RESULT ACCESS</span>
+              <h2 id="generated-pin-title">Exam PIN generated</h2>
+              <p className="pin-modal-student">
+                {pinStudentDetails?.fullName || 'Student'}
+                {pinStudentDetails?.admissionNo ? ' · ' + pinStudentDetails.admissionNo : ''}
+              </p>
+              <div className="pin-value">{pinValue}</div>
+              <p className="pin-modal-hint">This PIN is shown only now. Copy it and share it privately with the student or guardian. Closing this window will hide it.</p>
+              <button type="button" className="primary-btn full-btn pin-copy-btn" onClick={copyGeneratedPin}>
+                {pinCopied ? <Check size={17} /> : <Copy size={17} />}
+                {pinCopied ? 'Copied to clipboard' : 'Copy PIN'}
+              </button>
+              <button type="button" className="quiet-btn full-btn" onClick={closePinModal}>Close</button>
+            </section>
+          </div>
+        )}
+        <footer className="app-footer">
+          <span>© 2026 Hidayatul Adfal Group of School</span>
+          <span>
+            MADE FOR BETTER SCHOOL DAYS <span className="footer-star">✳</span>
+          </span>
+        </footer>
+      </main>
+    </div>
+  );
+}
+
+function Stat({
+  icon,
+  label,
+  value,
+  note,
+  tone,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  note: string;
+  tone: string;
+}) {
+  return (
+    <div className="stat-card">
+      <div className={'stat-icon ' + tone}>{icon}</div>
+      <span>{label}</span>
+      <strong>{value}</strong>
+      <small>{note}</small>
+    </div>
+  );
+}
+function Field({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      {children}
+    </label>
+  );
+}
+export default App;
