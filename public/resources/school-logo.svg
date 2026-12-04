@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+<path d="M200 18 350 72v116c0 96-58 155-150 194C108 343 50 284 50 188V72z" fill="#123b2b" stroke="#c9a84c" stroke-width="12"/>
+<path d="M200 48 320 91v96c0 77-43 126-120 162-77-36-120-85-120-162V91z" fill="#f7f3df" stroke="#c9a84c" stroke-width="5"/>
+<path d="M112 220h176v12H112zm16-20 72-65 72 65v8H128z" fill="#123b2b"/>
+<path d="M151 206v-45h18v45zm40 0v-45h18v45zm40 0v-45h18v45z" fill="#c9a84c"/>
+<text x="200" y="275" text-anchor="middle" font-family="serif" font-size="26" font-weight="bold" fill="#123b2b">H A S</text>
+<text x="200" y="304" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#123b2b">HIDAYATUL ADFAL</text>
+</svg>
