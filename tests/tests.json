@@ -1,0 +1,147 @@
+[
+  {
+    "name": "Owner signs in and manages section-level staff access",
+    "sanity": true,
+    "viewport": "desktop",
+    "covers": [
+      "Supabase email/password authentication",
+      "Forgot password sends a Supabase recovery email",
+      "recovery email redirects to the password recovery page",
+      "new password is confirmed and saved with Supabase updateUser",
+      "invalid or expired reset sessions are rejected",
+      "persistent Supabase session restoration",
+      "active Owner profile and protected workspace",
+      "Principal Junior, Principal Senior and Headmaster Primary role options",
+      "section-limited invitations and role boundaries"
+    ],
+    "description": "Verifies the active Owner can sign in, restore the session, view the school workspace and manage staff access using the restored section leadership roles.",
+    "steps": [
+      "Open the staff login page and use Forgot password with the Owner email address",
+      "Submit the reset request and check the email inbox for a recovery link",
+      "Open the link and confirm the password recovery screen appears",
+      "Enter and confirm a new password, then submit",
+      "Return to staff sign in and sign in using the new password",
+      "Refresh the page and confirm the Owner dashboard remains available",
+      "Open Staff & teachers and confirm the three section leadership roles appear",
+      "Invite a staff member using an appropriate section role",
+      "Sign in as that section leader and try to open a class outside the assigned section"
+    ],
+    "expected": "The recovery email opens the app's new-password screen, a valid new password is saved, and the Owner can sign in with it; the Owner can also assign restored leadership roles while section leaders remain restricted to their own section."
+  },
+  {
+    "name": "Owner records attendance, reviews history and safely copies legacy sheets",
+    "viewport": "desktop",
+    "covers": [
+      "student registration and admission number generation",
+      "attendance roster reads and saved Present, Absent and Late statuses",
+      "assigned class teachers can access attendance only for their assigned classes",
+      "attendance history filtered by class and date",
+      "read-only previous learner status detail",
+      "owner-only legacy per-date and per-class attendance scan",
+      "legacy student matching by admission number",
+      "date-range limit of 31 days",
+      "duplicate legacy attendance sheets skipped without overwriting Supabase records"
+    ],
+    "description": "Verifies an Owner can register a learner, save class attendance, review previous records and copy old AppDeploy attendance sheets into Supabase without replacing current records.",
+    "steps": [
+      "Sign in as Owner and register a valid student in a school class",
+      "Open Attendance, mark learners Present, Absent or Late and save",
+      "Assign a Teacher to a class, sign in as that Teacher, save attendance for the assigned class, and confirm a different class is blocked",
+      "Open Previous attendance and view the saved class/date learner list",
+      "Choose a legacy date range of seven days and All classes in Copy previous attendance into Supabase",
+      "Run Find and copy old records and review the migration summary",
+      "Return to Previous attendance and review successfully imported sheets"
+    ],
+    "expected": "Owner attendance remains saved, an assigned Teacher can save attendance only for the assigned class, the previous attendance list shows recorded statuses, and the legacy import summary reports scanned, found, copied and skipped records without overwriting existing Supabase sheets."
+  },
+  {
+    "name": "Teacher enters term marks and Exam Officer publishes the selected term",
+    "viewport": "desktop",
+    "covers": [
+      "teacher subject-assignment result entry",
+      "1st Term, 2nd Term and 3rd Term selection",
+      "term persistence in Supabase school_results",
+      "report sheet filters by student, session and term",
+      "printable report includes selected term",
+      "section-aware Exam Officer publication",
+      "visible success feedback after publication",
+      "visible empty-state and error feedback when publication does not complete",
+      "Exam Officer can view the complete report sheet for permitted students",
+      "Exam Officer can print or save the report sheet as PDF",
+      "PIN-protected public result lookup and term labels"
+    ],
+    "description": "Verifies a teacher can save term-specific marks, an authorized Exam Officer publishes only the selected term, and the student portal displays the correct published term results.",
+    "steps": [
+      "Sign in as a teacher assigned to a class and subject",
+      "Enter a student's CA1, CA2 and Exam marks for 2nd Term and save",
+      "Open the student's report sheet and select the same academic session and 2nd Term",
+      "Print or save the report sheet as PDF",
+      "Sign in as the matching section Exam Officer, open Exam officer, select the permitted student, session and 2nd Term, then view the complete report sheet",
+      "Use Print / Save PDF on the report sheet",
+      "Select 2nd Term and publish",
+      "Open the public student result portal and retrieve the published result using the student's admission number and PIN"
+    ],
+    "expected": "The saved score and printable report show 2nd Term, publishing affects only the selected session and term within the Exam Officer's section, a clear success message appears when results are published (or an empty-state message when none are pending), failures display an error, and the student portal displays the published result with its term label."
+  },
+  {
+    "name": "Staff invitation signup enforces school role boundaries",
+    "viewport": "mobile",
+    "covers": [
+      "Supabase staff invitation email and password setup",
+      "invitation-code-protected signup",
+      "uninvited accounts remain inactive",
+      "section manager data boundaries"
+    ],
+    "description": "Verifies an invited staff member can complete account setup and that uninvited or out-of-section accounts cannot access restricted school records.",
+    "steps": [
+      "Open a staff invitation email or secure invitation link",
+      "Complete account setup with the invited email and a new password",
+      "Sign in using the invited account",
+      "Attempt to open a class outside the assigned section"
+    ],
+    "expected": "The invited user receives the invited role and can access only permitted school records; uninvited or out-of-scope users remain blocked."
+  },
+  {
+    "name": "Owner downloads and safely restores a school backup",
+    "viewport": "desktop",
+    "covers": [
+      "owner-only backup navigation and permission check",
+      "version 2 JSON export of all classes, active and archived students, assignments, all attendance, results and messages",
+      "paginated export with stable ordering",
+      "staff directory reference export without authentication credentials",
+      "version 1 backup backward compatibility",
+      "backup validation before any restore writes",
+      "backup restore adds missing records only",
+      "existing records are not overwritten or deleted",
+      "restore reports inserted and skipped records and reference-only staff profiles"
+    ],
+    "description": "Verifies an active School Owner can download the complete school-record backup, retain a reference-only staff directory, and safely restore both new version 2 and earlier version 1 backups without replacing existing records.",
+    "steps": [
+      "Sign in as the active School Owner and open Backup & restore",
+      "Download the school backup JSON file",
+      "Choose the downloaded file in the restore control",
+      "Confirm the restore operation",
+      "Review the inserted and skipped counts and confirm current records remain available",
+      "Sign in as a teacher and confirm Backup & restore is not available"
+    ],
+    "expected": "The Owner receives a version 2 JSON backup containing every paginated school data table, archived students and attendance plus a reference-only staff directory; both version 1 and version 2 files are accepted for restore, malformed files are rejected before writes, duplicates are skipped, existing records remain unchanged, and non-Owner staff cannot access the backup page."
+  },
+  {
+    "name": "Generated student PIN stays visible until explicitly closed",
+    "viewport": "mobile",
+    "covers": [
+      "six-digit generated student exam PIN",
+      "persistent PIN dialog without automatic timeout",
+      "copy PIN to clipboard",
+      "explicit Close and X actions"
+    ],
+    "description": "Verifies PIN generation opens a persistent dialog that remains visible long enough to copy and closes only when the user explicitly closes it.",
+    "steps": [
+      "Sign in as an authorized school staff member and open Student result portal management",
+      "Choose a student and generate an exam PIN",
+      "Leave the dialog open for more than five seconds",
+      "Tap Copy PIN and then Close the dialog"
+    ],
+    "expected": "The dialog continues to show the six-digit PIN, student name and admission number after five seconds, copies the PIN, and closes only after the user selects a close action."
+  }
+]
