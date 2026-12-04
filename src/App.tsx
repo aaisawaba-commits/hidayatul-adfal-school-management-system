@@ -2167,7 +2167,7 @@ function App() {
               {reportStudent && reportRows.length > 0 && (
                 <div className="report-sheet" id="print-report">
                   <div className="report-school-heading">
-                    <img className="report-school-logo" src={import.meta.env.BASE_URL + 'resources/school-logo.png'} alt="Hidayatul Adfal School crest" />
+                    <img className="report-school-logo" src={import.meta.env.BASE_URL + 'resources/school-logo.svg'} alt="Hidayatul Adfal School crest" />
                     <div>
                       <h2>HIDAYATUL ADFAL GROUP OF SCHOOL</h2>
                       <p>STUDENT ACADEMIC REPORT SHEET</p>
@@ -2256,7 +2256,7 @@ function App() {
               {reportStudent && reportRows.length > 0 && (
                 <div className="report-sheet" id="print-report">
                   <div className="report-school-heading">
-                    <img className="report-school-logo" src={import.meta.env.BASE_URL + 'resources/school-logo.png'} alt="Hidayatul Adfal School crest" />
+                    <img className="report-school-logo" src={import.meta.env.BASE_URL + 'resources/school-logo.svg'} alt="Hidayatul Adfal School crest" />
                     <div>
                       <h2>HIDAYATUL ADFAL GROUP OF SCHOOL</h2>
                       <p>STUDENT ACADEMIC REPORT SHEET</p>
