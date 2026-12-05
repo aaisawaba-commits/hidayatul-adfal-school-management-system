@@ -444,7 +444,7 @@ const api = {
           .eq('id', existing.id)
           .select('*')
           .single();
-        return { data: { result: mapResult(unwrap(data, error)) }, updated: true };
+        return { data: { result: mapResult(unwrap(data, error)), updated: true } };
       }
 
       const { data, error } = await supabase
