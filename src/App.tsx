@@ -31,6 +31,7 @@ import {
   Database,
   Upload,
   DownloadCloud,
+  Trash2,
 } from 'lucide-react';
 import { Copy } from 'lucide-react';
 
@@ -121,6 +122,7 @@ const nav = [
   { id: 'team', label: 'Staff & teachers', icon: ShieldCheck },
   { id: 'classes', label: 'Classes & assignments', icon: School },
   { id: 'exam', label: 'Exam officer', icon: ClipboardList },
+  { id: 'score-deletion', label: 'Score deletion & history', icon: Trash2 },
   { id: 'messages', label: 'Staff messages', icon: Bell },
   { id: 'student-portal', label: 'Student result portal', icon: GraduationCap },
   { id: 'backup', label: 'Backup & restore', icon: Database },
@@ -130,6 +132,7 @@ const globalSchoolManagers = ['owner', 'principal', 'headmaster'];
 const sectionLeadershipRoles = ['principal_junior', 'principal_senior', 'headmaster_primary'];
 const examOfficerRoles = ['exam_officer_primary', 'exam_officer_junior', 'exam_officer', 'exam_officer_senior'];
 const admissionOfficerRoles = ['admission_officer_primary', 'admission_officer_junior', 'admission_officer_senior'];
+const scoreDeletionRoles = ['owner', 'principal_senior', 'principal_junior', 'exam_officer_junior'];
 const admissionSectionForRole = (role: string | null | undefined) => role === 'admission_officer_primary' ? 'primary' : role === 'admission_officer_junior' ? 'junior' : role === 'admission_officer_senior' ? 'senior' : '';
 const admissionSectionForClassName = (className: string) => {
   const value = String(className || '').trim().toLowerCase();
@@ -195,6 +198,14 @@ function App() {
   const [archivedStudents, setArchivedStudents] = useState<Student[]>([]);
   const [showArchivedStudents, setShowArchivedStudents] = useState(false);
   const [results, setResults] = useState<Result[]>([]);
+  const [deleteSelection, setDeleteSelection] = useState({ session: '', term: '', className: '', studentId: '', subject: '' });
+  const [deletePreviewRows, setDeletePreviewRows] = useState<any[]>([]);
+  const [deleteConfirmWord, setDeleteConfirmWord] = useState('');
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteHistory, setDeleteHistory] = useState<any[]>([]);
+  const [deleteHistorySearch, setDeleteHistorySearch] = useState('');
+  const [deleteHistoryLoading, setDeleteHistoryLoading] = useState(false);
+  const [deletePreviewReady, setDeletePreviewReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [errorText, setErrorText] = useState('');
@@ -952,6 +963,68 @@ function App() {
     }
   };
 
+  const previewScoreDeletion = async () => {
+    const { session, term, className, studentId, subject } = deleteSelection;
+    if (!session || !term || !className || !studentId || !subject) {
+      fail(new Error('Ka zaɓi session, term, class, student da subject kafin preview.'));
+      return;
+    }
+    setDeleteBusy(true);
+    setErrorText('');
+    setDeletePreviewReady(false);
+    setDeleteConfirmWord('');
+    try {
+      const { data, error } = await supabase.from('school_results')
+        .select('id,student_id,student_name,class_name,subject,session,term,ca1,ca2,exam,total,published')
+        .eq('student_id', studentId).eq('class_name', className)
+        .eq('session', session).eq('term', term).eq('subject', subject);
+      if (error) throw error;
+      setDeletePreviewRows(data || []);
+      setDeletePreviewReady(true);
+      if (!data?.length) flash('Ba a sami score record da ya dace da wannan zaɓin ba.');
+    } catch (err) { fail(err); } finally { setDeleteBusy(false); }
+  };
+
+  const deleteSelectedScores = async () => {
+    if (deleteConfirmWord.trim() !== 'DELETE' || !deletePreviewRows.length) return;
+    if (!window.confirm('Ka tabbatar kana son goge ' + deletePreviewRows.length + ' matching score record(s) har abada?')) return;
+    setDeleteBusy(true);
+    setErrorText('');
+    try {
+      const { data, error } = await supabase.rpc('school_delete_student_subject_scores', {
+        p_student_id: deleteSelection.studentId,
+        p_class_name: deleteSelection.className,
+        p_session: deleteSelection.session,
+        p_term: deleteSelection.term,
+        p_subject: deleteSelection.subject,
+      });
+      if (error) throw error;
+      const deleted = Number(data || 0);
+      setDeletePreviewRows([]);
+      setDeletePreviewReady(false);
+      setDeleteConfirmWord('');
+      await loadCore();
+      flash('An kammala gogewa. Database ta tabbatar an goge ' + deleted + ' record(s).');
+    } catch (err) { fail(err); } finally { setDeleteBusy(false); }
+  };
+
+  const loadScoreDeletionHistory = async () => {
+    setDeleteHistoryLoading(true);
+    setErrorText('');
+    try {
+      const { data, error } = await supabase.rpc('school_get_score_deletion_history', {
+        p_search: deleteHistorySearch.trim() || null,
+        p_class_name: deleteSelection.className || null,
+        p_subject: null,
+        p_session: deleteSelection.session || null,
+        p_term: deleteSelection.term || null,
+        p_limit: 200,
+      });
+      if (error) throw error;
+      setDeleteHistory(data || []);
+    } catch (err) { fail(err); } finally { setDeleteHistoryLoading(false); }
+  };
+
   const loadTeam = async () => {
     try {
       const { data } = await api.get('/api/team');
@@ -1266,6 +1339,7 @@ function App() {
               (n.id !== 'exam' || isManagementRole(role) || examOfficerRoles.includes(role || '')) &&
               (n.id !== 'student-portal' || isManagementRole(role) || examOfficerRoles.includes(role || '') || admissionOfficerRoles.includes(role || '')) &&
               (n.id !== 'backup' || role === 'owner') &&
+              (n.id !== 'score-deletion' || scoreDeletionRoles.includes(role || '')) &&
               (n.id !== 'attendance' || isManagementRole(role) || (role === 'teacher' && assignments.some(a => a.kind === 'class'))) &&
               (n.id !== 'results' || isManagementRole(role) || role === 'teacher')
             )
@@ -2204,6 +2278,39 @@ function App() {
           </section>
         )}
         {tab === 'classes' && ( <section className="page-content"><div className="section-intro"><div><span className="eyebrow">CLASSROOM ORGANISATION</span><h2>Classes & teacher assignments</h2><p>Create classes and link teachers to their classes or subjects.</p></div></div><div className="team-layout"><form className="panel form-panel" onSubmit={addClass}><h3>Add a class</h3><Field label="Class name"><input required value={newClass} onChange={e=>setNewClass(e.target.value)} placeholder="e.g. JS4 or Primary 7" /></Field><button className="primary-btn full-btn">Add class <Plus size={16}/></button><div className="class-list">{classList.map(c=><span className="class-tag" key={c}>{c}</span>)}</div></form><form className="panel form-panel" onSubmit={saveAssignment}><h3>Assign a teacher</h3><Field label="Choose teacher"><select required value={assignmentForm.userId} onChange={e=>{const m=team.find(x=>x.userId===e.target.value);setAssignmentForm({...assignmentForm,userId:e.target.value,email:m?.email||''});}}><option value="">Select a staff member</option>{team.filter(m=>m.role==='teacher').map(m=><option key={m.userId} value={m.userId}>{m.name||m.email} · {m.email}</option>)}</select></Field><Field label="Teacher email"><input type="email" value={assignmentForm.email} onChange={e=>setAssignmentForm({...assignmentForm,email:e.target.value})}/></Field><Field label="Class"><select value={assignmentForm.className} onChange={e=>setAssignmentForm({...assignmentForm,className:e.target.value})}>{classList.map(c=><option key={c}>{c}</option>)}</select></Field><Field label="Assignment type"><select value={assignmentForm.kind} onChange={e=>setAssignmentForm({...assignmentForm,kind:e.target.value})}><option value="class">Class teacher</option><option value="subject">Subject teacher</option></select></Field>{assignmentForm.kind==='subject' && <Field label="Subject"><input required value={assignmentForm.subject} onChange={e=>setAssignmentForm({...assignmentForm,subject:e.target.value})}/></Field>}<button className="primary-btn full-btn">Save assignment</button></form></div><div className="panel table-panel"><h3>Current assignments</h3>{assignments.map((x,i)=><div className="assignment-row" key={x.id||i}><span>{x.email||x.userId} — {x.kind==='class'?'Class teacher':'Subject teacher'} — {x.className} {x.subject}</span><button type="button" className="delete-btn" onClick={()=>removeAssignment(x)} title="Remove assignment"><X size={15}/></button></div>)}</div></section> )}
+        {tab === 'score-deletion' && scoreDeletionRoles.includes(role || '') && (
+          <section className="page-content">
+            <div className="section-intro">
+              <div><span className="eyebrow">CONTROLLED DATA REMOVAL</span><h2>Score deletion & history</h2><p>Zaɓi ɗalibi da subject guda, duba scores ɗin kafin gogewa, sannan ka tabbatar da kalmar DELETE.</p></div>
+              <span className="count-pill">AUTHORIZED ROLES ONLY</span>
+            </div>
+            <div className="panel form-panel">
+              <div className="panel-heading"><div><span className="eyebrow">STEP 1 · SELECT</span><h3>Zaɓi score records</h3></div><Trash2 /></div>
+              <div className="form-grid">
+                <Field label="Academic session"><select value={deleteSelection.session} onChange={e=>{setDeleteSelection({...deleteSelection,session:e.target.value,studentId:'',subject:''});setDeletePreviewRows([]);setDeletePreviewReady(false);}}><option value="">Zaɓi session</option>{[...new Set(results.map(r=>r.session).filter(Boolean))].sort().reverse().map(x=><option key={x} value={x}>{x}</option>)}</select></Field>
+                <Field label="Term"><select value={deleteSelection.term} onChange={e=>{setDeleteSelection({...deleteSelection,term:e.target.value,studentId:'',subject:''});setDeletePreviewRows([]);setDeletePreviewReady(false);}}><option value="">Zaɓi term</option>{[...new Set(results.map(r=>r.term).filter(Boolean))].sort().map(x=><option key={x} value={x}>{x}</option>)}</select></Field>
+                <Field label="Class"><select value={deleteSelection.className} onChange={e=>{setDeleteSelection({...deleteSelection,className:e.target.value,studentId:'',subject:''});setDeletePreviewRows([]);setDeletePreviewReady(false);}}><option value="">Zaɓi class</option>{[...new Set(results.filter(r=>(!deleteSelection.session||r.session===deleteSelection.session)&&(!deleteSelection.term||r.term===deleteSelection.term)).map(r=>r.className).filter(Boolean))].sort().map(x=><option key={x} value={x}>{x}</option>)}</select></Field>
+                <Field label="Student"><select value={deleteSelection.studentId} onChange={e=>{setDeleteSelection({...deleteSelection,studentId:e.target.value,subject:''});setDeletePreviewRows([]);setDeletePreviewReady(false);}} disabled={!deleteSelection.className}><option value="">Zaɓi student</option>{students.filter(s=>s.className===deleteSelection.className).map(s=><option key={s.id} value={s.id}>{s.fullName} · {s.admissionNo}</option>)}</select></Field>
+                <Field label="Subject"><select value={deleteSelection.subject} onChange={e=>{setDeleteSelection({...deleteSelection,subject:e.target.value});setDeletePreviewRows([]);setDeletePreviewReady(false);}} disabled={!deleteSelection.studentId}><option value="">Zaɓi subject</option>{[...new Set(results.filter(r=>r.studentId===deleteSelection.studentId&&r.className===deleteSelection.className&&(!deleteSelection.session||r.session===deleteSelection.session)&&(!deleteSelection.term||r.term===deleteSelection.term)).map(r=>r.subject).filter(Boolean))].sort().map(x=><option key={x} value={x}>{x}</option>)}</select></Field>
+              </div>
+              <button type="button" className="primary-btn" onClick={previewScoreDeletion} disabled={deleteBusy}>{deleteBusy?'Checking…':'Preview matching scores'} <Search size={16}/></button>
+              <p className="form-hint">Anan amfani da Supabase RPC mai role-check; ba a gogewa ta hanyar browser kai tsaye.</p>
+            </div>
+            {deletePreviewReady && <div className="panel table-panel">
+              <div className="panel-heading"><div><span className="eyebrow">STEP 2 · REVIEW</span><h3>Preview before deletion</h3><p>{deletePreviewRows.length} matching record(s) found.</p></div></div>
+              {deletePreviewRows.some(r=>r.published===true)&&<div className="notice-banner">GARGAƊI: Akwai published result. Gogewa za ta cire wannan subject daga report sheet ɗin ɗalibin.</div>}
+              {deletePreviewRows.length>0&&<div className="table-wrap"><table><thead><tr><th>Student</th><th>Class</th><th>Subject</th><th>Session</th><th>Term</th><th>CA1</th><th>CA2</th><th>Exam</th><th>Total</th><th>Published</th></tr></thead><tbody>{deletePreviewRows.map(r=><tr key={r.id}><td>{r.student_name}</td><td>{r.class_name}</td><td>{r.subject}</td><td>{r.session}</td><td>{r.term}</td><td>{r.ca1}</td><td>{r.ca2}</td><td>{r.exam}</td><td>{r.total}</td><td>{r.published?'YES':'NO'}</td></tr>)}</tbody></table></div>}
+              {deletePreviewRows.length>0&&<div className="form-panel"><Field label="Rubuta DELETE domin tabbatarwa"><input value={deleteConfirmWord} onChange={e=>setDeleteConfirmWord(e.target.value)} autoComplete="off" placeholder="DELETE"/></Field><button type="button" className="danger-btn" onClick={deleteSelectedScores} disabled={deleteBusy||deleteConfirmWord.trim()!=='DELETE'}>{deleteBusy?'Deleting…':'Permanently delete selected scores'} <Trash2 size={16}/></button><p className="form-hint">Wannan aiki na dindindin ne. Ana adana cikakken audit history a database.</p></div>}
+            </div>}
+            <div className="panel table-panel">
+              <div className="panel-heading"><div><span className="eyebrow">AUDIT LOG</span><h3>Deletion history</h3><p>Tarihin scores da aka goge.</p></div><button type="button" className="secondary-btn" onClick={loadScoreDeletionHistory} disabled={deleteHistoryLoading}>{deleteHistoryLoading?'Loading…':'Load history'} <RotateCcw size={15}/></button></div>
+              <Field label="Search student / admission number"><input value={deleteHistorySearch} onChange={e=>setDeleteHistorySearch(e.target.value)} placeholder="Rubuta sunan ɗalibi ko admission number"/></Field>
+              <button type="button" className="quiet-btn" onClick={loadScoreDeletionHistory} disabled={deleteHistoryLoading}>Search history</button>
+              {deleteHistory.length>0&&<div className="table-wrap"><table><thead><tr><th>Date</th><th>Student</th><th>Admission No.</th><th>Class</th><th>Subject</th><th>Session</th><th>Term</th><th>Total</th><th>Deleted By</th><th>Role</th><th>Published</th></tr></thead><tbody>{deleteHistory.map((r,i)=><tr key={r.id||i}><td>{r.deleted_at?new Date(r.deleted_at).toLocaleString():'—'}</td><td>{r.student_name}</td><td>{r.admission_no}</td><td>{r.class_name}</td><td>{r.subject}</td><td>{r.session}</td><td>{r.term}</td><td>{r.total}</td><td>{r.deleted_by_name}</td><td>{r.deleted_role}</td><td>{r.published?'YES':'NO'}</td></tr>)}</tbody></table></div>}
+              {deleteHistory.length===0&&!deleteHistoryLoading&&<p className="form-hint">Danna Load history domin ganin tarihin gogewa.</p>}
+            </div>
+          </section>
+        )}
         {tab === 'exam' && ( <section className="page-content"><div className="section-intro"><div><span className="eyebrow">EXAMINATION CONTROL</span><h2>Exam officer</h2><p>Review recorded marks and publish approved results to the student portal.</p></div></div><div className="panel form-panel">
               <Field label="Academic session to publish">
                 <input value={publishSession} onChange={e => setPublishSession(e.target.value)} />
