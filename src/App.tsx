@@ -35,7 +35,7 @@ import {
 } from 'lucide-react';
 import { Copy } from 'lucide-react';
 
-type User = { userId: string; email?: string; name?: string };
+type User = { userId: string; email?: string; name?: string; phone?: string };
 type Student = {
   id: string;
   admissionNo: string;
@@ -116,6 +116,7 @@ const classes = [
 ];
 const nav = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'profile', label: 'My Profile', icon: UserPlus },
   { id: 'students', label: 'Students', icon: Users },
   { id: 'attendance', label: 'Attendance', icon: CalendarCheck },
   { id: 'results', label: 'Results & scores', icon: ChartNoAxesCombined },
@@ -280,6 +281,7 @@ function App() {
   const [backupBusy, setBackupBusy] = useState(false);
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [backupReport, setBackupReport] = useState<any>(null);
+  const [profilePhone, setProfilePhone] = useState('');
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [passwordRecovery, setPasswordRecovery] = useState(
@@ -500,6 +502,7 @@ function App() {
           const { data } = await api.get('/api/me');
           if (!active) return;
           setUser(data.user || currentUser);
+          setProfilePhone(data.user?.phone || '');
           setRole(data.role);
           if (data.role) {
             await loadCore(data.role);
@@ -906,6 +909,22 @@ function App() {
       await loadAssignments();
       flash(data.replaced ? 'Teacher changed for this class/subject.' : 'Teacher assignment saved.'); };
   const sendMessage = async (e: React.FormEvent) => { e.preventDefault(); await api.post('/api/messages', { message: messageText }); setMessageText(''); await loadMessages(); flash('Message sent to school management.'); };
+  const saveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setErrorText('');
+    try {
+      const { data } = await api.post('/api/profile', { phone: profilePhone.trim() });
+      setProfilePhone(data.phone || '');
+      setUser(prev => prev ? { ...prev, phone: data.phone || '' } : prev);
+      flash('Your phone number has been updated successfully.');
+    } catch (err) {
+      fail(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const generateStudentPin = async () => {
     if (!pinStudentId) return;
     setBusy(true);
@@ -1114,7 +1133,7 @@ function App() {
     );
   }
   if (window.location.hash.startsWith('#/student-results'))
-    return (<main className="access-page"><div className="access-card"><div className="brand-mark"><GraduationCap /></div><h2>Student result portal</h2><p>Enter your admission number and private six-digit PIN to view published results.</p><form onSubmit={lookupPublicPortal}><Field label="Admission number"><input required value={publicPortalForm.admissionNo} onChange={e=>setPublicPortalForm({...publicPortalForm,admissionNo:e.target.value})}/></Field><Field label="Six-digit PIN"><input required type="password" inputMode="numeric" maxLength={6} pattern="[0-9]{6}" value={publicPortalForm.pin} onChange={e=>setPublicPortalForm({...publicPortalForm,pin:e.target.value})}/></Field><button className="primary-btn full-btn">Check my result</button></form>{publicPortalError && <div className="error-box">{publicPortalError}</div>}{publicPortalResult && <div className="panel table-panel"><h3>{publicPortalResult.student.fullName}</h3><p>{publicPortalResult.student.className} · {publicPortalResult.student.admissionNo}</p>{publicPortalResult.results.length ? publicPortalResult.results.map((r:any,i:number)=><p key={i}><b>{r.term || '1st Term'} · {r.subject}</b>: {r.total}/100 (CA1 {r.ca1}, CA2 {r.ca2}, Exam {r.exam})</p>) : <p>No published results are available for this student yet.</p>}</div>}<a href="/" className="quiet-btn">Staff login</a></div></main>);
+    return (<main className="access-page"><div className="access-card"><div className="brand-mark"><GraduationCap /></div><h2>Student result portal</h2><p>Enter your admission number and private six-digit PIN to view published results.</p><form onSubmit={lookupPublicPortal}><Field label="Admission number"><input required value={publicPortalForm.admissionNo} onChange={e=>setPublicPortalForm({...publicPortalForm,admissionNo:e.target.value})}/></Field><Field label="Six-digit PIN"><input required type="password" inputMode="numeric" maxLength={6} pattern="[0-9]{6}" value={publicPortalForm.pin} onChange={e=>setPublicPortalForm({...publicPortalForm,pin:e.target.value})}/></Field><button className="primary-btn full-btn">Check my result</button></form>{publicPortalError && <div className="error-box">{publicPortalError}</div>}{publicPortalResult && <div className="panel table-panel"><div className="panel-heading"><div><span className="eyebrow">PUBLISHED ACADEMIC RECORD</span><h3>{publicPortalResult.student.fullName}</h3><p>{publicPortalResult.student.className} · {publicPortalResult.student.admissionNo}</p></div><GraduationCap/></div>{publicPortalResult.results.length ? <div className="table-wrap"><table><thead><tr><th>Session</th><th>Term</th><th>Subject</th><th>CA1</th><th>CA2</th><th>Exam</th><th>Total</th></tr></thead><tbody>{publicPortalResult.results.map((r:any,i:number)=><tr key={i}><td>{r.session || '—'}</td><td>{r.term || '1st Term'}</td><td>{r.subject}</td><td>{r.ca1}</td><td>{r.ca2}</td><td>{r.exam}</td><td><b>{r.total}/100</b></td></tr>)}</tbody></table></div> : <p>No published results are available for this student yet.</p>}</div>}<a href="/" className="quiet-btn">Staff login</a></div></main>);
   if (!ready)
     return (
       <div className="loading-screen">
@@ -2429,6 +2448,43 @@ function App() {
           </section>
         )}
         {tab === 'messages' && ( <section className="page-content"><div className="section-intro"><div><span className="eyebrow">STAFF COMMUNICATION</span><h2>Messages & complaints</h2><p>Send a message, complaint or correction request to school management.</p></div></div><form className="panel form-panel" onSubmit={sendMessage}><Field label="Your message"><textarea required rows={5} value={messageText} onChange={e=>setMessageText(e.target.value)} placeholder="Write your complaint, correction or message..."/></Field><button className="primary-btn">Send message</button></form><div className="panel table-panel"><h3>Staff messages</h3>{messages.map(m=><div key={m.id} className="message-row"><b>{m.sender}</b><small>{m.email} · {new Date(m.createdAt).toLocaleString()}</small><p>{m.message}</p><span className="class-tag">{m.status}</span></div>)}</div></section> )}
+        {tab === 'profile' && (
+          <section className="page-content">
+            <div className="section-intro">
+              <div>
+                <span className="eyebrow">YOUR ACCOUNT</span>
+                <h2>My Profile</h2>
+                <p>Update your contact phone number. You can only edit your own profile details.</p>
+              </div>
+            </div>
+            <form className="panel form-panel" onSubmit={saveProfile}>
+              <div className="panel-heading">
+                <div><span className="eyebrow">STAFF PROFILE</span><h3>Contact information</h3></div>
+                <UserPlus />
+              </div>
+              <Field label="Full name">
+                <input value={user.name || ''} readOnly />
+              </Field>
+              <Field label="Email address">
+                <input value={user.email || ''} readOnly />
+              </Field>
+              <Field label="Phone number">
+                <input
+                  type="tel"
+                  autoComplete="tel"
+                  maxLength={30}
+                  value={profilePhone}
+                  onChange={e => setProfilePhone(e.target.value)}
+                  placeholder="Enter your phone number"
+                />
+              </Field>
+              <button className="primary-btn" disabled={busy}>
+                {busy ? 'Saving…' : 'Save profile'} <Check size={16}/>
+              </button>
+              <p className="form-hint">Your phone number is saved on your own staff profile. Other staff members cannot edit it through this page.</p>
+            </form>
+          </section>
+        )}
         {tab === 'student-portal' && ( <section className="page-content"><div className="section-intro"><div><span className="eyebrow">STUDENT SELF SERVICE</span><h2>Student result portal</h2><p>Students can check published results using admission number and six-digit exam token.</p></div></div><div className="panel form-panel"><h3>Generate exam token automatically</h3><Field label="Select student by name"><select required value={pinStudentId} onChange={e=>setPinStudentId(e.target.value)}><option value="">Choose student</option>{students.map(s=><option key={s.id} value={s.id}>{s.fullName} · {s.className} · {s.admissionNo}</option>)}</select></Field><button type="button" className="primary-btn" disabled={!pinStudentId || busy} onClick={generateStudentPin}>{busy ? 'Generating…' : 'Generate exam token automatically'} <Sparkles size={16}/></button><p className="form-hint">The token is saved securely as a hash. Copy the six-digit token from the confirmation message and share it with the student or guardian.</p><p>Student portal link: {window.location.origin}/#/student-results</p></div><form className="panel form-panel" onSubmit={lookupPortal}><h3>Preview student result lookup</h3><Field label="Select student by name"><select required value={portalStudent.admissionNo} onChange={e=>setPortalStudent({...portalStudent,admissionNo:e.target.value})}><option value="">Choose student</option>{students.map(s=><option key={s.id} value={s.admissionNo}>{s.fullName} · {s.className} · {s.admissionNo}</option>)}</select></Field><Field label="Six-digit exam token"><input required maxLength={6} inputMode="numeric" value={portalStudent.pin} onChange={e=>setPortalStudent({...portalStudent,pin:e.target.value})}/></Field><button className="primary-btn">Check result</button></form>{portalResults && <div className="panel table-panel"><h3>{portalResults.student.fullName} · {portalResults.student.className}</h3>{portalResults.results.map((r:any,i:number)=><p key={i}>{r.term || '1st Term'} · {r.subject}: {r.total}/100 (CA1 {r.ca1}, CA2 {r.ca2}, Exam {r.exam})</p>)}</div>}</section> )}
         {tab === 'team' && (
           <section className="page-content">
