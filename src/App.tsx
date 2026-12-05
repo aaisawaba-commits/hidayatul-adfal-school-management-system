@@ -847,8 +847,13 @@ function App() {
         flash('Assessment marks updated successfully.');
       } else {
         const { data } = await api.post('/api/results', payload);
-        setResults(prev => [data.result, ...prev]);
-        flash('Score saved successfully.');
+        if (data.updated) {
+          setResults(prev => [data.result, ...prev.filter(item => item.id !== data.result.id)]);
+          flash('This subject already existed. Its marks have been updated; no duplicate was created.');
+        } else {
+          setResults(prev => [data.result, ...prev]);
+          flash('Score saved successfully.');
+        }
       }
       setResultForm({
         studentId: '',
