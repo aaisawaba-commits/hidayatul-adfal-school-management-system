@@ -412,23 +412,58 @@ const api = {
 
     if (path === '/api/results') {
       const user = await getCurrentUser();
+      const studentId = String(body.studentId || '');
+      const className = String(body.className || '');
+      const subject = String(body.subject || '').trim();
+      const session = String(body.session || '');
+      const term = String(body.term || '1st Term');
+      const ca1 = Number(body.ca1), ca2 = Number(body.ca2), exam = Number(body.exam);
+      if (!studentId || !className || !subject || !session) throw new Error('Choose a student, class, subject and academic session.');
+      if (![ca1, ca2, exam].every(Number.isFinite) || ca1 < 0 || ca1 > 20 || ca2 < 0 || ca2 > 20 || exam < 0 || exam > 60) {
+        throw new Error('Enter valid marks: CA1 and CA2 must be 0–20, Exam must be 0–60.');
+      }
+
+      // A student can have only one record for a subject in a class/session/term.
+      // If it already exists, update that record instead of creating a duplicate.
+      const { data: existingRows, error: existingError } = await supabase
+        .from('school_results')
+        .select('*')
+        .eq('student_id', studentId)
+        .eq('class_name', className)
+        .eq('session', session)
+        .eq('term', term)
+        .order('created_at', { ascending: false });
+      const existing = (unwrap(existingRows, existingError) || []).find((row: AnyRow) =>
+        String(row.subject || '').trim().toLowerCase() === subject.toLowerCase()
+      );
+
+      if (existing) {
+        const { data, error } = await supabase
+          .from('school_results')
+          .update({ ca1, ca2, exam })
+          .eq('id', existing.id)
+          .select('*')
+          .single();
+        return { data: { result: mapResult(unwrap(data, error)) }, updated: true };
+      }
+
       const { data, error } = await supabase
         .from('school_results')
         .insert({
-          student_id: body.studentId,
+          student_id: studentId,
           student_name: body.studentName,
-          class_name: body.className,
-          subject: body.subject,
-          session: body.session,
-          term: body.term || '1st Term',
-          ca1: Number(body.ca1),
-          ca2: Number(body.ca2),
-          exam: Number(body.exam),
+          class_name: className,
+          subject,
+          session,
+          term,
+          ca1,
+          ca2,
+          exam,
           created_by: user.id,
         })
         .select('*')
         .single();
-      return { data: { result: mapResult(unwrap(data, error)) } };
+      return { data: { result: mapResult(unwrap(data, error)) }, updated: false };
     }
 
     if (path === '/api/team/invite') {

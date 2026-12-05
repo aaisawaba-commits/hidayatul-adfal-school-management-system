@@ -847,8 +847,13 @@ function App() {
         flash('Assessment marks updated successfully.');
       } else {
         const { data } = await api.post('/api/results', payload);
-        setResults(prev => [data.result, ...prev]);
-        flash('Score saved successfully.');
+        if (data.updated) {
+          setResults(prev => [data.result, ...prev.filter(item => item.id !== data.result.id)]);
+          flash('This subject already existed. Its marks have been updated; no duplicate was created.');
+        } else {
+          setResults(prev => [data.result, ...prev]);
+          flash('Score saved successfully.');
+        }
       }
       setResultForm({
         studentId: '',
@@ -2258,6 +2263,7 @@ function App() {
                     <span><b>Class:</b> {reportStudent.className}</span>
                     <span><b>Session:</b> {reportSession}</span>
                     <span><b>Term:</b> {reportTerm}</span>
+                    <span><b>Number of Students:</b> {students.filter(s => s.className === reportStudent.className).length}</span>
                   </div>
                   <div className="table-wrap">
                     <table>
@@ -2380,6 +2386,7 @@ function App() {
                     <span><b>Class:</b> {reportStudent.className}</span>
                     <span><b>Session:</b> {reportSession}</span>
                     <span><b>Term:</b> {reportTerm}</span>
+                    <span><b>Number of Students:</b> {students.filter(s => s.className === reportStudent.className).length}</span>
                   </div>
                   <div className="table-wrap">
                     <table>
