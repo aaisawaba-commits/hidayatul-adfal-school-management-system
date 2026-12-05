@@ -2258,6 +2258,7 @@ function App() {
                     <span><b>Class:</b> {reportStudent.className}</span>
                     <span><b>Session:</b> {reportSession}</span>
                     <span><b>Term:</b> {reportTerm}</span>
+                    <span><b>Number of Students:</b> {students.filter(s => s.className === reportStudent.className).length}</span>
                   </div>
                   <div className="table-wrap">
                     <table>
@@ -2380,6 +2381,7 @@ function App() {
                     <span><b>Class:</b> {reportStudent.className}</span>
                     <span><b>Session:</b> {reportSession}</span>
                     <span><b>Term:</b> {reportTerm}</span>
+                    <span><b>Number of Students:</b> {students.filter(s => s.className === reportStudent.className).length}</span>
                   </div>
                   <div className="table-wrap">
                     <table>
