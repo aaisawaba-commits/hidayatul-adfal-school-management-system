@@ -121,7 +121,7 @@ const api = {
       const user = await getCurrentUser();
       const { data: profileData, error: profileError } = await supabase
         .from('profiles')
-        .select('id,email,full_name,role,is_active')
+        .select('id,email,full_name,phone,role,is_active')
         .eq('id', user.id)
         .maybeSingle();
       const profile = unwrap(profileData, profileError);
@@ -131,6 +131,7 @@ const api = {
             userId: user.id,
             email: user.email || profile?.email || '',
             name: profile?.full_name || user.user_metadata?.full_name || user.email || '',
+            phone: profile?.phone || '',
           },
           role: profile?.is_active ? profile.role : null,
         },
@@ -464,6 +465,20 @@ const api = {
         .select('*')
         .single();
       return { data: { result: mapResult(unwrap(data, error)) }, updated: false };
+    }
+
+    if (path === '/api/profile') {
+      const user = await getCurrentUser();
+      const phone = String(body.phone || '').trim();
+      if (phone.length > 30) throw new Error('Phone number must be 30 characters or fewer.');
+      const { data, error } = await supabase
+        .from('profiles')
+        .update({ phone: phone || null })
+        .eq('id', user.id)
+        .select('phone')
+        .single();
+      const profile = unwrap(data, error);
+      return { data: { phone: profile?.phone || '' } };
     }
 
     if (path === '/api/team/invite') {
