@@ -580,7 +580,12 @@ function App() {
   const rankedStudents = [...classTotals.entries()]
     .map(([studentId, total]) => ({ studentId, average: total / (classSubjectCounts.get(studentId) || 1) }))
     .sort((a, b) => b.average - a.average);
-  const reportPosition = reportStudentId ? (rankedStudents.findIndex(x => x.studentId === reportStudentId) + 1) : 0;
+  const reportStudentRanking = rankedStudents.find(x => x.studentId === reportStudentId);
+  // Dense ranking: students with equal averages share a position, and the next
+  // distinct average receives the next consecutive position (1st, 1st, 2nd).
+  const reportPosition = reportStudentRanking
+    ? new Set(rankedStudents.filter(x => x.average > reportStudentRanking.average).map(x => x.average)).size + 1
+    : 0;
   const printReport = () => window.print();
 
   const requestPasswordReset = async (e: React.FormEvent) => {
