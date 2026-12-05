@@ -50,7 +50,7 @@ type Entry = {
   studentId: string;
   fullName: string;
   admissionNo: string;
-  status: 'Present' | 'Absent' | 'Late';
+  status: 'Not Marked' | 'Present' | 'Absent' | 'Late';
 };
 type AttendanceHistoryRecord = {
   date: string;
@@ -418,7 +418,7 @@ function App() {
             studentId: student.id,
             fullName: student.fullName,
             admissionNo: student.admissionNo,
-            status: 'Present' as const,
+            status: 'Not Marked' as const,
           }
       )
     );
@@ -552,6 +552,7 @@ function App() {
   }, [tab, user, role, attendanceHistoryClass, attendanceHistoryFrom, attendanceHistoryTo]);
   const presentCount = attendance.filter(a => a.status === 'Present').length;
   const absentCount = attendance.filter(a => a.status === 'Absent').length;
+  const unmarkedCount = attendance.filter(a => a.status === 'Not Marked').length;
   const totalScore =
     Number(resultForm.ca1 || 0) +
     Number(resultForm.ca2 || 0) +
@@ -809,6 +810,10 @@ function App() {
     }
   };
   const saveAttendance = async () => {
+    if (unmarkedCount > 0) {
+      setErrorText('Please mark every learner as Present, Absent or Late before saving. ' + unmarkedCount + ' learner(s) are still Not Marked.');
+      return;
+    }
     setBusy(true);
     setErrorText('');
     try {
@@ -1805,7 +1810,7 @@ function App() {
               <div>
                 <span className="eyebrow">DAILY CLASS RECORD</span>
                 <h2>Attendance register</h2>
-                <p>Mark each learner present, absent or late.</p>
+                <p>Every learner starts as Not Marked. Choose Present, Absent or Late before saving.</p>
               </div>
               <span className="count-pill">DAILY ATTENDANCE</span>
             </div>
@@ -1836,6 +1841,7 @@ function App() {
                   <span className="late-total">
                     {attendance.filter(a => a.status === 'Late').length} Late
                   </span>
+                  <span className="late-total">{unmarkedCount} Not Marked</span>
                 </div>
               </div>
               <div className="attendance-heading">
@@ -1857,7 +1863,7 @@ function App() {
                 <button
                   className="primary-btn"
                   onClick={saveAttendance}
-                  disabled={busy || attendance.length === 0 || (role === 'teacher' && !attendanceClasses.includes(attendanceClass))}
+                  disabled={busy || attendance.length === 0 || unmarkedCount > 0 || (role === 'teacher' && !attendanceClasses.includes(attendanceClass))}
                 >
                   {busy ? 'Saving…' : 'Save attendance'} <Check size={16} />
                 </button>
@@ -1876,7 +1882,7 @@ function App() {
                       <small>{entry.admissionNo}</small>
                     </div>
                     <div className="status-options">
-                      {(['Present', 'Absent', 'Late'] as const).map(status => (
+                      {(['Not Marked', 'Present', 'Absent', 'Late'] as const).map(status => (
                         <button
                           key={status}
                           className={
