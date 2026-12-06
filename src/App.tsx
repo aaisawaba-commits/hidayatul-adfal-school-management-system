@@ -142,6 +142,13 @@ const admissionSectionForClassName = (className: string) => {
   if (value.startsWith('ss') || value.startsWith('senior')) return 'senior';
   return '';
 };
+const reportSectionNameForClass = (className: string) => {
+  const section = admissionSectionForClassName(className);
+  if (section === 'primary') return 'PRIMARY SCHOOL SECTION';
+  if (section === 'junior') return 'JUNIOR SECTION';
+  if (section === 'senior') return 'SENIOR SECTION';
+  return 'GROUP OF SCHOOL';
+};
 const isManagementRole = (role: string | null | undefined) =>
   Boolean(role && [...globalSchoolManagers, ...sectionLeadershipRoles].includes(role));
 const managementSectionForRole = (role: string | null | undefined) =>
@@ -2278,7 +2285,8 @@ function App() {
                   <div className="report-school-heading">
                     <img className="report-school-logo" src={import.meta.env.BASE_URL + 'resources/school-logo.png'} alt="Hidayatul Adfal School crest" />
                     <div>
-                      <h2>HIDAYATUL ADFAL GROUP OF SCHOOL</h2>
+                      <h2>HIDAYATUL ADFAL</h2>
+                      <p>{reportSectionNameForClass(reportStudent.className)}</p>
                       <p>STUDENT ACADEMIC REPORT SHEET</p>
                     </div>
                   </div>
@@ -2401,7 +2409,8 @@ function App() {
                   <div className="report-school-heading">
                     <img className="report-school-logo" src={import.meta.env.BASE_URL + 'resources/school-logo.png'} alt="Hidayatul Adfal School crest" />
                     <div>
-                      <h2>HIDAYATUL ADFAL GROUP OF SCHOOL</h2>
+                      <h2>HIDAYATUL ADFAL</h2>
+                      <p>{reportSectionNameForClass(reportStudent.className)}</p>
                       <p>STUDENT ACADEMIC REPORT SHEET</p>
                     </div>
                   </div>
