@@ -2287,6 +2287,7 @@ function App() {
                     <div>
                       <h2>HIDAYATUL ADFAL</h2>
                       <p>{reportSectionNameForClass(reportStudent.className)}</p>
+                      <p className="report-school-address">Address: Yalwa Lungun Bulala, Madigawa, Dogonnama</p>
                       <p>STUDENT ACADEMIC REPORT SHEET</p>
                     </div>
                   </div>
@@ -2411,6 +2412,7 @@ function App() {
                     <div>
                       <h2>HIDAYATUL ADFAL</h2>
                       <p>{reportSectionNameForClass(reportStudent.className)}</p>
+                      <p className="report-school-address">Address: Yalwa Lungun Bulala, Madigawa, Dogonnama</p>
                       <p>STUDENT ACADEMIC REPORT SHEET</p>
                     </div>
                   </div>
