@@ -78,6 +78,11 @@ const api = {
         const parsed = new Date(Date.UTC(year, month - 1, day));
         return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
       };
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+        const [year, month, day] = value.split('-').map(Number);
+        const parsed = new Date(Date.UTC(year, month - 1, day));
+        return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
+      };
       if (!session) throw new Error('Choose an academic session.');
       if (!validDate(fromDate) || !validDate(toDate) || fromDate > toDate) {
         throw new Error('Choose a valid attendance start and end date.');
