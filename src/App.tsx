@@ -239,6 +239,7 @@ function App() {
   const [editingStudentId, setEditingStudentId] = useState<string | null>(null);
   const [profileStudent, setProfileStudent] = useState<Student | null>(null);
   const [profileAttendance, setProfileAttendance] = useState<any>(null);
+  const [profileClassHistory, setProfileClassHistory] = useState<any[]>([]);
   const [profileLoading, setProfileLoading] = useState(false);
   const [attendanceDate, setAttendanceDate] = useState(
     new Date().toISOString().slice(0, 10)
@@ -900,10 +901,15 @@ if (passwordRecovery) {
     const safeStudent = { ...student, id: studentId };
     setProfileStudent(safeStudent);
     setProfileAttendance(null);
+    setProfileClassHistory([]);
     setProfileLoading(true);
     try {
-      const { data } = await api.get('/api/attendance/student-history', { params: { studentId } });
-      setProfileAttendance(data);
+      const [attendanceResponse, historyResponse] = await Promise.all([
+        api.get('/api/attendance/student-history', { params: { studentId } }),
+        api.get('/api/students/class-history', { params: { studentId } }),
+      ]);
+      setProfileAttendance(attendanceResponse.data);
+      setProfileClassHistory(historyResponse.data.records || []);
     } catch (err) {
       fail(err);
     } finally {
@@ -2153,7 +2159,17 @@ if (passwordRecovery) {
                       </>
                     ) : <p className="form-hint">Attendance history could not be loaded.</p>}
                   </div>
-                  <p className="history-footnote">The class shown is the student's current class. Previous class movement is not yet recorded in the system.</p>
+                  <div className="student-profile-section">
+                    <h3>Class promotion history</h3>
+                    {profileLoading ? <p className="form-hint">Loading class history…</p> : profileClassHistory.length ? (
+                      <div className="student-profile-results">
+                        {profileClassHistory.map((record: any) => (
+                          <div key={record.id}><b>{record.previousClass} → {record.newClass}</b><span>{new Date(record.promotedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</span><strong>Promoted</strong></div>
+                        ))}
+                      </div>
+                    ) : <p className="form-hint">No class promotion has been recorded for this student yet.</p>}
+                  </div>
+                  <p className="history-footnote">Previous class movements are recorded whenever a student is promoted using this tool. The class shown above is the student's current class.</p>
                 </section>
               </div>
             )}
