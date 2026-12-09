@@ -2439,3 +2439,13 @@ tbody tr:last-child td {
 .promotion-review p{margin:7px 0;color:var(--ink);font-size:12px;line-height:1.5}
 .promotion-review small{color:var(--muted);font-size:11px;line-height:1.5}
 @media(max-width:650px){.promotion-panel{padding:15px}.promotion-controls{grid-template-columns:1fr}.promotion-roster-heading{align-items:flex-start;flex-direction:column;gap:4px}.promotion-actions>*{flex:1}.promotion-student-row{padding:9px}.promotion-student-row select{min-width:86px}}
+
+
+/* Parent Portal */
+.parent-account-panel { max-width: 760px; }
+.parent-account-panel select[multiple] { min-height: 190px; padding: 10px; }
+.parent-child-card { margin-bottom: 18px; }
+.parent-child-card h4 { margin: 22px 0 10px; color: var(--text, #243047); }
+.parent-record-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0; border-bottom: 1px solid rgba(100,116,139,.16); font-size: 13px; }
+.parent-record-row b { text-align: right; }
+@media (max-width: 640px) { .parent-record-row { align-items: flex-start; flex-direction: column; gap: 4px; } .parent-account-panel select[multiple] { width: 100%; } }
