@@ -2252,3 +2252,87 @@ tbody tr:last-child td {
   .result-step-copy { align-items: flex-start; flex-direction: column; gap: 3px; }
   .result-step-copy span { text-align: left; }
 }
+
+
+/* Individual student attendance lookup */
+.attendance-student-search-panel {
+  margin-bottom: 22px;
+}
+.attendance-student-search-controls {
+  display: grid;
+  grid-template-columns: minmax(190px, 1.4fr) minmax(210px, 1.4fr) minmax(145px, 1fr) minmax(145px, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  margin-top: 18px;
+}
+.attendance-student-search-button {
+  min-height: 46px;
+  white-space: nowrap;
+}
+.attendance-student-report {
+  margin-top: 22px;
+  padding: 17px;
+  border: 1px solid rgba(28, 105, 76, .15);
+  border-radius: 15px;
+  background: linear-gradient(120deg, rgba(28, 105, 76, .055), rgba(220, 174, 67, .075));
+}
+.attendance-student-report-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.attendance-student-report-heading > div {
+  display: grid;
+  gap: 4px;
+}
+.attendance-student-report-heading b {
+  color: var(--ink, #24352d);
+  font-size: 16px;
+}
+.attendance-student-report-heading span,
+.attendance-student-report-heading small {
+  color: var(--muted, #718078);
+  font-size: 12px;
+}
+.attendance-student-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.attendance-student-stats > div {
+  display: grid;
+  gap: 5px;
+  padding: 14px;
+  border: 1px solid rgba(30, 60, 45, .08);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .78);
+}
+.attendance-student-stats strong {
+  color: var(--ink, #24352d);
+  font-size: 25px;
+  line-height: 1.1;
+}
+.attendance-student-stats span {
+  color: var(--muted, #718078);
+  font-size: 12px;
+}
+@media (max-width: 1050px) {
+  .attendance-student-search-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .attendance-student-search-controls,
+  .attendance-student-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .attendance-student-search-controls > :first-child,
+  .attendance-student-search-button {
+    grid-column: 1 / -1;
+  }
+  .attendance-student-report-heading {
+    flex-direction: column;
+  }
+}
