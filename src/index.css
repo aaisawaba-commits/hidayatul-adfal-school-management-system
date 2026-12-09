@@ -2210,3 +2210,45 @@ tbody tr:last-child td {
     flex: 1;
   }
 }
+
+
+/* Sequential result-entry progress */
+.result-step-progress {
+  display: grid;
+  gap: 9px;
+  padding: 13px 15px;
+  margin: 2px 0 16px;
+  border: 1px solid rgba(28, 105, 76, .16);
+  border-radius: 13px;
+  background: linear-gradient(115deg, rgba(28, 105, 76, .07), rgba(220, 174, 67, .09));
+}
+.result-step-copy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ink, #24352d);
+  font-size: 13px;
+}
+.result-step-copy span {
+  color: var(--muted, #718078);
+  font-size: 12px;
+  text-align: right;
+}
+.result-step-track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: rgba(28, 105, 76, .13);
+}
+.result-step-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #1c694c, #d6a83c);
+  transition: width .25s ease;
+}
+@media (max-width: 560px) {
+  .result-step-copy { align-items: flex-start; flex-direction: column; gap: 3px; }
+  .result-step-copy span { text-align: left; }
+}
