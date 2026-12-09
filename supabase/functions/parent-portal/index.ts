@@ -108,17 +108,11 @@ Deno.serve(async (req) => {
       const { error: linksError } = await admin.from("school_parent_links").insert(links);
       if (linksError) throw linksError;
 
-      const { error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
-        data: { full_name: fullName, account_type: "parent" },
-        redirectTo,
-      });
-      // The account is already created; send a password recovery/setup email instead of
-      // creating a second Auth user. The invitation method may reject an existing user.
-      if (inviteError) {
-        const anon = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { auth: { autoRefreshToken: false, persistSession: false } });
-        const { error: resetError } = await anon.auth.resetPasswordForEmail(email, { redirectTo: redirectTo + "?auth=recovery" });
-        if (resetError) throw resetError;
-      }
+      const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+      if (!anonKey) throw new Error("Email setup is not configured.");
+      const anon = createClient(url, anonKey, { auth: { autoRefreshToken: false, persistSession: false } });
+      const { error: resetError } = await anon.auth.resetPasswordForEmail(email, { redirectTo: redirectTo + "?auth=recovery" });
+      if (resetError) throw resetError;
 
       createdUserId = "";
       return reply({ created: true, email, linkedChildren: selected.length, message: "Parent account created. A secure email has been sent so the parent can set a password." });
