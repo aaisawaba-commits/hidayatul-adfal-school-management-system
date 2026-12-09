@@ -2043,7 +2043,6 @@ if (passwordRecovery) {
                   </div>
                 )}
               </div>
-              </div>
             </div>
             {role === 'owner' && (
               <div className="panel legacy-attendance-panel">
