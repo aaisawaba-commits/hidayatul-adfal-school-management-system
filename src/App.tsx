@@ -904,12 +904,16 @@ if (passwordRecovery) {
     setProfileClassHistory([]);
     setProfileLoading(true);
     try {
-      const [attendanceResponse, historyResponse] = await Promise.all([
-        api.get('/api/attendance/student-history', { params: { studentId } }),
-        api.get('/api/students/class-history', { params: { studentId } }),
-      ]);
+      const attendanceResponse = await api.get('/api/attendance/student-history', { params: { studentId } });
       setProfileAttendance(attendanceResponse.data);
-      setProfileClassHistory(historyResponse.data.records || []);
+      if (isManagementRole(role)) {
+        try {
+          const historyResponse = await api.get('/api/students/class-history', { params: { studentId } });
+          setProfileClassHistory(historyResponse.data.records || []);
+        } catch (historyError) {
+          fail(historyError);
+        }
+      }
     } catch (err) {
       fail(err);
     } finally {
