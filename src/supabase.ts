@@ -266,6 +266,68 @@ const api = {
       };
     }
 
+    if (path === '/api/attendance/student-history') {
+      const studentId = String(config?.params?.studentId || '').trim();
+      const fromDate = String(config?.params?.fromDate || '');
+      const toDate = String(config?.params?.toDate || '');
+      const validDate = (value: string) => /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+      if (!studentId) throw new Error('Choose a student first.');
+      if ((fromDate && !validDate(fromDate)) || (toDate && !validDate(toDate)) || (fromDate && toDate && fromDate > toDate)) {
+        throw new Error('Choose a valid attendance date range.');
+      }
+
+      const { data: studentRow, error: studentError } = await supabase
+        .from('school_students')
+        .select('id,full_name,admission_no,class_name')
+        .eq('id', studentId)
+        .maybeSingle();
+      const student = unwrap(studentRow, studentError);
+      if (!student) throw new Error('Student not found or you do not have permission to view this student.');
+
+      const allRows: AnyRow[] = [];
+      for (let start = 0; ; start += 1000) {
+        let query = supabase
+          .from('school_attendance')
+          .select('attendance_date,class_name,entries')
+          .eq('class_name', student.class_name)
+          .contains('entries', [{ studentId }])
+          .order('attendance_date', { ascending: true })
+          .range(start, start + 999);
+        if (fromDate) query = query.gte('attendance_date', fromDate);
+        if (toDate) query = query.lte('attendance_date', toDate);
+        const { data, error } = await query;
+        const rows = unwrap(data, error) || [];
+        allRows.push(...rows);
+        if (rows.length < 1000) break;
+      }
+
+      const records = allRows.map(row => {
+        const entry = (Array.isArray(row.entries) ? row.entries : []).find((item: AnyRow) => String(item.studentId) === studentId);
+        return entry ? { date: row.attendance_date, status: entry.status || 'Not Marked' } : null;
+      }).filter(Boolean) as { date: string; status: string }[];
+      const present = records.filter(record => record.status === 'Present').length;
+      const absent = records.filter(record => record.status === 'Absent').length;
+      const late = records.filter(record => record.status === 'Late').length;
+      const total = records.length;
+      return {
+        data: {
+          student: {
+            id: String(student.id),
+            fullName: student.full_name || '',
+            admissionNo: student.admission_no || '',
+            className: student.class_name || '',
+          },
+          range: { fromDate: fromDate || null, toDate: toDate || null },
+          records,
+          total,
+          present,
+          absent,
+          late,
+          attendanceRate: total ? Math.round(((present + late) / total) * 100) : 0,
+        },
+      };
+    }
+
     if (path === '/api/attendance/history') {
       const className = String(config?.params?.className || 'all');
       const fromDate = String(config?.params?.fromDate || '');
