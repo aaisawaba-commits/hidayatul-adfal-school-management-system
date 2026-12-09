@@ -34,6 +34,8 @@ const mapStudent = (row: AnyRow) => ({
   gender: row.gender || '',
   guardian: row.guardian || '',
   phone: row.phone || '',
+  dateOfBirth: row.date_of_birth || '',
+  homeAddress: row.home_address || '',
   archivedAt: row.archived_at || null,
 });
 
@@ -524,12 +526,14 @@ const api = {
     }
 
     if (path === '/api/students') {
-      const { data, error } = await supabase.rpc('school_register_student', {
+      const { data, error } = await supabase.rpc('school_register_student_with_profile', {
         p_full_name: body.fullName,
         p_class_name: body.className,
         p_gender: body.gender,
         p_guardian: body.guardian || '',
         p_phone: body.phone || '',
+        p_date_of_birth: body.dateOfBirth || '',
+        p_home_address: body.homeAddress || '',
       });
       const row = unwrap(data, error);
       return { data: { student: mapStudent(row as AnyRow) } };
@@ -810,6 +814,8 @@ if (path === '/api/team/invite') {
           gender: body.gender,
           guardian: String(body.guardian || ''),
           phone: String(body.phone || ''),
+          date_of_birth: body.dateOfBirth || null,
+          home_address: String(body.homeAddress || '').trim() || null,
         })
         .eq('id', studentId)
         .select('*')
