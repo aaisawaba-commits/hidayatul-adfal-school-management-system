@@ -300,7 +300,6 @@ const api = {
           .from('school_attendance')
           .select('attendance_date,class_name,entries')
           .eq('class_name', student.class_name)
-          .contains('entries', [{ studentId }])
           .order('attendance_date', { ascending: true })
           .range(start, start + 999);
         if (fromDate) query = query.gte('attendance_date', fromDate);
