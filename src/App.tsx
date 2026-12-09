@@ -206,6 +206,7 @@ function App() {
   const [archivedStudents, setArchivedStudents] = useState<Student[]>([]);
   const [showArchivedStudents, setShowArchivedStudents] = useState(false);
   const [results, setResults] = useState<Result[]>([]);
+  const [scoreListSize, setScoreListSize] = useState<'compact' | 'normal' | 'full'>('normal');
   const [deleteSelection, setDeleteSelection] = useState({ session: '', term: '', className: '', studentId: '', subject: '' });
   const [deletePreviewRows, setDeletePreviewRows] = useState<any[]>([]);
   const [deleteConfirmWord, setDeleteConfirmWord] = useState('');
@@ -2260,9 +2261,14 @@ if (passwordRecovery) {
                     <span className="eyebrow">RECENT ASSESSMENTS</span>
                     <h3>Recorded scores</h3>
                   </div>
+                  <div className="score-list-controls" aria-label="Adjust recorded scores list size">
+                    <button type="button" className={scoreListSize === 'compact' ? 'quiet-btn active-size' : 'quiet-btn'} onClick={() => setScoreListSize('compact')}>Rage</button>
+                    <button type="button" className={scoreListSize === 'normal' ? 'quiet-btn active-size' : 'quiet-btn'} onClick={() => setScoreListSize('normal')}>Matsakaici</button>
+                    <button type="button" className={scoreListSize === 'full' ? 'quiet-btn active-size' : 'quiet-btn'} onClick={() => setScoreListSize('full')}>Buɗe duka</button>
+                  </div>
                   <span className="count-pill">{results.length} SCORES</span>
                 </div>
-                <div className="table-wrap">
+                <div className={'table-wrap results-table-scroll results-table-scroll-' + scoreListSize}>
                   <table>
                     <thead>
                       <tr>
