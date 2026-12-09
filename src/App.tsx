@@ -240,6 +240,12 @@ function App() {
   const [attendanceHistoryTo, setAttendanceHistoryTo] = useState('');
   const [attendanceHistoryLoading, setAttendanceHistoryLoading] = useState(false);
   const [selectedAttendanceHistory, setSelectedAttendanceHistory] = useState<AttendanceHistoryRecord | null>(null);
+  const [attendanceStudentSearch, setAttendanceStudentSearch] = useState('');
+  const [attendanceStudentId, setAttendanceStudentId] = useState('');
+  const [attendanceStudentFrom, setAttendanceStudentFrom] = useState('');
+  const [attendanceStudentTo, setAttendanceStudentTo] = useState('');
+  const [attendanceStudentReport, setAttendanceStudentReport] = useState<any>(null);
+  const [attendanceStudentReportLoading, setAttendanceStudentReportLoading] = useState(false);
   const [legacyAttendanceFrom, setLegacyAttendanceFrom] = useState('');
   const [legacyAttendanceTo, setLegacyAttendanceTo] = useState('');
   const [legacyAttendanceClass, setLegacyAttendanceClass] = useState('all');
@@ -469,6 +475,28 @@ function App() {
     const firstUnmarked = nextEntries.findIndex(entry => entry.status === 'Not Marked');
     setAttendanceStep(firstUnmarked >= 0 ? firstUnmarked : 0);
     setShowFullAttendanceList(false);
+  };
+  const searchStudentAttendance = async () => {
+    if (!attendanceStudentId) {
+      setErrorText('Search and choose a student first.');
+      return;
+    }
+    if (attendanceStudentFrom && attendanceStudentTo && attendanceStudentFrom > attendanceStudentTo) {
+      setErrorText('The start date cannot be after the end date.');
+      return;
+    }
+    setAttendanceStudentReportLoading(true);
+    setErrorText('');
+    try {
+      const { data } = await api.get('/api/attendance/student-history', {
+        params: { studentId: attendanceStudentId, fromDate: attendanceStudentFrom, toDate: attendanceStudentTo },
+      });
+      setAttendanceStudentReport(data);
+    } catch (err) {
+      fail(err);
+    } finally {
+      setAttendanceStudentReportLoading(false);
+    }
   };
   const loadAttendanceHistory = async () => {
     const { data } = await api.get('/api/attendance/history', {
@@ -2093,6 +2121,59 @@ if (passwordRecovery) {
                 )}
               </div>
             )}
+            <div className="panel attendance-student-search-panel">
+              <div className="attendance-history-heading">
+                <div>
+                  <span className="eyebrow">INDIVIDUAL LEARNER REPORT</span>
+                  <h3>Search student attendance</h3>
+                  <p>Find one learner and see their attendance totals for any date range.</p>
+                </div>
+                <span className="history-count">STUDENT SEARCH</span>
+              </div>
+              <div className="attendance-student-search-controls">
+                <Field label="Search student by name or admission number">
+                  <input value={attendanceStudentSearch} onChange={e => { setAttendanceStudentSearch(e.target.value); setAttendanceStudentId(''); setAttendanceStudentReport(null); }} placeholder="Type student name or admission number…" />
+                </Field>
+                <Field label="Choose matching student">
+                  <select value={attendanceStudentId} onChange={e => { setAttendanceStudentId(e.target.value); setAttendanceStudentReport(null); }}>
+                    <option value="">Select student</option>
+                    {students
+                      .filter(student => attendanceClasses.includes(student.className))
+                      .filter(student => !attendanceStudentSearch.trim() || (student.fullName + ' ' + student.admissionNo).toLowerCase().includes(attendanceStudentSearch.trim().toLowerCase()))
+                      .slice(0, 100)
+                      .map(student => <option key={student.id} value={student.id}>{student.fullName} · {student.admissionNo} · {student.className}</option>)}
+                  </select>
+                </Field>
+                <Field label="From date (optional)">
+                  <input type="date" value={attendanceStudentFrom} onChange={e => setAttendanceStudentFrom(e.target.value)} />
+                </Field>
+                <Field label="To date (optional)">
+                  <input type="date" value={attendanceStudentTo} onChange={e => setAttendanceStudentTo(e.target.value)} />
+                </Field>
+                <button type="button" className="primary-btn attendance-student-search-button" onClick={searchStudentAttendance} disabled={attendanceStudentReportLoading || !attendanceStudentId}>
+                  {attendanceStudentReportLoading ? 'Searching…' : 'Search attendance'} <Search size={16} />
+                </button>
+              </div>
+              {attendanceStudentReport && (
+                <div className="attendance-student-report">
+                  <div className="attendance-student-report-heading">
+                    <div>
+                      <b>{attendanceStudentReport.student?.fullName}</b>
+                      <span>{attendanceStudentReport.student?.admissionNo} · {attendanceStudentReport.student?.className}</span>
+                      <small>{attendanceStudentReport.range?.fromDate || 'All available dates'} — {attendanceStudentReport.range?.toDate || 'Latest date'}</small>
+                    </div>
+                    <span className="history-count">{attendanceStudentReport.total || 0} DAYS RECORDED</span>
+                  </div>
+                  <div className="attendance-student-stats">
+                    <div><strong>{attendanceStudentReport.present || 0}</strong><span>Present</span></div>
+                    <div><strong>{attendanceStudentReport.absent || 0}</strong><span>Absent</span></div>
+                    <div><strong>{attendanceStudentReport.late || 0}</strong><span>Late</span></div>
+                    <div><strong>{attendanceStudentReport.attendanceRate || 0}%</strong><span>Attendance rate</span></div>
+                  </div>
+                  <p className="history-footnote">Totals include every matching saved attendance record in the selected period.</p>
+                </div>
+              )}
+            </div>
             <div className="panel attendance-history-panel">
               <div className="attendance-history-heading">
                 <div>
