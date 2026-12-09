@@ -1411,10 +1411,10 @@ if (passwordRecovery) {
     <div className="app-shell">
       <aside className={'sidebar ' + (mobileNav ? 'sidebar-open' : '')}>
         <div className="side-brand">
-          <div className="brand-mark">
-            <School size={23} />
+          <div className="brand-mark sidebar-brand-mark">
+            <img src={import.meta.env.BASE_URL + 'resources/school-logo.png'} alt="Hidayatul Adfal school logo" />
           </div>
-          <div>
+          <div className="side-brand-name">
             <strong>Hidayatul Adfal</strong>
             <small>GROUP OF SCHOOL</small>
           </div>
@@ -1538,7 +1538,7 @@ if (passwordRecovery) {
           <section className="page-content">
             <div className="welcome-row">
               <div>
-                <span className="eyebrow">SUNDAY • SCHOOL ADMINISTRATION</span>
+                <span className="eyebrow">{new Date().toLocaleDateString('en-NG', { weekday: 'long', timeZone: 'Africa/Lagos' }).toUpperCase()} • SCHOOL ADMINISTRATION</span>
                 <h2>A good day to make progress.</h2>
                 <p>Here’s what’s happening across your school today.</p>
               </div>
