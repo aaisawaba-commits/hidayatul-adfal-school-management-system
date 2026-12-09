@@ -927,6 +927,41 @@ button:disabled {
   overflow: auto;
   width: 100%;
 }
+.score-list-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.score-list-controls .quiet-btn {
+  padding: 7px 9px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.score-list-controls .active-size {
+  background: #e8f0e9;
+  border-color: #9ab5a4;
+  color: #174c3d;
+}
+.results-table-scroll {
+  overflow: auto;
+  resize: vertical;
+  min-height: 150px;
+  max-height: 72vh;
+  overscroll-behavior: contain;
+}
+.results-table-scroll-compact {
+  height: 190px;
+}
+.results-table-scroll-normal {
+  height: 360px;
+}
+.results-table-scroll-full {
+  height: auto;
+  max-height: none;
+  resize: none;
+}
+
 table {
   width: 100%;
   border-collapse: collapse;
