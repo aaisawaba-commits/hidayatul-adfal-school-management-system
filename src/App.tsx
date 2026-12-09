@@ -877,11 +877,17 @@ if (passwordRecovery) {
     setErrorText('');
   };
   const openStudentProfile = async (student: Student) => {
-    setProfileStudent(student);
+    const rawId: any = (student as any).id;
+    let studentId = typeof rawId === 'string' ? rawId.trim() : String(rawId?.id || '');
+    if (studentId.startsWith('{')) {
+      try { studentId = String(JSON.parse(studentId)?.id || ''); } catch { /* handled by the API validation */ }
+    }
+    const safeStudent = { ...student, id: studentId };
+    setProfileStudent(safeStudent);
     setProfileAttendance(null);
     setProfileLoading(true);
     try {
-      const { data } = await api.get('/api/attendance/student-history', { params: { studentId: student.id } });
+      const { data } = await api.get('/api/attendance/student-history', { params: { studentId } });
       setProfileAttendance(data);
     } catch (err) {
       fail(err);
