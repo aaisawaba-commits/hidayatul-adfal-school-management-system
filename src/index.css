@@ -2389,3 +2389,29 @@ tbody tr:last-child td {
 @media (max-width: 700px) {
   .attendance-date-breakdown { grid-template-columns: 1fr; }
 }
+
+
+/* Student profile and extended registration fields */
+.student-profile-backdrop{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(15,23,42,.58);backdrop-filter:blur(5px)}
+.student-profile-modal{width:min(820px,100%);max-height:min(88vh,900px);overflow-y:auto;padding:26px;border:1px solid rgba(148,163,184,.24);border-radius:22px;background:var(--surface,#fff);box-shadow:0 24px 80px rgba(15,23,42,.25)}
+.student-profile-heading,.student-profile-identity{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.student-profile-heading h2{margin:5px 0 0}
+.student-profile-identity{justify-content:flex-start;margin:22px 0;padding:18px;border-radius:16px;background:var(--surface-soft,#f6f8fb)}
+.student-profile-identity h3{margin:0 0 5px}
+.student-profile-identity p{margin:0;color:var(--muted,#64748b)}
+.student-profile-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.student-profile-details>div{display:flex;flex-direction:column;gap:5px;min-width:0;padding:13px 15px;border:1px solid var(--line,#e2e8f0);border-radius:13px}
+.student-profile-details span,.student-profile-results span{color:var(--muted,#64748b);font-size:12px}
+.student-profile-details b{overflow-wrap:anywhere;font-size:14px}
+.student-profile-address{grid-column:1/-1}
+.student-profile-section{margin-top:24px}
+.student-profile-section h3{margin:0 0 12px;font-size:16px}
+.student-profile-results{display:grid;gap:8px}
+.student-profile-results>div{display:grid;grid-template-columns:1fr 1.2fr auto;align-items:center;gap:12px;padding:11px 13px;border:1px solid var(--line,#e2e8f0);border-radius:12px}
+.student-profile-results strong{white-space:nowrap}
+.student-profile-attendance-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.student-profile-attendance-stats span{display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:12px;background:var(--surface-soft,#f6f8fb);color:var(--muted,#64748b);font-size:12px}
+.student-profile-attendance-stats b{color:var(--text,#172033);font-size:20px}
+.student-profile-attendance-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.student-profile-attendance-list>div{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--line,#e2e8f0);border-radius:10px;font-size:13px}
+@media(max-width:640px){.student-profile-backdrop{padding:8px}.student-profile-modal{padding:17px;max-height:94vh;border-radius:17px}.student-profile-details,.student-profile-attendance-list{grid-template-columns:1fr}.student-profile-attendance-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.student-profile-results>div{grid-template-columns:1fr auto}.student-profile-results span{grid-column:1/-1;grid-row:2}}
