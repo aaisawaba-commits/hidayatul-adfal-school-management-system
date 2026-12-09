@@ -78,11 +78,6 @@ const api = {
         const parsed = new Date(Date.UTC(year, month - 1, day));
         return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
       };
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-        const [year, month, day] = value.split('-').map(Number);
-        const parsed = new Date(Date.UTC(year, month - 1, day));
-        return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
-      };
       if (!session) throw new Error('Choose an academic session.');
       if (!validDate(fromDate) || !validDate(toDate) || fromDate > toDate) {
         throw new Error('Choose a valid attendance start and end date.');
@@ -280,7 +275,12 @@ const api = {
       const studentId = String(config?.params?.studentId || '').trim();
       const fromDate = String(config?.params?.fromDate || '');
       const toDate = String(config?.params?.toDate || '');
-      const validDate = (value: string) => /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+      const validDate = (value: string) => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+        const [year, month, day] = value.split('-').map(Number);
+        const parsed = new Date(Date.UTC(year, month - 1, day));
+        return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
+      };
       if (!studentId) throw new Error('Choose a student first.');
       if ((fromDate && !validDate(fromDate)) || (toDate && !validDate(toDate)) || (fromDate && toDate && fromDate > toDate)) {
         throw new Error('Choose a valid attendance date range.');
