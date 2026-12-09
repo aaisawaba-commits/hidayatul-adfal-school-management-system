@@ -232,6 +232,8 @@ function App() {
   );
   const [attendanceClass, setAttendanceClass] = useState('');
   const [attendance, setAttendance] = useState<Entry[]>([]);
+  const [attendanceStep, setAttendanceStep] = useState(0);
+  const [showFullAttendanceList, setShowFullAttendanceList] = useState(false);
   const [attendanceHistory, setAttendanceHistory] = useState<AttendanceHistoryRecord[]>([]);
   const [attendanceHistoryClass, setAttendanceHistoryClass] = useState('all');
   const [attendanceHistoryFrom, setAttendanceHistoryFrom] = useState('');
@@ -454,17 +456,19 @@ function App() {
     const saved: Entry[] = data.entries || [];
     const roster: Student[] = (data.students || []).map((student: any) => ({ id: student.studentId, fullName: student.fullName, admissionNo: student.admissionNo, className, gender: '', guardian: '', phone: '' }));
     const savedById = new Map(saved.map(entry => [entry.studentId, entry]));
-    setAttendance(
-      roster.map(
-        student =>
-          savedById.get(student.id) || {
-            studentId: student.id,
-            fullName: student.fullName,
-            admissionNo: student.admissionNo,
-            status: 'Not Marked' as const,
-          }
-      )
+    const nextEntries = roster.map(
+      student =>
+        savedById.get(student.id) || {
+          studentId: student.id,
+          fullName: student.fullName,
+          admissionNo: student.admissionNo,
+          status: 'Not Marked' as const,
+        }
     );
+    setAttendance(nextEntries);
+    const firstUnmarked = nextEntries.findIndex(entry => entry.status === 'Not Marked');
+    setAttendanceStep(firstUnmarked >= 0 ? firstUnmarked : 0);
+    setShowFullAttendanceList(false);
   };
   const loadAttendanceHistory = async () => {
     const { data } = await api.get('/api/attendance/history', {
@@ -1408,6 +1412,7 @@ if (passwordRecovery) {
     setAttendance(prev =>
       prev.map(e => (e.studentId === studentId ? { ...e, status } : e))
     );
+  const currentAttendanceEntry = attendance[attendanceStep];
   return (
     <div className="app-shell">
       <aside className={'sidebar ' + (mobileNav ? 'sidebar-open' : '')}>
@@ -1952,52 +1957,92 @@ if (passwordRecovery) {
                   {busy ? 'Saving…' : 'Save attendance'} <Check size={16} />
                 </button>
               </div>
-              <div className="attendance-list">
-                {attendance.map((entry, i) => (
-                  <div className="attendance-row" key={entry.studentId}>
-                    <span className="row-number">
-                      {String(i + 1).padStart(2, '0')}
-                    </span>
-                    <div className="student-avatar">
-                      {entry.fullName.slice(0, 1).toUpperCase()}
+              <div className="attendance-stepper">
+                <div className="attendance-stepper-top">
+                  <span className="eyebrow">STUDENT {attendance.length ? attendanceStep + 1 : 0} OF {attendance.length}</span>
+                  <span className="attendance-progress-label">{attendance.filter(entry => entry.status !== 'Not Marked').length} marked</span>
+                </div>
+                <div className="attendance-progress-track">
+                  <div style={{ width: (attendance.length ? (attendance.filter(entry => entry.status !== 'Not Marked').length / attendance.length) * 100 : 0) + '%' }} />
+                </div>
+                {currentAttendanceEntry ? (
+                  <div className="attendance-student-card">
+                    <div className="attendance-student-number">{String(attendanceStep + 1).padStart(2, '0')}</div>
+                    <div className="student-avatar attendance-large-avatar">{currentAttendanceEntry.fullName.slice(0, 1).toUpperCase()}</div>
+                    <div className="attendance-student-identity">
+                      <span className="eyebrow">STUDENT NAME</span>
+                      <h3>{currentAttendanceEntry.fullName}</h3>
+                      <p>{currentAttendanceEntry.admissionNo}</p>
                     </div>
-                    <div className="attendance-name">
-                      <b>{entry.fullName}</b>
-                      <small>{entry.admissionNo}</small>
+                    <div className="attendance-mark-actions">
+                      <button
+                        type="button"
+                        className={'attendance-mark-btn present-mark' + (currentAttendanceEntry.status === 'Present' ? ' selected' : '')}
+                        onClick={() => setStatus(currentAttendanceEntry.studentId, 'Present')}
+                      >
+                        <Check size={18} /> Present
+                      </button>
+                      <button
+                        type="button"
+                        className={'attendance-mark-btn absent-mark' + (currentAttendanceEntry.status === 'Absent' ? ' selected' : '')}
+                        onClick={() => setStatus(currentAttendanceEntry.studentId, 'Absent')}
+                      >
+                        <X size={18} /> Absent
+                      </button>
                     </div>
-                    <div className="status-options">
-                      {(['Not Marked', 'Present', 'Absent', 'Late'] as const).map(status => (
-                        <button
-                          key={status}
-                          className={
-                            'status-btn ' +
-                            status.toLowerCase() +
-                            (entry.status === status ? ' selected' : '')
-                          }
-                          onClick={() => setStatus(entry.studentId, status)}
-                        >
-                          {entry.status === status && <Check size={13} />}{' '}
-                          {status}
+                    <div className="attendance-stepper-navigation">
+                      <button type="button" className="quiet-btn" onClick={() => setAttendanceStep(index => Math.max(0, index - 1))} disabled={attendanceStep === 0}>
+                        Previous
+                      </button>
+                      {currentAttendanceEntry.status !== 'Not Marked' && attendanceStep < attendance.length - 1 && (
+                        <button type="button" className="primary-btn" onClick={() => setAttendanceStep(index => Math.min(attendance.length - 1, index + 1))}>
+                          Next <ArrowUpRight size={16} />
                         </button>
-                      ))}
+                      )}
+                      {currentAttendanceEntry.status !== 'Not Marked' && attendanceStep === attendance.length - 1 && (
+                        <span className="attendance-finished"><Check size={15} /> Class list completed</span>
+                      )}
                     </div>
                   </div>
-                ))}
-                {attendance.length === 0 && (
+                ) : (
                   <div className="empty-state">
                     <Users size={27} />
                     <b>{attendanceClass ? 'No learners in ' + attendanceClass : 'Attendance is unavailable'}</b>
-                    <p>
-                      Register students in this class before taking attendance.
-                    </p>
-                    <button
-                      className="quiet-btn"
-                      onClick={() => setTab('students')}
-                    >
-                      Go to student register <ArrowUpRight size={15} />
-                    </button>
+                    <p>Register students in this class before taking attendance.</p>
+                    <button className="quiet-btn" onClick={() => setTab('students')}>Go to student register <ArrowUpRight size={15} /></button>
                   </div>
                 )}
+                <div className="attendance-list-toggle">
+                  <button type="button" className="quiet-btn" onClick={() => setShowFullAttendanceList(value => !value)}>
+                    {showFullAttendanceList ? 'Hide full class list' : 'View full class list'}
+                  </button>
+                </div>
+                {showFullAttendanceList && (
+                  <div className="attendance-list attendance-full-list">
+                    {attendance.map((entry, i) => (
+                      <div className="attendance-row" key={entry.studentId}>
+                        <span className="row-number">{String(i + 1).padStart(2, '0')}</span>
+                        <div className="student-avatar">{entry.fullName.slice(0, 1).toUpperCase()}</div>
+                        <div className="attendance-name">
+                          <b>{entry.fullName}</b>
+                          <small>{entry.admissionNo}</small>
+                        </div>
+                        <div className="status-options">
+                          {(['Not Marked', 'Present', 'Absent', 'Late'] as const).map(status => (
+                            <button
+                              key={status}
+                              className={'status-btn ' + status.toLowerCase() + (entry.status === status ? ' selected' : '')}
+                              onClick={() => setStatus(entry.studentId, status)}
+                            >
+                              {entry.status === status && <Check size={13} />}{' '}{status}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
               </div>
             </div>
             {role === 'owner' && (
