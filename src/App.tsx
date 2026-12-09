@@ -207,6 +207,12 @@ function App() {
   const [students, setStudents] = useState<Student[]>([]);
   const [archivedStudents, setArchivedStudents] = useState<Student[]>([]);
   const [showArchivedStudents, setShowArchivedStudents] = useState(false);
+  const [promotionSourceClass, setPromotionSourceClass] = useState('');
+  const [promotionTargetClass, setPromotionTargetClass] = useState('');
+  const [promotionSelectedIds, setPromotionSelectedIds] = useState<string[]>([]);
+  const [promotionDestinations, setPromotionDestinations] = useState<Record<string, string>>({});
+  const [promotionReview, setPromotionReview] = useState(false);
+  const [promotionBusy, setPromotionBusy] = useState(false);
   const [results, setResults] = useState<Result[]>([]);
   const [scoreListSize, setScoreListSize] = useState<'compact' | 'normal' | 'full'>('normal');
   const [deleteSelection, setDeleteSelection] = useState({ session: '', term: '', className: '', studentId: '', subject: '' });
@@ -646,6 +652,15 @@ if (passwordRecovery) {
   const studentClassOptions = (classList.length ? classList : classes).filter(className =>
     !admissionOfficerRoles.includes(role || '') || admissionSectionForClassName(className) === admissionSectionForRole(role)
   );
+  const promotionClassOptions = (classList.length ? classList : classes).filter(className => {
+    const section = managementSectionForRole(role);
+    return !section || admissionSectionForClassName(className) === section;
+  });
+  const promotionStudents = students.filter(student => student.className === promotionSourceClass);
+  const promotionMoves = promotionStudents
+    .filter(student => promotionSelectedIds.includes(student.id))
+    .map(student => ({ studentId: student.id, targetClass: promotionSourceClass === 'JS1' ? (promotionDestinations[student.id] || 'JS2A') : promotionTargetClass }));
+  const promotionReady = Boolean(promotionSourceClass && promotionMoves.length && promotionMoves.every(move => move.targetClass && move.targetClass !== promotionSourceClass));
   const defaultStudentClass = role === 'teacher'
     ? (assignments.find(a => a.kind === 'class')?.className || studentForm.className)
     : admissionOfficerRoles.includes(role || '') ? (studentClassOptions[0] || 'JS1') : 'JS1';
@@ -915,6 +930,43 @@ if (passwordRecovery) {
       fail(err);
     } finally {
       setBusy(false);
+    }
+  };
+  const reviewStudentPromotion = () => {
+    setErrorText('');
+    if (!promotionSourceClass || !promotionStudents.length) {
+      setErrorText('Choose a source class that has active students.');
+      return;
+    }
+    if (!promotionReady) {
+      setErrorText('Choose a valid destination class for every selected student.');
+      return;
+    }
+    setPromotionReview(true);
+  };
+  const confirmStudentPromotion = async () => {
+    if (!promotionReady) return;
+    setPromotionBusy(true);
+    setErrorText('');
+    try {
+      const { data } = await api.post('/api/students/promote', {
+        sourceClass: promotionSourceClass,
+        moves: promotionMoves,
+      });
+      const destinationById = new Map(promotionMoves.map(move => [move.studentId, move.targetClass]));
+      setStudents(previous => previous.map(student => destinationById.has(student.id)
+        ? { ...student, className: destinationById.get(student.id) || student.className }
+        : student));
+      flash(data.message || ('Successfully promoted ' + promotionMoves.length + ' student(s).'));
+      setPromotionSourceClass('');
+      setPromotionTargetClass('');
+      setPromotionSelectedIds([]);
+      setPromotionDestinations({});
+      setPromotionReview(false);
+    } catch (err) {
+      fail(err);
+    } finally {
+      setPromotionBusy(false);
     }
   };
   const removeStudent = async (student: Student) => {
@@ -1790,6 +1842,96 @@ if (passwordRecovery) {
               </div>
               <span className="count-pill">{showArchivedStudents ? archivedStudents.length + ' ARCHIVED' : students.length + ' ACTIVE STUDENTS'}</span>
             </div>
+            {isManagementRole(role) && (
+              <div className="panel promotion-panel">
+                <div className="panel-heading">
+                  <div>
+                    <span className="eyebrow">ACADEMIC PROGRESSION</span>
+                    <h3>Automatic Student Promotion</h3>
+                    <p>Move a whole class to its next class, or split JS1 students between JS2A and JS2B.</p>
+                  </div>
+                  <GraduationCap size={25} />
+                </div>
+                <div className="promotion-controls">
+                  <Field label="Current / source class">
+                    <select value={promotionSourceClass} onChange={event => {
+                      const nextClass = event.target.value;
+                      const roster = students.filter(student => student.className === nextClass);
+                      setPromotionSourceClass(nextClass);
+                      setPromotionSelectedIds(roster.map(student => student.id));
+                      setPromotionTargetClass('');
+                      setPromotionDestinations(Object.fromEntries(roster.map(student => [student.id, 'JS2A'])));
+                      setPromotionReview(false);
+                      setErrorText('');
+                    }}>
+                      <option value="">Choose source class</option>
+                      {promotionClassOptions.map(className => <option key={className} value={className}>{className}</option>)}
+                    </select>
+                  </Field>
+                  {promotionSourceClass !== 'JS1' && (
+                    <Field label="Promote selected students to">
+                      <select value={promotionTargetClass} onChange={event => { setPromotionTargetClass(event.target.value); setPromotionReview(false); }}>
+                        <option value="">Choose destination class</option>
+                        {promotionClassOptions.filter(className => className !== promotionSourceClass).map(className => <option key={className} value={className}>{className}</option>)}
+                      </select>
+                    </Field>
+                  )}
+                  {promotionSourceClass === 'JS1' && (
+                    <div className="promotion-split-note">JS1 students can be assigned individually to JS2A or JS2B below.</div>
+                  )}
+                </div>
+                {promotionSourceClass && (
+                  <div className="promotion-roster">
+                    <div className="promotion-roster-heading">
+                      <b>{promotionSourceClass} students</b>
+                      <span>{promotionStudents.length} active · {promotionSelectedIds.length} selected</span>
+                    </div>
+                    {promotionStudents.length ? promotionStudents.map(student => (
+                      <div className="promotion-student-row" key={student.id}>
+                        <label className="promotion-student-check">
+                          <input type="checkbox" checked={promotionSelectedIds.includes(student.id)} onChange={event => {
+                            setPromotionSelectedIds(previous => event.target.checked
+                              ? [...previous, student.id]
+                              : previous.filter(id => id !== student.id));
+                            setPromotionReview(false);
+                          }} />
+                          <span><b>{student.fullName}</b><small>{student.admissionNo}</small></span>
+                        </label>
+                        {promotionSourceClass === 'JS1' && promotionSelectedIds.includes(student.id) && (
+                          <select aria-label={'Destination for ' + student.fullName} value={promotionDestinations[student.id] || 'JS2A'} onChange={event => {
+                            setPromotionDestinations(previous => ({ ...previous, [student.id]: event.target.value }));
+                            setPromotionReview(false);
+                          }}>
+                            <option value="JS2A">JS2A</option>
+                            <option value="JS2B">JS2B</option>
+                          </select>
+                        )}
+                      </div>
+                    )) : <p className="form-hint">There are no active students in this class.</p>}
+                  </div>
+                )}
+                {promotionSourceClass && promotionStudents.length > 0 && (
+                  <div className="promotion-actions">
+                    <button type="button" className="secondary-btn" onClick={() => {
+                      setPromotionSelectedIds(promotionSelectedIds.length === promotionStudents.length ? [] : promotionStudents.map(student => student.id));
+                      setPromotionReview(false);
+                    }}>{promotionSelectedIds.length === promotionStudents.length ? 'Deselect all' : 'Select all students'}</button>
+                    <button type="button" className="primary-btn" disabled={!promotionReady || promotionBusy} onClick={reviewStudentPromotion}>Review promotion</button>
+                  </div>
+                )}
+                {promotionReview && (
+                  <div className="promotion-review">
+                    <b>Confirm student promotion</b>
+                    <p>{promotionMoves.length} student(s) will move from {promotionSourceClass}. {promotionSourceClass === 'JS1' ? 'Review each student’s JS2A / JS2B assignment above.' : 'Destination: ' + promotionTargetClass + '.'}</p>
+                    <small>Only each student’s current class will change. Existing attendance and examination records will remain unchanged.</small>
+                    <div className="promotion-actions">
+                      <button type="button" className="secondary-btn" onClick={() => setPromotionReview(false)}>Go back</button>
+                      <button type="button" className="primary-btn" disabled={promotionBusy} onClick={confirmStudentPromotion}>{promotionBusy ? 'Promoting…' : 'Confirm & promote students'}</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
             <div className="students-layout">
               <form className="panel form-panel" onSubmit={editingStudentId ? saveStudentEdit : saveStudent}>
                 <div className="panel-heading">
