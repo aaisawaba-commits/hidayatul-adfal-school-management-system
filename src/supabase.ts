@@ -63,6 +63,59 @@ const mapAssignment = (row: AnyRow) => ({
 
 const api = {
   async get(path: string, config?: { params?: Record<string, any> }): Promise<ApiResponse> {
+    if (path === '/api/backup/session-export') {
+      const user = await getCurrentUser();
+      const { data: profile, error: profileError } = await supabase.from('profiles').select('role,is_active').eq('id', user.id).maybeSingle();
+      const owner = unwrap(profile, profileError);
+      if (!owner || owner.role !== 'owner' || owner.is_active !== true) throw new Error('Only an active School Owner can create academic session archives.');
+
+      const session = String(config?.params?.session || '').trim();
+      const fromDate = String(config?.params?.fromDate || '');
+      const toDate = String(config?.params?.toDate || '');
+      const validDate = (value: string) => /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+      if (!session) throw new Error('Choose an academic session.');
+      if (!validDate(fromDate) || !validDate(toDate) || fromDate > toDate) {
+        throw new Error('Choose a valid attendance start and end date.');
+      }
+
+      const [resultsResult, attendanceResult, classesResult] = await Promise.all([
+        supabase.from('school_results').select('*').eq('session', session).order('class_name').order('student_name'),
+        supabase.from('school_attendance').select('*').gte('attendance_date', fromDate).lte('attendance_date', toDate).order('attendance_date').order('class_name'),
+        supabase.from('school_classes').select('*').order('class_name'),
+      ]);
+      const results = unwrap(resultsResult.data, resultsResult.error) || [];
+      const attendance = unwrap(attendanceResult.data, attendanceResult.error) || [];
+      const classes = unwrap(classesResult.data, classesResult.error) || [];
+
+      // Student rows are included as a read-only roster snapshot for future recovery.
+      const students: AnyRow[] = [];
+      for (let start = 0; ; start += 1000) {
+        const { data, error } = await supabase.from('school_students').select('*').order('id').range(start, start + 999);
+        students.push(...(unwrap(data, error) || []));
+        if (!data || data.length < 1000) break;
+      }
+
+      const tables = {
+        school_results: results,
+        school_attendance: attendance,
+        school_students: students,
+        school_classes: classes,
+      };
+      return {
+        data: {
+          format: 'hidayatul-adfal-session-archive',
+          version: 1,
+          archiveType: 'academic-session',
+          session,
+          attendanceDateRange: { from: fromDate, to: toDate },
+          createdAt: new Date().toISOString(),
+          tables,
+          recordCounts: Object.fromEntries(Object.entries(tables).map(([name, rows]) => [name, rows.length])),
+          safety: 'Export only. No records were closed, moved, updated, or deleted. This archive format is not currently accepted by the general Restore tool.',
+        },
+      };
+    }
+
     if (path === '/api/backup/export') {
       const user = await getCurrentUser();
       const { data: profile, error: profileError } = await supabase.from('profiles').select('role,is_active').eq('id', user.id).maybeSingle();
