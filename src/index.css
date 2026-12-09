@@ -1950,3 +1950,96 @@ tbody tr:last-child td {
 @media (max-width: 680px) {
   .deletion-grid { grid-template-columns: 1fr; }
 }
+
+
+/* Dashboard visual refresh: richer school colors with clear contrast */
+.page-content {
+  background:
+    radial-gradient(ellipse at 8% 2%, #e4f1eb 0, transparent 34%),
+    radial-gradient(ellipse at 96% 14%, #fff0d7 0, transparent 28%);
+}
+.welcome-row h2 {
+  color: #173f34;
+}
+.welcome-row > div:first-child .eyebrow {
+  color: #b17c2d;
+}
+.stats-grid .stat-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid transparent;
+  box-shadow: 0 8px 22px #183c2b0d;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.stats-grid .stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 13px 28px #183c2b18;
+}
+.stats-grid .stat-card:nth-child(1) {
+  background: linear-gradient(145deg, #e5f4eb, #ffffff 78%);
+  border-color: #cce5d5;
+}
+.stats-grid .stat-card:nth-child(2) {
+  background: linear-gradient(145deg, #fff2d8, #ffffff 78%);
+  border-color: #f1dfb7;
+}
+.stats-grid .stat-card:nth-child(3) {
+  background: linear-gradient(145deg, #e5f0fb, #ffffff 78%);
+  border-color: #d1e1f2;
+}
+.stats-grid .stat-card:nth-child(4) {
+  background: linear-gradient(145deg, #fbe9e7, #ffffff 78%);
+  border-color: #f0d5d1;
+}
+.stats-grid .stat-card:nth-child(1) .stat-icon {
+  background: #c9e8d5;
+  color: #176342;
+}
+.stats-grid .stat-card:nth-child(2) .stat-icon {
+  background: #f8dfaa;
+  color: #8a5a08;
+}
+.stats-grid .stat-card:nth-child(3) .stat-icon {
+  background: #cfe2f6;
+  color: #245e91;
+}
+.stats-grid .stat-card:nth-child(4) .stat-icon {
+  background: #f3d0ca;
+  color: #9d4539;
+}
+.stat-card strong {
+  color: #203d32;
+}
+.dashboard-grid .panel {
+  border-color: #e0e9df;
+  box-shadow: 0 8px 22px #183c2b0b;
+}
+.dashboard-grid .panel-heading .eyebrow {
+  color: #b17c2d;
+}
+.dashboard-grid .quick-panel {
+  background: linear-gradient(150deg, #ffffff, #f2f8f3);
+}
+.dashboard-grid .snapshot-panel {
+  background: linear-gradient(150deg, #ffffff, #fff8e9);
+}
+.quick-actions button:hover {
+  background: #f0f7f1;
+}
+.bar-track {
+  background: #e8eee7;
+}
+.bar-track div {
+  background: linear-gradient(90deg, #267653, #79b78c);
+}
+.bottom-note {
+  background: linear-gradient(100deg, #e5f2e8, #fff5df);
+  border-color: #dce9d9;
+}
+@media (max-width: 760px) {
+  .page-content {
+    background:
+      radial-gradient(ellipse at 8% 2%, #e4f1eb 0, transparent 40%),
+      radial-gradient(ellipse at 96% 14%, #fff0d7 0, transparent 34%);
+  }
+}
