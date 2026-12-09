@@ -2262,9 +2262,9 @@ if (passwordRecovery) {
                     <h3>Recorded scores</h3>
                   </div>
                   <div className="score-list-controls" aria-label="Adjust recorded scores list size">
-                    <button type="button" className={scoreListSize === 'compact' ? 'quiet-btn active-size' : 'quiet-btn'} onClick={() => setScoreListSize('compact')}>Rage</button>
-                    <button type="button" className={scoreListSize === 'normal' ? 'quiet-btn active-size' : 'quiet-btn'} onClick={() => setScoreListSize('normal')}>Matsakaici</button>
-                    <button type="button" className={scoreListSize === 'full' ? 'quiet-btn active-size' : 'quiet-btn'} onClick={() => setScoreListSize('full')}>Buɗe duka</button>
+                    <button type="button" className={scoreListSize === 'compact' ? 'quiet-btn active-size' : 'quiet-btn'} onClick={() => setScoreListSize('compact')}>Compact</button>
+                    <button type="button" className={scoreListSize === 'normal' ? 'quiet-btn active-size' : 'quiet-btn'} onClick={() => setScoreListSize('normal')}>Medium</button>
+                    <button type="button" className={scoreListSize === 'full' ? 'quiet-btn active-size' : 'quiet-btn'} onClick={() => setScoreListSize('full')}>Expand All</button>
                   </div>
                   <span className="count-pill">{results.length} SCORES</span>
                 </div>
