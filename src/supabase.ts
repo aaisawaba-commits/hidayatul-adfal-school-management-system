@@ -662,6 +662,21 @@ const api = {
     }
 
     
+if (path === '/api/parent/invite' || path === '/api/parent/dashboard') {
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  const accessToken = sessionData.session?.access_token;
+  if (!accessToken) throw new Error('Your session has expired. Sign in again.');
+  const action = path.endsWith('/invite') ? 'invite' : 'dashboard';
+  const { data, error } = await supabase.functions.invoke('parent-portal', {
+    body: action === 'invite' ? { action, ...body } : { action },
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (error) throw new Error(error.message || 'Parent Portal request failed.');
+  if (data?.error) throw new Error(data.error);
+  return { data };
+}
+
 if (path === '/api/team/invite') {
   const { data: sessionData, error: sessionError } =
     await supabase.auth.getSession();
