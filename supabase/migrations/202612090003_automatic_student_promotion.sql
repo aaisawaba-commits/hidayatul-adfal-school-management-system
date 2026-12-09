@@ -66,13 +66,9 @@ begin
     raise exception 'The selected source class does not exist.';
   end if;
 
-  if v_section is not null and
-     case v_section
-       when 'primary' then lower(v_source) not like 'primary%'
-       when 'junior' then lower(v_source) not like 'js%' and lower(v_source) not like 'jss%'
-       when 'senior' then lower(v_source) not like 'ss%'
-       else true
-     end then
+  if (v_section = 'primary' and lower(v_source) not like 'primary%')
+     or (v_section = 'junior' and lower(v_source) not like 'js%' and lower(v_source) not like 'jss%')
+     or (v_section = 'senior' and lower(v_source) not like 'ss%') then
     raise exception 'You do not have permission to promote students in this section.';
   end if;
 
@@ -106,13 +102,9 @@ begin
       raise exception 'A selected destination class does not exist: %', v_target;
     end if;
 
-    if v_section is not null and
-       case v_section
-         when 'primary' then lower(v_target) not like 'primary%'
-         when 'junior' then lower(v_target) not like 'js%' and lower(v_target) not like 'jss%'
-         when 'senior' then lower(v_target) not like 'ss%'
-         else true
-       end then
+    if (v_section = 'primary' and lower(v_target) not like 'primary%')
+       or (v_section = 'junior' and lower(v_target) not like 'js%' and lower(v_target) not like 'jss%')
+       or (v_section = 'senior' and lower(v_target) not like 'ss%') then
       raise exception 'You do not have permission to move students outside your section.';
     end if;
 
@@ -200,13 +192,9 @@ begin
     else null
   end;
 
-  if v_section is not null and
-     case v_section
-       when 'primary' then lower(v_student_class) not like 'primary%'
-       when 'junior' then lower(v_student_class) not like 'js%' and lower(v_student_class) not like 'jss%'
-       when 'senior' then lower(v_student_class) not like 'ss%'
-       else true
-     end then
+  if (v_section = 'primary' and lower(v_student_class) not like 'primary%')
+     or (v_section = 'junior' and lower(v_student_class) not like 'js%' and lower(v_student_class) not like 'jss%')
+     or (v_section = 'senior' and lower(v_student_class) not like 'ss%') then
     raise exception 'You do not have permission to view this student history.';
   end if;
 
