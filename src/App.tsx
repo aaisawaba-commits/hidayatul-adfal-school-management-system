@@ -482,6 +482,30 @@ function App() {
     let active = true;
     (async () => {
       try {
+        
+if (inviteCode) {
+  const { data: inviteSession, error: inviteSessionError } = await supabase.auth.getSession();
+  if (inviteSessionError) throw inviteSessionError;
+
+  if (inviteSession.session?.user) {
+    setInviteEmail(inviteSession.session.user.email || '');
+    setInviteName(String(inviteSession.session.user.user_metadata?.full_name || ''));
+  }
+
+  return;
+}
+
+if (passwordRecovery) {
+  const { data: recoveryData, error: recoveryError } = await supabase.auth.getSession();
+  if (recoveryError) throw recoveryError;
+  if (!recoveryData.session) {
+    setErrorText('This password reset link is invalid or has expired. Return to sign in and request a new link.');
+  } else {
+    setRecoverySessionReady(true);
+    setLoginEmail(recoveryData.session.user.email || '');
+  }
+  return;
+}
         if (passwordRecovery) {
           const { data: recoveryData, error: recoveryError } = await supabase.auth.getSession();
           if (recoveryError) throw recoveryError;

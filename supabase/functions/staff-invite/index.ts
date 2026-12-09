@@ -9,7 +9,7 @@ Deno.serve(async req=>{
  if(req.method==="OPTIONS") return new Response("ok",{headers:cors});
  if(req.method!=="POST") return reply({error:"Method not allowed."},405);
  try{
-  const token=(req.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");
+  const token=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"");
   if(!token) return reply({error:"Your session has expired. Sign in again."},401);
   const url=Deno.env.get("SUPABASE_URL")!;
   const key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||Deno.env.get("SUPABASE_SECRET_KEY");
@@ -30,8 +30,8 @@ Deno.serve(async req=>{
   const tokenHash=Array.from(new Uint8Array(hash)).map(v=>v.toString(16).padStart(2,"0")).join("");
   const {data:invite,error:insertErr}=await admin.from("school_staff_invites").insert({email,role,token_hash:tokenHash,created_by:auth.user.id}).select("id").single();
   if(insertErr||!invite) return reply({error:"The invitation record could not be created. Please try again."},500);
-  const appUrl=(Deno.env.get("APP_URL")||"https://aaisawaba-commits.github.io/hidayatul-adfal-school-management-system/").replace(/\\/$/,"");
-  const redirectTo=appUrl+"/?invite_code="+encodeURIComponent(inviteCode);
+  const appUrl=(Deno.env.get("APP_URL")||"https://aaisawaba-commits.github.io/hidayatul-adfal-school-management-system/").replace(/\/$/,"");
+const redirectTo=appUrl+"/?invite_code="+encodeURIComponent(inviteCode);
   const {error:sendErr}=await admin.auth.admin.inviteUserByEmail(email,{data:{full_name:fullName,invite_code:inviteCode},redirectTo});
   if(sendErr){
    const msg=String(sendErr.message||sendErr.code||"");

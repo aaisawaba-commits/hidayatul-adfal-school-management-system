@@ -481,16 +481,37 @@ const api = {
       return { data: { phone: profile?.phone || '' } };
     }
 
-    if (path === '/api/team/invite') {
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError) throw sessionError;
-      const accessToken = sessionData.session?.access_token;
-      if (!accessToken) throw new Error('Your session has expired. Sign in again.');
+    
+if (path === '/api/team/invite') {
+  const { data: sessionData, error: sessionError } =
+    await supabase.auth.getSession();
 
-      const { data, error } = await supabase.functions.invoke('staff-invite', { body: { ...body } });
-      if (error) throw new Error(error.message || 'Staff invitation failed.');
-      return { data };
+  if (sessionError) throw sessionError;
+
+  const accessToken = sessionData.session?.access_token;
+
+  console.log('INVITE SESSION:', !!accessToken);
+
+  if (!accessToken) {
+    throw new Error('Your session has expired. Sign in again.');
+  }
+
+  const { data, error } = await supabase.functions.invoke(
+    'staff-invite',
+    {
+      body: { ...body },
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
     }
+  );
+
+  if (error) throw new Error(error.message || 'Staff invitation failed.');
+
+  return { data };
+}
+
+
 
     if (path === '/api/classes') {
       const className = String(body.className || '').trim();
