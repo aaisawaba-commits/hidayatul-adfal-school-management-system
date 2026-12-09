@@ -84,6 +84,20 @@ const mapAssignment = (row: AnyRow) => ({
 
 const api = {
   async get(path: string, config?: { params?: Record<string, any> }): Promise<ApiResponse> {
+    if (path === '/api/parent/dashboard') {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) throw new Error('Your session has expired. Sign in again.');
+      const { data, error } = await supabase.functions.invoke('parent-portal', {
+        body: { action: 'dashboard' },
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (error) throw new Error(error.message || 'Parent Portal could not load.');
+      if (data?.error) throw new Error(data.error);
+      return { data };
+    }
+
     if (path === '/api/backup/session-export') {
       const user = await getCurrentUser();
       const { data: profile, error: profileError } = await supabase.from('profiles').select('role,is_active').eq('id', user.id).maybeSingle();
@@ -662,17 +676,16 @@ const api = {
     }
 
     
-if (path === '/api/parent/invite' || path === '/api/parent/dashboard') {
+if (path === '/api/parent/invite') {
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionError) throw sessionError;
   const accessToken = sessionData.session?.access_token;
   if (!accessToken) throw new Error('Your session has expired. Sign in again.');
-  const action = path.endsWith('/invite') ? 'invite' : 'dashboard';
   const { data, error } = await supabase.functions.invoke('parent-portal', {
-    body: action === 'invite' ? { action, ...body } : { action },
+    body: { action: 'invite', ...body },
     headers: { Authorization: `Bearer ${accessToken}` },
   });
-  if (error) throw new Error(error.message || 'Parent Portal request failed.');
+  if (error) throw new Error(error.message || 'Parent invitation failed.');
   if (data?.error) throw new Error(data.error);
   return { data };
 }
