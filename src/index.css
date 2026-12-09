@@ -2336,3 +2336,56 @@ tbody tr:last-child td {
     flex-direction: column;
   }
 }
+
+.attendance-date-breakdown {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.attendance-date-group {
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid rgba(30, 60, 45, .1);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .82);
+}
+.attendance-date-group-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+.attendance-date-group-heading b {
+  font-size: 13px;
+  color: var(--ink, #24352d);
+}
+.attendance-date-group-heading span {
+  min-width: 25px;
+  padding: 3px 7px;
+  border-radius: 20px;
+  background: rgba(30, 60, 45, .08);
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+.attendance-date-group ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ink, #24352d);
+  font-size: 12px;
+}
+.attendance-date-group > p {
+  margin: 0;
+  color: var(--muted, #718078);
+  font-size: 12px;
+}
+.attendance-date-group.present { border-top: 3px solid #23845b; }
+.attendance-date-group.absent { border-top: 3px solid #c34b4b; }
+.attendance-date-group.late { border-top: 3px solid #c18a22; }
+@media (max-width: 700px) {
+  .attendance-date-breakdown { grid-template-columns: 1fr; }
+}
