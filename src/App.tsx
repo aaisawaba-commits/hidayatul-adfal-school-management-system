@@ -1158,7 +1158,7 @@ if (passwordRecovery) {
           </form>
           {inviteMessage && <div className="notice-banner">{inviteMessage}</div>}
           {errorText && <div className="error-box">{errorText}</div>}
-          <a href="/" className="quiet-btn">Back to staff login</a>
+          <a href={import.meta.env.BASE_URL} className="quiet-btn">Back to staff login</a>
         </div>
       </main>
     );
