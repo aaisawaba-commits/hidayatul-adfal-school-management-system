@@ -76,6 +76,19 @@ begin
     raise exception 'You do not have permission to promote students in this section.';
   end if;
 
+  -- Reject duplicate student IDs before validating or writing the batch.
+  if exists (
+    select 1
+    from (
+      select value->>'studentId' as student_id, count(*) as occurrences
+      from jsonb_array_elements(p_moves)
+      group by value->>'studentId'
+      having count(*) > 1
+    ) duplicates
+  ) then
+    raise exception 'A student appears more than once in the promotion list.';
+  end if;
+
   -- Validate the complete batch before writing anything.
   for v_move in select value from jsonb_array_elements(p_moves)
   loop
@@ -142,3 +155,74 @@ $function$;
 
 revoke all on function public.school_promote_students(text, jsonb) from public;
 grant execute on function public.school_promote_students(text, jsonb) to authenticated;
+
+
+create or replace function public.school_get_student_class_history(p_student_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, auth
+as $function$
+declare
+  v_actor uuid := auth.uid();
+  v_role text;
+  v_student_class text;
+  v_section text;
+  v_records jsonb;
+begin
+  if v_actor is null then
+    raise exception 'Please sign in again.';
+  end if;
+
+  select role into v_role
+  from public.profiles
+  where id = v_actor and is_active = true;
+
+  if v_role is null or v_role not in (
+    'owner','principal','headmaster',
+    'principal_junior','principal_senior','headmaster_primary'
+  ) then
+    raise exception 'Only authorized school management can view class promotion history.';
+  end if;
+
+  select class_name into v_student_class
+  from public.school_students
+  where id = p_student_id;
+
+  if not found then
+    raise exception 'Student record not found.';
+  end if;
+
+  v_section := case
+    when v_role = 'principal_junior' then 'junior'
+    when v_role = 'principal_senior' then 'senior'
+    when v_role = 'headmaster_primary' then 'primary'
+    else null
+  end;
+
+  if v_section is not null and
+     case v_section
+       when 'primary' then lower(v_student_class) not like 'primary%'
+       when 'junior' then lower(v_student_class) not like 'js%' and lower(v_student_class) not like 'jss%'
+       when 'senior' then lower(v_student_class) not like 'ss%'
+       else true
+     end then
+    raise exception 'You do not have permission to view this student history.';
+  end if;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id', id,
+    'previousClass', previous_class,
+    'newClass', new_class,
+    'promotedAt', promoted_at
+  ) order by promoted_at desc), '[]'::jsonb)
+  into v_records
+  from public.school_student_class_history
+  where student_id = p_student_id;
+
+  return v_records;
+end;
+$function$;
+
+revoke all on function public.school_get_student_class_history(uuid) from public;
+grant execute on function public.school_get_student_class_history(uuid) to authenticated;
