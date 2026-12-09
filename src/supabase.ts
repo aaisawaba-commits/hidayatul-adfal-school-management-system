@@ -26,8 +26,27 @@ const getCurrentUser = async () => {
   return data.user;
 };
 
+const normalizeStudentId = (value: any): string => {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    return String(value.id || '');
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (trimmed.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (parsed && typeof parsed.id === 'string') return parsed.id;
+      } catch {
+        // Keep the original value; the UUID validation below will report a clear error.
+      }
+    }
+    return trimmed;
+  }
+  return String(value || '');
+};
+
 const mapStudent = (row: AnyRow) => ({
-  id: String(row.id),
+  id: normalizeStudentId(row.id),
   admissionNo: row.admission_no || '',
   fullName: row.full_name || '',
   className: row.class_name || '',
@@ -274,7 +293,7 @@ const api = {
     }
 
     if (path === '/api/attendance/student-history') {
-      const studentId = String(config?.params?.studentId || '').trim();
+      const studentId = normalizeStudentId(config?.params?.studentId);
       const fromDate = String(config?.params?.fromDate || '');
       const toDate = String(config?.params?.toDate || '');
       const validDate = (value: string) => {
@@ -283,7 +302,9 @@ const api = {
         const parsed = new Date(Date.UTC(year, month - 1, day));
         return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
       };
-      if (!studentId) throw new Error('Choose a student first.');
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(studentId)) {
+        throw new Error('The selected student record has an invalid ID. Refresh the page and try again.');
+      }
       if ((fromDate && !validDate(fromDate)) || (toDate && !validDate(toDate)) || (fromDate && toDate && fromDate > toDate)) {
         throw new Error('Choose a valid attendance date range.');
       }
