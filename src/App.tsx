@@ -288,6 +288,10 @@ function App() {
   const [backupBusy, setBackupBusy] = useState(false);
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [backupReport, setBackupReport] = useState<any>(null);
+  const [sessionArchiveBusy, setSessionArchiveBusy] = useState(false);
+  const [archiveSession, setArchiveSession] = useState('2026/2027');
+  const [archiveFromDate, setArchiveFromDate] = useState('');
+  const [archiveToDate, setArchiveToDate] = useState('');
   const [profilePhone, setProfilePhone] = useState('');
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
@@ -335,6 +339,35 @@ function App() {
       setBackupReport({ title: 'Backup prepared successfully', message: 'Your version ' + data.version + ' backup has been downloaded. It includes a staff directory reference (' + (data.staffDirectory?.length || 0) + ' staff record(s)); login accounts and passwords are not included. Store the file securely.', tables: Object.entries(data.tables || {}).map(([name, rows]:any) => ({ name, count: rows.length })) });
       flash('School backup downloaded successfully.');
     } catch (err) { fail(err); } finally { setBackupBusy(false); }
+  };
+  const downloadSessionArchive = async () => {
+    if (!archiveSession || !archiveFromDate || !archiveToDate || archiveFromDate > archiveToDate) {
+      fail(new Error('Choose the academic session and a valid attendance date range first.'));
+      return;
+    }
+    setSessionArchiveBusy(true);
+    setErrorText('');
+    setBackupReport(null);
+    try {
+      const { data } = await api.get('/api/backup/session-export', {
+        params: { session: archiveSession, fromDate: archiveFromDate, toDate: archiveToDate },
+      });
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'hidayatul-adfal-session-archive-' + archiveSession.replace('/', '-') + '.json';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setBackupReport({
+        title: 'Academic session archive prepared',
+        message: 'A separate archive file for ' + archiveSession + ' has been downloaded. No school records were closed, moved, or deleted.',
+        tables: Object.entries(data.tables || {}).map(([name, rows]:any) => ({ name, count: rows.length })),
+      });
+      flash('Academic session archive downloaded. Live records remain unchanged.');
+    } catch (err) { fail(err); } finally { setSessionArchiveBusy(false); }
   };
   const restoreSchoolBackup = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -2475,8 +2508,29 @@ if (passwordRecovery) {
           <section className="page-content">
             <div className="section-intro"><div><span className="eyebrow">DATA PROTECTION</span><h2>Backup & restore</h2><p>Download a copy of your school records and safely merge records back when needed.</p></div><span className="count-pill"><Database size={14} /> OWNER ONLY</span></div>
             <div className="backup-grid">
-              <div className="panel backup-card"><div className="backup-icon"><DownloadCloud size={22} /></div><span className="eyebrow">CREATE A BACKUP</span><h3>Download school backup</h3><p>Save students (including archived records), attendance, results, classes, teacher assignments and staff messages as one JSON file.</p><button type="button" className="primary-btn full-btn" disabled={backupBusy || restoreBusy} onClick={downloadSchoolBackup}>{backupBusy ? 'Preparing backup…' : 'Download backup file'} <Download size={16} /></button></div>
-              <div className="panel backup-card"><div className="backup-icon restore"><Upload size={22} /></div><span className="eyebrow">RESTORE A BACKUP</span><h3>Import backup file</h3><p>Choose a backup created by this app. Restore adds missing records only; it will not overwrite existing records or delete anything.</p><label className="backup-file-label"><span>Select backup JSON file</span><input type="file" accept=".json,application/json" disabled={restoreBusy || backupBusy} onChange={restoreSchoolBackup} /></label></div>
+              <div className="panel backup-card"><div className="backup-icon"><DownloadCloud size={22} /></div><span className="eyebrow">CREATE A BACKUP</span><h3>Download school backup</h3><p>Save students (including archived records), attendance, results, classes, teacher assignments and staff messages as one JSON file.</p><button type="button" className="primary-btn full-btn" disabled={backupBusy || restoreBusy || sessionArchiveBusy} onClick={downloadSchoolBackup}>{backupBusy ? 'Preparing backup…' : 'Download backup file'} <Download size={16} /></button></div>
+              <div className="panel backup-card"><div className="backup-icon restore"><Upload size={22} /></div><span className="eyebrow">RESTORE A BACKUP</span><h3>Import backup file</h3><p>Choose a backup created by this app. Restore adds missing records only; it will not overwrite existing records or delete anything.</p><label className="backup-file-label"><span>Select backup JSON file</span><input type="file" accept=".json,application/json" disabled={restoreBusy || backupBusy || sessionArchiveBusy} onChange={restoreSchoolBackup} /></label></div>
+            </div>
+            <div className="panel backup-card" style={{ marginTop: 18 }}>
+              <div className="backup-icon"><Archive size={22} /></div>
+              <span className="eyebrow">PREPARE FOR FUTURE YEARS</span>
+              <h3>Academic session archive</h3>
+              <p>Create a separate, downloadable copy of one academic session's results and attendance. Attendance is selected by date range because attendance records are stored by date, not by academic session.</p>
+              <div className="form-grid">
+                <Field label="Academic session">
+                  <select value={archiveSession} onChange={e => setArchiveSession(e.target.value)}>
+                    {[...new Set(['2026/2027', ...results.map(r => r.session).filter(Boolean)])].sort().reverse().map(session => <option key={session} value={session}>{session}</option>)}
+                  </select>
+                </Field>
+                <Field label="Attendance start date">
+                  <input type="date" value={archiveFromDate} onChange={e => setArchiveFromDate(e.target.value)} />
+                </Field>
+                <Field label="Attendance end date">
+                  <input type="date" value={archiveToDate} onChange={e => setArchiveToDate(e.target.value)} min={archiveFromDate || undefined} />
+                </Field>
+              </div>
+              <button type="button" className="primary-btn full-btn" disabled={backupBusy || restoreBusy || sessionArchiveBusy} onClick={downloadSessionArchive}>{sessionArchiveBusy ? 'Preparing session archive…' : 'Download session archive'} <Download size={16} /></button>
+              <p className="form-hint">This is preparation only: it does not close the session, change the active session, move records, or delete anything. Downloading an archive does not reduce Supabase storage by itself.</p>
             </div>
             <div className="panel backup-warning"><ShieldCheck size={19} /><div><b>Important protection notes</b><p>Keep the downloaded file somewhere private and secure. It contains student and academic information, including exam-token verification data. Staff login accounts and passwords are not included; restoring staff assignments requires the same staff accounts to exist in Supabase. Restore skips duplicates and may report records it cannot add because a linked staff account or student is missing.</p></div></div>
             {backupReport && <div className="panel backup-report"><h3>{backupReport.title}</h3><p>{backupReport.message}</p>{backupReport.tables?.map((item:any)=><div className="backup-report-row" key={item.name}><span>{item.name.replace('school_', '').replaceAll('_', ' ')}</span><b>{item.count}</b></div>)}</div>}
