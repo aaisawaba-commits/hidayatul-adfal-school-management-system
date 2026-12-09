@@ -2170,7 +2170,33 @@ if (passwordRecovery) {
                     <div><strong>{attendanceStudentReport.late || 0}</strong><span>Late</span></div>
                     <div><strong>{attendanceStudentReport.attendanceRate || 0}%</strong><span>Attendance rate</span></div>
                   </div>
-                  <p className="history-footnote">Totals include every matching saved attendance record in the selected period.</p>
+                  <div className="attendance-date-breakdown">
+                    {[
+                      { status: 'Present', className: 'present', title: 'Present dates' },
+                      { status: 'Absent', className: 'absent', title: 'Absent dates' },
+                      { status: 'Late', className: 'late', title: 'Late dates' },
+                    ].map(group => {
+                      const dates = (attendanceStudentReport.records || [])
+                        .filter((record: any) => record.status === group.status)
+                        .map((record: any) => record.date);
+                      return (
+                        <section className={`attendance-date-group ${group.className}`} key={group.status}>
+                          <div className="attendance-date-group-heading">
+                            <b>{group.title}</b>
+                            <span>{dates.length}</span>
+                          </div>
+                          {dates.length ? (
+                            <ul>
+                              {dates.map((date: string) => (
+                                <li key={date}>{new Date(date + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</li>
+                              ))}
+                            </ul>
+                          ) : <p>No dates recorded.</p>}
+                        </section>
+                      );
+                    })}
+                  </div>
+                  <p className="history-footnote">Totals and dates include every matching saved attendance record in the selected period.</p>
                 </div>
               )}
             </div>
