@@ -120,6 +120,8 @@ const nav = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'profile', label: 'My Profile', icon: UserPlus },
   { id: 'students', label: 'Students', icon: Users },
+  { id: 'parent-accounts', label: 'Parent Accounts', icon: UserPlus },
+  { id: 'parent-portal-home', label: 'My Children', icon: Users },
   { id: 'attendance', label: 'Attendance', icon: CalendarCheck },
   { id: 'results', label: 'Results & scores', icon: ChartNoAxesCombined },
   { id: 'team', label: 'Staff & teachers', icon: ShieldCheck },
@@ -284,6 +286,8 @@ function App() {
       role: string;
     }[]
   >([]);
+  const [parentForm, setParentForm] = useState({ fullName: '', email: '', studentIds: [] as string[] });
+  const [parentDashboard, setParentDashboard] = useState<any[]>([]);
 
   const [classList, setClassList] = useState<string[]>(classes);
   const [newClass, setNewClass] = useState('');
@@ -431,6 +435,17 @@ function App() {
     }
   };
   const loadCore = async (activeRole: string | null = role) => {
+    if (activeRole === 'parent') {
+      const { data } = await api.get('/api/parent/dashboard');
+      setParentDashboard(data.students || []);
+      setStudents([]);
+      setArchivedStudents([]);
+      setResults([]);
+      setClassList([]);
+      setAssignments([]);
+      setTab('parent-portal-home');
+      return;
+    }
     const [s, archived, r, c, a] = await Promise.all([
       api.get('/api/students'),
       api.get('/api/students/archive'),
@@ -1093,6 +1108,20 @@ if (passwordRecovery) {
       setBusy(false);
     }
   };
+  const inviteParent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setErrorText('');
+    try {
+      const { data } = await api.post('/api/parent/invite', parentForm);
+      setParentForm({ fullName: '', email: '', studentIds: [] });
+      flash(data.message || ('Parent account created for ' + data.email + '.'));
+    } catch (err) {
+      fail(err);
+    } finally {
+      setBusy(false);
+    }
+  };
   const loadClasses = async () => { const { data } = await api.get('/api/classes'); setClassList(data.classes || classes); };
   const loadAssignments = async () => { const { data } = await api.get('/api/assignments'); setAssignments(data.assignments || []); };
   const loadMessages = async () => { const { data } = await api.get('/api/messages'); setMessages(data.messages || []); };
@@ -1559,7 +1588,11 @@ if (passwordRecovery) {
         <nav>
           {nav
             .filter(n =>
-              (!admissionOfficerRoles.includes(role || '') || n.id === 'students') &&
+              (role === 'parent'
+                ? n.id === 'parent-portal-home'
+                : (!admissionOfficerRoles.includes(role || '') || n.id === 'students' || n.id === 'parent-accounts')) &&
+              (n.id !== 'parent-portal-home' || role === 'parent') &&
+              (n.id !== 'parent-accounts' || isManagementRole(role) || admissionOfficerRoles.includes(role || '')) &&
               (n.id !== 'team' || isManagementRole(role)) &&
               (n.id !== 'students' || isManagementRole(role) || examOfficerRoles.includes(role || '') || admissionOfficerRoles.includes(role || '') || role === 'teacher') &&
               (n.id !== 'classes' || isManagementRole(role)) &&
@@ -1840,6 +1873,88 @@ if (passwordRecovery) {
                 </p>
               </div>
             </div>
+          </section>
+        )}
+        {tab === 'parent-accounts' && (
+          <section className="page-content">
+            <div className="section-intro">
+              <div>
+                <span className="eyebrow">FAMILY ACCESS</span>
+                <h2>Parent Accounts</h2>
+                <p>Create a secure login for a parent and connect all their children in this school.</p>
+              </div>
+              <span className="count-pill">PARENT PORTAL</span>
+            </div>
+            <form className="panel form-panel parent-account-panel" onSubmit={inviteParent}>
+              <div className="panel-heading">
+                <div>
+                  <span className="eyebrow">NEW FAMILY ACCOUNT</span>
+                  <h3>Create parent login</h3>
+                  <p>A password setup email will be sent to the parent’s email address.</p>
+                </div>
+                <UserPlus />
+              </div>
+              <Field label="Parent / guardian full name">
+                <input required value={parentForm.fullName} onChange={e => setParentForm(prev => ({ ...prev, fullName: e.target.value }))} placeholder="Parent full name" />
+              </Field>
+              <Field label="Parent email address">
+                <input type="email" required value={parentForm.email} onChange={e => setParentForm(prev => ({ ...prev, email: e.target.value }))} placeholder="parent@example.com" />
+              </Field>
+              <Field label="Select child or children (hold Ctrl to select more than one)">
+                <select multiple required size={8} value={parentForm.studentIds} onChange={e => setParentForm(prev => ({ ...prev, studentIds: Array.from(e.target.selectedOptions).map(option => option.value) }))}>
+                  {students.filter(student => !admissionOfficerRoles.includes(role || '') || admissionSectionForClassName(student.className) === admissionSectionForRole(role)).map(student => (
+                    <option key={student.id} value={student.id}>{student.fullName} · {student.className} · {student.admissionNo}</option>
+                  ))}
+                </select>
+              </Field>
+              <p className="form-hint">{parentForm.studentIds.length} child(ren) selected. Parents will only see the children selected here.</p>
+              <button className="primary-btn" disabled={busy || !parentForm.fullName.trim() || !parentForm.email.trim() || !parentForm.studentIds.length}>
+                {busy ? 'Creating parent account…' : 'Create Parent Account & Send Email'}
+              </button>
+            </form>
+          </section>
+        )}
+        {tab === 'parent-portal-home' && (
+          <section className="page-content">
+            <div className="section-intro">
+              <div>
+                <span className="eyebrow">FAMILY DASHBOARD</span>
+                <h2>My Children</h2>
+                <p>View published results and attendance for the children linked to your account.</p>
+              </div>
+              <span className="count-pill">{parentDashboard.length} CHILDREN</span>
+            </div>
+            {parentDashboard.length === 0 ? (
+              <div className="panel"><p>No active student has been linked to this parent account yet. Please contact the school.</p></div>
+            ) : parentDashboard.map((child: any) => (
+              <div className="panel parent-child-card" key={child.id}>
+                <div className="panel-heading">
+                  <div>
+                    <span className="eyebrow">{child.className}</span>
+                    <h3>{child.fullName}</h3>
+                    <p>Admission No: {child.admissionNo}</p>
+                  </div>
+                  <GraduationCap />
+                </div>
+                <h4>Published academic results</h4>
+                {child.results?.length ? child.results.map((result: any) => (
+                  <div className="parent-record-row" key={result.id}>
+                    <span>{result.subject} · {result.term} · {result.session}</span>
+                    <b>{result.total}/100</b>
+                  </div>
+                )) : <p className="form-hint">No published results are available yet.</p>}
+                <h4>Attendance history</h4>
+                {child.attendance?.length ? (
+                  <div className="parent-record-row"><span>{child.attendance.length} attendance record(s)</span><b>{child.attendance.filter((row: any) => row.status === 'Present').length} Present · {child.attendance.filter((row: any) => row.status === 'Absent').length} Absent</b></div>
+                ) : <p className="form-hint">No attendance records are available yet.</p>}
+                {child.attendance?.slice(0, 12).map((row: any, index: number) => (
+                  <div className="parent-record-row" key={child.id + '-' + index}>
+                    <span>{new Date(row.date + 'T00:00:00').toLocaleDateString('en-GB')}</span>
+                    <b>{row.status}</b>
+                  </div>
+                ))}
+              </div>
+            ))}
           </section>
         )}
         {tab === 'students' && (
