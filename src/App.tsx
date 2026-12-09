@@ -905,6 +905,9 @@ if (passwordRecovery) {
   };
   const saveResult = async (e: React.FormEvent) => {
     e.preventDefault();
+    const currentStudentIndex = students.findIndex(student => student.id === resultForm.studentId);
+    const nextStudent = currentStudentIndex >= 0 ? students[currentStudentIndex + 1] : undefined;
+    const advanceAfterSave = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('data-advance') === 'true';
     setBusy(true);
     setErrorText('');
     try {
@@ -922,6 +925,7 @@ if (passwordRecovery) {
         setResults(prev => prev.map(item => item.id === editingResultId ? data.result : item));
         setEditingResultId(null);
         flash('Assessment marks updated successfully.');
+        setResultForm({ studentId: '', subject: '', session: '2026/2027', term: '1st Term', ca1: '0', ca2: '0', exam: '0' });
       } else {
         const { data } = await api.post('/api/results', payload);
         if (data.updated) {
@@ -931,16 +935,15 @@ if (passwordRecovery) {
           setResults(prev => [data.result, ...prev]);
           flash('Score saved successfully.');
         }
+        if (advanceAfterSave && nextStudent) {
+          setResultForm(prev => ({ ...prev, studentId: nextStudent.id, ca1: '0', ca2: '0', exam: '0' }));
+        } else if (advanceAfterSave) {
+          setResultForm(prev => ({ ...prev, studentId: '', ca1: '0', ca2: '0', exam: '0' }));
+          flash('All students have been completed for this subject.');
+        } else {
+          setResultForm(prev => ({ ...prev, ca1: '0', ca2: '0', exam: '0' }));
+        }
       }
-      setResultForm({
-        studentId: '',
-        subject: '',
-        session: '2026/2027',
-        term: '1st Term',
-        ca1: '0',
-        ca2: '0',
-        exam: '0',
-      });
     } catch (err) {
       fail(err);
     } finally {
@@ -2204,20 +2207,26 @@ if (passwordRecovery) {
                   <select
                     required
                     value={resultForm.studentId}
-                    onChange={e =>
-                      setResultForm({
-                        ...resultForm,
-                        studentId: e.target.value,
-                      })
-                    }
+                    onChange={e => setResultForm({ ...resultForm, studentId: e.target.value })}
+                    disabled={busy}
                   >
                     <option value="">Choose student</option>
                     {students.map(s => (
                       <option value={s.id} key={s.id}>
                         {s.fullName} · {s.className}
-                      </option>                    ))}
+                      </option>
+                    ))}
                   </select>
                 </Field>
+                {!editingResultId && resultForm.studentId && (
+                  <div className="result-step-progress">
+                    <div className="result-step-copy">
+                      <b>Student {students.findIndex(s => s.id === resultForm.studentId) + 1} of {students.length}</b>
+                      <span>{students.findIndex(s => s.id === resultForm.studentId) === students.length - 1 ? 'Last student' : 'Save this score to continue to the next student'}</span>
+                    </div>
+                    <div className="result-step-track"><span style={{ width: (((students.findIndex(s => s.id === resultForm.studentId) + 1) / Math.max(students.length, 1)) * 100) + '%' }} /></div>
+                  </div>
+                )}
                 <Field label="Subject">
                   {role === 'teacher' ? (
                     <select required value={resultForm.subject} onChange={e => setResultForm({ ...resultForm, subject: e.target.value })}>
@@ -2292,9 +2301,10 @@ if (passwordRecovery) {
                 </div>
                 <button
                   className="primary-btn full-btn"
-                  disabled={busy || !students.length}
+                  disabled={busy || !students.length || !resultForm.studentId}
+                  data-advance={!editingResultId ? 'true' : 'false'}
                 >
-                  {busy ? 'Saving…' : editingResultId ? 'Update assessment marks' : 'Save assessment score'}{' '}
+                  {busy ? 'Saving…' : editingResultId ? 'Update assessment marks' : students.findIndex(s => s.id === resultForm.studentId) === students.length - 1 ? 'Save final score' : 'Save & Next student'}{' '}
                   <ArrowUpRight size={16} />
                 </button>
                 {editingResultId && <button type="button" className="quiet-btn full-btn" onClick={() => { setEditingResultId(null); setResultForm({ studentId: '', subject: '', session: '2026/2027', term: '1st Term', ca1: '0', ca2: '0', exam: '0' }); }}>Cancel editing</button>}
