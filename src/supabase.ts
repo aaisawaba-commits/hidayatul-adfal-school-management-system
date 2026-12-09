@@ -247,6 +247,16 @@ const api = {
       return { data: { items: (unwrap(data, error) || []).map(mapStudent) } };
     }
 
+    if (path === '/api/students/class-history') {
+      const studentId = normalizeStudentId(config?.params?.studentId);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(studentId)) {
+        throw new Error('The selected student record has an invalid ID.');
+      }
+      const { data, error } = await supabase.rpc('school_get_student_class_history', { p_student_id: studentId });
+      const records = unwrap(data, error);
+      return { data: { records: Array.isArray(records) ? records : [] } };
+    }
+
     if (path === '/api/students/archive') {
       const { data, error } = await supabase
         .from('school_students')
