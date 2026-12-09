@@ -44,6 +44,8 @@ type Student = {
   gender: string;
   guardian: string;
   phone: string;
+  dateOfBirth: string;
+  homeAddress: string;
   archivedAt: string | null;
 };
 type Entry = {
@@ -225,8 +227,13 @@ function App() {
     gender: 'Male',
     guardian: '',
     phone: '',
+    dateOfBirth: '',
+    homeAddress: '',
   });
   const [editingStudentId, setEditingStudentId] = useState<string | null>(null);
+  const [profileStudent, setProfileStudent] = useState<Student | null>(null);
+  const [profileAttendance, setProfileAttendance] = useState<any>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
   const [attendanceDate, setAttendanceDate] = useState(
     new Date().toISOString().slice(0, 10)
   );
@@ -460,7 +467,7 @@ function App() {
       params: { date, className },
     });
     const saved: Entry[] = data.entries || [];
-    const roster: Student[] = (data.students || []).map((student: any) => ({ id: student.studentId, fullName: student.fullName, admissionNo: student.admissionNo, className, gender: '', guardian: '', phone: '' }));
+    const roster: Student[] = (data.students || []).map((student: any) => ({ id: student.studentId, fullName: student.fullName, admissionNo: student.admissionNo, className, gender: '', guardian: '', phone: '', dateOfBirth: '', homeAddress: '', archivedAt: null }));
     const savedById = new Map(saved.map(entry => [entry.studentId, entry]));
     const nextEntries = roster.map(
       student =>
@@ -846,6 +853,8 @@ if (passwordRecovery) {
         gender: 'Male',
         guardian: '',
         phone: '',
+        dateOfBirth: '',
+        homeAddress: '',
       });
       flash('Student registered successfully.');
     } catch (err) {
@@ -862,12 +871,27 @@ if (passwordRecovery) {
       gender: student.gender,
       guardian: student.guardian || '',
       phone: student.phone || '',
+      dateOfBirth: student.dateOfBirth || '',
+      homeAddress: student.homeAddress || '',
     });
     setErrorText('');
   };
+  const openStudentProfile = async (student: Student) => {
+    setProfileStudent(student);
+    setProfileAttendance(null);
+    setProfileLoading(true);
+    try {
+      const { data } = await api.get('/api/attendance/student-history', { params: { studentId: student.id } });
+      setProfileAttendance(data);
+    } catch (err) {
+      fail(err);
+    } finally {
+      setProfileLoading(false);
+    }
+  };
   const cancelStudentEdit = () => {
     setEditingStudentId(null);
-    setStudentForm({ fullName: '', className: defaultStudentClass, gender: 'Male', guardian: '', phone: '' });
+    setStudentForm({ fullName: '', className: defaultStudentClass, gender: 'Male', guardian: '', phone: '', dateOfBirth: '', homeAddress: '' });
     setErrorText('');
   };
   const saveStudentEdit = async (e: React.FormEvent) => {
@@ -879,7 +903,7 @@ if (passwordRecovery) {
       const { data } = await api.put('/api/students/' + encodeURIComponent(editingStudentId), studentForm);
       setStudents(prev => prev.map(s => s.id === editingStudentId ? data.student : s));
       setEditingStudentId(null);
-      setStudentForm({ fullName: '', className: defaultStudentClass, gender: 'Male', guardian: '', phone: '' });
+      setStudentForm({ fullName: '', className: defaultStudentClass, gender: 'Male', guardian: '', phone: '', dateOfBirth: '', homeAddress: '' });
       flash('Student information updated successfully.');
     } catch (err) {
       fail(err);
@@ -1830,14 +1854,20 @@ if (passwordRecovery) {
                     placeholder="Guardian’s name"
                   />
                 </Field>
-                <Field label="Guardian phone">
-                  <input
-                    value={studentForm.phone}
-                    onChange={e =>
-                      setStudentForm({ ...studentForm, phone: e.target.value })
-                    }
-                    placeholder="080…"
-                  />
+                <div className="form-two">
+                  <Field label="Date of birth">
+                    <input type="date" value={studentForm.dateOfBirth} onChange={e => setStudentForm({ ...studentForm, dateOfBirth: e.target.value })} />
+                  </Field>
+                  <Field label="Guardian phone">
+                    <input
+                      value={studentForm.phone}
+                      onChange={e => setStudentForm({ ...studentForm, phone: e.target.value })}
+                      placeholder="080…"
+                    />
+                  </Field>
+                </div>
+                <Field label="Home address">
+                  <textarea rows={2} value={studentForm.homeAddress} onChange={e => setStudentForm({ ...studentForm, homeAddress: e.target.value })} placeholder="Enter the student's home address" />
                 </Field>
                 <button className="primary-btn full-btn" disabled={busy}>
                   {busy ? 'Saving…' : editingStudentId ? 'Update student details' : 'Save student record'}{' '}
@@ -1899,9 +1929,13 @@ if (passwordRecovery) {
                           <td>
                             <div className="student-actions">
                               {showArchivedStudents ? (
-                                <button type="button" className="edit-btn" onClick={() => restoreStudent(s)} title="Restore student"><RotateCcw size={14} /> Restore</button>
+                                <>
+                                  <button type="button" className="secondary-btn" onClick={() => openStudentProfile(s)} title="View student profile">View profile</button>
+                                  <button type="button" className="edit-btn" onClick={() => restoreStudent(s)} title="Restore student"><RotateCcw size={14} /> Restore</button>
+                                </>
                               ) : (
                                 <>
+                                  <button type="button" className="secondary-btn" onClick={() => openStudentProfile(s)} title="View student profile">View profile</button>
                                   <button type="button" className="edit-btn" onClick={() => startStudentEdit(s)} title="Edit student information">Edit</button>
                                   <button type="button" className="delete-btn" onClick={() => removeStudent(s)} title="Move student to archive"><Archive size={15} /></button>
                                 </>
@@ -1922,6 +1956,59 @@ if (passwordRecovery) {
                 </div>
               </div>
             </div>
+            {profileStudent && (
+              <div className="student-profile-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setProfileStudent(null); }}>
+                <section className="student-profile-modal" role="dialog" aria-modal="true" aria-label="Student profile">
+                  <div className="student-profile-heading">
+                    <div><span className="eyebrow">STUDENT RECORD</span><h2>Student profile</h2></div>
+                    <button type="button" className="quiet-btn" onClick={() => setProfileStudent(null)}><X size={17} /> Close</button>
+                  </div>
+                  <div className="student-profile-identity">
+                    <div className="student-avatar attendance-large-avatar">{profileStudent.fullName.slice(0, 1).toUpperCase()}</div>
+                    <div><h3>{profileStudent.fullName}</h3><p>{profileStudent.admissionNo} · {profileStudent.className}</p></div>
+                  </div>
+                  <div className="student-profile-details">
+                    <div><span>Gender</span><b>{profileStudent.gender || 'Not provided'}</b></div>
+                    <div><span>Date of birth</span><b>{profileStudent.dateOfBirth ? new Date(profileStudent.dateOfBirth + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Not provided'}</b></div>
+                    <div><span>Parent / guardian</span><b>{profileStudent.guardian || 'Not provided'}</b></div>
+                    <div><span>Guardian phone</span><b>{profileStudent.phone || 'Not provided'}</b></div>
+                    <div className="student-profile-address"><span>Home address</span><b>{profileStudent.homeAddress || 'Not provided'}</b></div>
+                  </div>
+                  <div className="student-profile-section">
+                    <h3>Academic results</h3>
+                    {results.filter(result => result.studentId === profileStudent.id).length ? (
+                      <div className="student-profile-results">
+                        {results.filter(result => result.studentId === profileStudent.id).map(result => (
+                          <div key={result.id}><b>{result.subject}</b><span>{result.session} · {result.term}</span><strong>{result.total}/100</strong></div>
+                        ))}
+                      </div>
+                    ) : <p className="form-hint">No examination results are recorded for this student yet.</p>}
+                  </div>
+                  <div className="student-profile-section">
+                    <h3>Attendance history</h3>
+                    {profileLoading ? <p className="form-hint">Loading attendance history…</p> : profileAttendance ? (
+                      <>
+                        <div className="student-profile-attendance-stats">
+                          <span><b>{profileAttendance.present || 0}</b> Present</span>
+                          <span><b>{profileAttendance.absent || 0}</b> Absent</span>
+                          <span><b>{profileAttendance.late || 0}</b> Late</span>
+                          <span><b>{profileAttendance.attendanceRate || 0}%</b> Attendance rate</span>
+                        </div>
+                        <div className="student-profile-attendance-list">
+                          {(profileAttendance.records || []).length ? profileAttendance.records.map((record: any) => (
+                            <div key={record.date}>
+                              <span>{new Date(record.date + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                              <b className={'history-status ' + String(record.status).toLowerCase()}>{record.status}</b>
+                            </div>
+                          )) : <p className="form-hint">No attendance history recorded.</p>}
+                        </div>
+                      </>
+                    ) : <p className="form-hint">Attendance history could not be loaded.</p>}
+                  </div>
+                  <p className="history-footnote">The class shown is the student's current class. Previous class movement is not yet recorded in the system.</p>
+                </section>
+              </div>
+            )}
           </section>
         )}
         {tab === 'attendance' && (
