@@ -217,6 +217,27 @@ const api = {
       };
     }
 
+    if (path === '/api/students/promote') {
+      const sourceClass = String(body.sourceClass || '').trim();
+      const moves = Array.isArray(body.moves) ? body.moves : [];
+      if (!sourceClass || !moves.length) throw new Error('Choose a source class and at least one student to promote.');
+      if (moves.length > 500) throw new Error('Promote no more than 500 students in one operation.');
+      const normalizedMoves = moves.map((move: AnyRow) => ({
+        studentId: String(move.studentId || ''),
+        targetClass: String(move.targetClass || '').trim(),
+      }));
+      if (normalizedMoves.some((move: AnyRow) => !move.studentId || !move.targetClass) ||
+          new Set(normalizedMoves.map((move: AnyRow) => move.studentId)).size !== normalizedMoves.length) {
+        throw new Error('The promotion list contains an invalid or duplicate student.');
+      }
+      const { data, error } = await supabase.rpc('school_promote_students', {
+        p_source_class: sourceClass,
+        p_moves: normalizedMoves,
+      });
+      const result = unwrap(data, error) as AnyRow;
+      return { data: { count: Number(result?.count || normalizedMoves.length), message: result?.message || ('Successfully promoted ' + normalizedMoves.length + ' student(s).') } };
+    }
+
     if (path === '/api/students') {
       const { data, error } = await supabase
         .from('school_students')
