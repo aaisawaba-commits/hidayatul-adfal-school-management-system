@@ -59,7 +59,7 @@ const sendParentEmail = async (to: string, subject: string, title: string, body:
 };
 
 const saveAndSend = async (input: {
-  parentId: string; parentEmail: string; studentId: string; type: "result_published" | "weekly_attendance";
+  parentId: string; parentEmail: string; studentId: string; type: "result_published" | "weekly_attendance" | "test";
   eventKey: string; title: string; body: string; metadata: Record<string, unknown>; subject: string; details: Record<string, unknown>;
 }) => {
   const { data: existing, error: findError } = await admin.from("school_parent_notifications")
@@ -208,6 +208,34 @@ const sendWeeklyAttendance = async () => {
   return { notifications, emailsSent, emailsFailed, weekStart: monday, weekEnd: today };
 };
 
+const sendParentTestNotification = async (parentId: string) => {
+  const { data: parent, error: parentError } = await admin.from("profiles")
+    .select("role,is_active,email").eq("id", parentId).maybeSingle();
+  if (parentError) throw parentError;
+  if (!parent || parent.role !== "parent" || parent.is_active !== true) {
+    throw new Error("Only an active Parent Portal account can request a test notification.");
+  }
+  const { data: link, error: linkError } = await admin.from("school_parent_links")
+    .select("student_id").eq("parent_user_id", parentId).limit(1).maybeSingle();
+  if (linkError) throw linkError;
+  if (!link?.student_id) throw new Error("No student is linked to this parent account yet.");
+  const { data: student, error: studentError } = await admin.from("school_students")
+    .select("id,full_name,class_name").eq("id", link.student_id).maybeSingle();
+  if (studentError) throw studentError;
+  if (!student) throw new Error("The linked student record could not be found.");
+  const studentName = String(student.full_name || "your child");
+  const eventKey = "parent-test:" + parentId + ":" + crypto.randomUUID();
+  const result = await saveAndSend({
+    parentId, parentEmail: String(parent.email || ""), studentId: String(student.id),
+    type: "test", eventKey,
+    title: "Test notification from Hidayatul Adfal School",
+    body: "This is a test message. Your Parent Portal notifications are working. No examination result was published or changed.",
+    metadata: { test: true, studentName, className: student.class_name },
+    subject: "Parent Portal notification test",
+    details: { Student: studentName, Class: student.class_name, Purpose: "Notification delivery test" },
+  });
+  return { ok: true, notificationCreated: result.created, emailSent: result.emailed, emailError: result.error || null };
+};
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "Method not allowed." }, 405);
@@ -222,6 +250,9 @@ Deno.serve(async (req) => {
     if (!token) return reply({ error: "Authentication required." }, 401);
     const { data: authData, error: authError } = await admin.auth.getUser(token);
     if (authError || !authData.user) return reply({ error: "Your school account could not be verified." }, 401);
+    if (action === "test-parent-notification") {
+      return reply(await sendParentTestNotification(authData.user.id));
+    }
     if (action === "results-published") {
       const session = clean(body.session, 40);
       const term = clean(body.term, 30);
