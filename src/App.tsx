@@ -289,6 +289,7 @@ function App() {
   const [parentForm, setParentForm] = useState({ fullName: '', email: '', studentIds: [] as string[] });
   const [parentDashboard, setParentDashboard] = useState<any[]>([]);
   const [parentNotifications, setParentNotifications] = useState<any[]>([]);
+  const [parentTestBusy, setParentTestBusy] = useState(false);
 
   const [classList, setClassList] = useState<string[]>(classes);
   const [newClass, setNewClass] = useState('');
@@ -1124,6 +1125,23 @@ if (passwordRecovery) {
       setBusy(false);
     }
   };
+  const sendParentNotificationTest = async () => {
+    setParentTestBusy(true);
+    setErrorText('');
+    try {
+      const { data } = await api.post('/api/parent/notification/test');
+      const { data: dashboard } = await api.get('/api/parent/dashboard');
+      setParentDashboard(dashboard.students || []);
+      setParentNotifications(dashboard.notifications || []);
+      if (data.emailSent) flash('Test notification appeared in the Parent Portal and the test email was sent.');
+      else {
+        flash('Test notification appeared in the Parent Portal.');
+        if (data.emailError) setErrorText('Email delivery failed: ' + data.emailError);
+        else setErrorText('The test email was not sent. Please check the parent account email address.');
+      }
+    } catch (err) { fail(err); }
+    finally { setParentTestBusy(false); }
+  };
   const markParentNotificationRead = async (notificationId: string) => {
     try {
       await api.post('/api/parent/notification/read', { notificationId });
@@ -1946,6 +1964,9 @@ if (passwordRecovery) {
                   <h3>Notifications</h3>
                   <p>{parentNotifications.filter(item => !item.read_at).length} unread notification(s)</p>
                 </div>
+                <button type="button" className="quiet-btn" disabled={parentTestBusy || parentDashboard.length === 0} onClick={sendParentNotificationTest}>
+                  {parentTestBusy ? 'Sending test…' : 'Send test notification'}
+                </button>
                 <Bell />
               </div>
               {parentNotifications.length ? parentNotifications.map((item: any) => (
