@@ -117,8 +117,8 @@ const notifyPublishedResults = async (actorId: string, session: string, term: st
   const allRows: any[] = [];
   for (let start = 0; ; start += 1000) {
     let query = admin.from("school_results")
-      .select("student_id,student_name,class_name,session,term,total")
-      .eq("session", session).eq("term", term).eq("published", true)
+      .select("id,student_id,student_name,class_name,session,term,total")
+      .eq("session", session).eq("term", term).eq("published", true).in("id", resultIds)
       .range(start, start + 999);
     const { data, error } = await query;
     if (error) throw error;
