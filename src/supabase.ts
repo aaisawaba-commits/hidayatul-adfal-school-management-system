@@ -506,6 +506,19 @@ const api = {
   },
 
   async post(path: string, body: AnyRow = {}): Promise<ApiResponse> {
+    if (path === '/api/parent/notification/test') {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) throw new Error('Your session has expired. Sign in again.');
+      const { data, error } = await supabase.functions.invoke('parent-notifications', {
+        body: { action: 'test-parent-notification' },
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (error) throw new Error(error.message || 'Test notification could not be sent.');
+      if (data?.error) throw new Error(data.error);
+      return { data };
+    }
     if (path === '/api/parent/notification/read') {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (sessionError) throw sessionError;
