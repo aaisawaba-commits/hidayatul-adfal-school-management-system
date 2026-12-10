@@ -288,6 +288,7 @@ function App() {
   >([]);
   const [parentForm, setParentForm] = useState({ fullName: '', email: '', studentIds: [] as string[] });
   const [parentDashboard, setParentDashboard] = useState<any[]>([]);
+  const [parentNotifications, setParentNotifications] = useState<any[]>([]);
 
   const [classList, setClassList] = useState<string[]>(classes);
   const [newClass, setNewClass] = useState('');
@@ -438,6 +439,7 @@ function App() {
     if (activeRole === 'parent') {
       const { data } = await api.get('/api/parent/dashboard');
       setParentDashboard(data.students || []);
+      setParentNotifications(data.notifications || []);
       setStudents([]);
       setArchivedStudents([]);
       setResults([]);
@@ -1122,6 +1124,12 @@ if (passwordRecovery) {
       setBusy(false);
     }
   };
+  const markParentNotificationRead = async (notificationId: string) => {
+    try {
+      await api.post('/api/parent/notification/read', { notificationId });
+      setParentNotifications(previous => previous.map(item => item.id === notificationId ? { ...item, read_at: new Date().toISOString() } : item));
+    } catch (err) { fail(err); }
+  };
   const loadClasses = async () => { const { data } = await api.get('/api/classes'); setClassList(data.classes || classes); };
   const loadAssignments = async () => { const { data } = await api.get('/api/assignments'); setAssignments(data.assignments || []); };
   const loadMessages = async () => { const { data } = await api.get('/api/messages'); setMessages(data.messages || []); };
@@ -1207,9 +1215,16 @@ if (passwordRecovery) {
         term: publishTerm,
       });
       const publishedCount = Number(data?.published || 0);
-      flash(publishedCount > 0
+      const notificationInfo = data?.notificationSummary;
+      const notificationMessage = data?.notificationError
+        ? ' Parent email notifications need attention.'
+        : notificationInfo
+          ? ' Parent notifications: ' + Number(notificationInfo.notifications || 0) + ' created, ' + Number(notificationInfo.emailsSent || 0) + ' emails sent.'
+          : '';
+      flash((publishedCount > 0
         ? publishedCount + ' ' + publishTerm + ' results published successfully.'
-        : 'No unpublished results were found for this session and term.');
+        : 'No unpublished results were found for this session and term.') + notificationMessage);
+      if (data?.notificationError) setErrorText('Results were published, but parent notifications could not be completed: ' + data.notificationError);
       await loadCore();
     } catch (err) {
       fail(err);
@@ -1923,6 +1938,26 @@ if (passwordRecovery) {
                 <p>View published results and attendance for the children linked to your account.</p>
               </div>
               <span className="count-pill">{parentDashboard.length} CHILDREN</span>
+            </div>
+            <div className="panel parent-notifications-panel">
+              <div className="panel-heading">
+                <div>
+                  <span className="eyebrow">FAMILY UPDATES</span>
+                  <h3>Notifications</h3>
+                  <p>{parentNotifications.filter(item => !item.read_at).length} unread notification(s)</p>
+                </div>
+                <Bell />
+              </div>
+              {parentNotifications.length ? parentNotifications.map((item: any) => (
+                <div className={'parent-record-row parent-notification-row' + (item.read_at ? '' : ' unread')} key={item.id}>
+                  <div>
+                    <b>{item.title}</b>
+                    <p>{item.body}</p>
+                    <small>{new Date(item.created_at).toLocaleString('en-GB')}</small>
+                  </div>
+                  {!item.read_at && <button type="button" className="quiet-btn" onClick={() => markParentNotificationRead(item.id)}>Mark read</button>}
+                </div>
+              )) : <p className="form-hint">You have no notifications yet.</p>}
             </div>
             {parentDashboard.length === 0 ? (
               <div className="panel"><p>No active student has been linked to this parent account yet. Please contact the school.</p></div>
