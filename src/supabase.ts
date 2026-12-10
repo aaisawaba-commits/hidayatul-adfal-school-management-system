@@ -506,6 +506,20 @@ const api = {
   },
 
   async post(path: string, body: AnyRow = {}): Promise<ApiResponse> {
+    if (path === '/api/parent/notification/read') {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) throw new Error('Your session has expired. Sign in again.');
+      const { data, error } = await supabase.functions.invoke('parent-portal', {
+        body: { action: 'mark-read', notificationId: String(body.notificationId || '') },
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (error) throw new Error(error.message || 'Notification could not be updated.');
+      if (data?.error) throw new Error(data.error);
+      return { data };
+    }
+
     if (path === '/api/backup/restore') {
       const user = await getCurrentUser();
       const { data: profile, error: profileError } = await supabase.from('profiles').select('role,is_active').eq('id', user.id).maybeSingle();
@@ -853,7 +867,17 @@ if (path === '/api/team/invite') {
       const belongs = (name: string) => { const n=String(name||'').trim().toLowerCase(); return section==='primary' ? n.startsWith('primary')||n.startsWith('pri') : section==='junior' ? n.startsWith('js')||n.startsWith('jss')||n.startsWith('junior') : n.startsWith('ss')||n.startsWith('senior'); };
       const ids=list.filter((row:AnyRow)=>row.published!==true&&(schoolWideManager||belongs(row.class_name))).map((row:AnyRow)=>row.id);
       for(let i=0;i<ids.length;i+=200){const {error}=await supabase.from('school_results').update({published:true}).in('id',ids.slice(i,i+200));unwrap(null,error);}
-      return {data:{published:ids.length,session,term,section:schoolWideManager?'all':section}};
+      let notificationSummary: AnyRow | null = null;
+      let notificationError = '';
+      if (ids.length) {
+        const { data: notifyData, error: notifyError } = await supabase.functions.invoke('parent-notifications', {
+          body: { action: 'results-published', session, term, resultIds: ids },
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        if (notifyError || notifyData?.error) notificationError = notifyError?.message || notifyData?.error || 'Parent notifications could not be sent.';
+        else notificationSummary = notifyData;
+      }
+      return {data:{published:ids.length,session,term,section:schoolWideManager?'all':section,notificationSummary,notificationError}};
     }
 
     throw new Error('This Supabase write operation is not available: ' + path);
