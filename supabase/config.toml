@@ -2,3 +2,6 @@ project_id = "kpendnweidrocsnrgjyg"
 
 [functions.staff-invite]
 verify_jwt = false
+
+[functions.parent-notifications]
+verify_jwt = false
