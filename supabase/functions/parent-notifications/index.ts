@@ -106,13 +106,14 @@ const getParentProfiles = async (parentIds: string[]) => {
   return new Map((data || []).map((row: any) => [String(row.id), String(row.email || "")]));
 };
 
-const notifyPublishedResults = async (actorId: string, session: string, term: string) => {
+const notifyPublishedResults = async (actorId: string, session: string, term: string, resultIds: string[]) => {
   const { data: actor, error: actorError } = await admin.from("profiles").select("role,is_active").eq("id", actorId).maybeSingle();
   if (actorError || !actor?.is_active) throw new Error("Your school account is not active.");
   const role = String(actor.role || "");
   const schoolWide = ["owner", "principal", "headmaster"].includes(role);
   const section = sectionForRole(role);
   if (!schoolWide && !section) throw new Error("You are not authorized to publish results.");
+  if (!resultIds.length || resultIds.length > 5000) throw new Error("No valid newly published results were supplied.");
   const allRows: any[] = [];
   for (let start = 0; ; start += 1000) {
     let query = admin.from("school_results")
@@ -225,7 +226,8 @@ Deno.serve(async (req) => {
       const session = clean(body.session, 40);
       const term = clean(body.term, 30);
       if (!session || !term) return reply({ error: "Academic session and term are required." }, 400);
-      return reply({ ok: true, ...(await notifyPublishedResults(authData.user.id, session, term)) });
+      const resultIds = Array.isArray(body.resultIds) ? [...new Set(body.resultIds.map((id: unknown) => clean(id, 80)).filter(Boolean))] : [];
+      return reply({ ok: true, ...(await notifyPublishedResults(authData.user.id, session, term, resultIds)) });
     }
     return reply({ error: "Unsupported notification action." }, 400);
   } catch (error) {
