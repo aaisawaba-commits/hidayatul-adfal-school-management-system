@@ -118,6 +118,19 @@ Deno.serve(async (req) => {
       return reply({ created: true, email, linkedChildren: selected.length, message: "Parent account created. A secure email has been sent so the parent can set a password." });
     }
 
+    if (action === "mark-read") {
+      if (actor.role !== "parent" || actor.is_active !== true) return reply({ error: "This account is not authorized for the Parent Portal." }, 403);
+      const notificationId = clean(body.notificationId, 80);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(notificationId)) {
+        return reply({ error: "Invalid notification." }, 400);
+      }
+      const { error } = await admin.from("school_parent_notifications")
+        .update({ read_at: new Date().toISOString() })
+        .eq("id", notificationId).eq("parent_user_id", authData.user.id);
+      if (error) throw error;
+      return reply({ updated: true });
+    }
+
     if (action === "dashboard") {
       if (actor.role !== "parent" || actor.is_active !== true) {
         return reply({ error: "This account is not authorized for the Parent Portal." }, 403);
@@ -126,7 +139,7 @@ Deno.serve(async (req) => {
         .select("student_id").eq("parent_user_id", authData.user.id);
       if (linksError) throw linksError;
       const ids = (links || []).map((row: any) => row.student_id);
-      if (!ids.length) return reply({ students: [] });
+      if (!ids.length) return reply({ students: [], notifications: [] });
 
       const { data: students, error: studentsError } = await admin.from("school_students")
         .select("id,admission_no,full_name,class_name,gender,guardian,phone")
@@ -165,7 +178,12 @@ Deno.serve(async (req) => {
           attendance,
         };
       });
-      return reply({ students: studentsWithRecords });
+      const { data: notifications, error: notificationsError } = await admin.from("school_parent_notifications")
+        .select("id,notification_type,title,body,metadata,created_at,read_at,email_status")
+        .eq("parent_user_id", authData.user.id)
+        .order("created_at", { ascending: false }).limit(50);
+      if (notificationsError) throw notificationsError;
+      return reply({ students: studentsWithRecords, notifications: notifications || [] });
     }
 
     return reply({ error: "Unsupported Parent Portal request." }, 400);
