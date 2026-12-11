@@ -244,7 +244,7 @@ Deno.serve(async (req) => {
     const action = clean(body.action, 40);
     const suppliedKey = req.headers.get("apikey") || "";
     const authorizationHeader = req.headers.get("Authorization") || "";
-    const bearerKey = authorizationHeader.replace(/^Bearer\\s+/i, "");
+    const bearerKey = authorizationHeader.replace(/^Bearer\s+/i, "");
     if (action === "weekly-attendance" && (suppliedKey === serviceKey || bearerKey === serviceKey)) {
       return reply({ ok: true, ...(await sendWeeklyAttendance()) });
     }
