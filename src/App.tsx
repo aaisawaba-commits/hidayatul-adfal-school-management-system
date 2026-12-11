@@ -292,6 +292,9 @@ function App() {
   const [parentDashboard, setParentDashboard] = useState<any[]>([]);
   const [parentNotifications, setParentNotifications] = useState<any[]>([]);
   const [parentTestBusy, setParentTestBusy] = useState(false);
+  const [parentReportSession, setParentReportSession] = useState('2026/2027');
+  const [parentReportTerm, setParentReportTerm] = useState('1st Term');
+  const [parentPrintStudentId, setParentPrintStudentId] = useState('');
   const [parentEmailEnabled, setParentEmailEnabled] = useState(true);
   const [parentEmailParents, setParentEmailParents] = useState<any[]>([]);
   const [parentEmailSearch, setParentEmailSearch] = useState('');
@@ -1999,6 +2002,13 @@ if (passwordRecovery) {
               </div>
               <span className="count-pill">{parentDashboard.length} CHILDREN</span>
             </div>
+            <div className="panel form-panel">
+              <div className="panel-heading"><div><span className="eyebrow">REPORT SHEET FILTER</span><h3>Choose academic period</h3><p>Zaɓi session da term domin ganin cikakken sakamakon da makaranta ta wallafa.</p></div><GraduationCap /></div>
+              <div className="report-controls">
+                <Field label="Academic session"><input value={parentReportSession} onChange={e => setParentReportSession(e.target.value)} placeholder="2026/2027" /></Field>
+                <Field label="Term"><select value={parentReportTerm} onChange={e => setParentReportTerm(e.target.value)}><option value="1st Term">1st Term</option><option value="2nd Term">2nd Term</option><option value="3rd Term">3rd Term</option></select></Field>
+              </div>
+            </div>
             <div className="panel parent-notifications-panel">
               <div className="panel-heading">
                 <div>
@@ -2034,13 +2044,51 @@ if (passwordRecovery) {
                   </div>
                   <GraduationCap />
                 </div>
-                <h4>Published academic results</h4>
-                {child.results?.length ? child.results.map((result: any) => (
-                  <div className="parent-record-row" key={result.id}>
-                    <span>{result.subject} · {result.term} · {result.session}</span>
-                    <b>{result.total}/100</b>
-                  </div>
-                )) : <p className="form-hint">No published results are available yet.</p>}
+                <div className="panel-heading" style={{ marginTop: 18 }}>
+                  <div><span className="eyebrow">PUBLISHED ACADEMIC RECORD</span><h4>Student report sheet</h4><p>{parentReportSession} · {parentReportTerm}</p></div>
+                  <button type="button" className="primary-btn" disabled={!child.results?.some((result: any) => result.session === parentReportSession && (result.term || '1st Term') === parentReportTerm)} onClick={() => { setParentPrintStudentId(child.id); window.setTimeout(() => window.print(), 180); }}><Download size={15} /> Print / Save PDF</button>
+                </div>
+                {(() => {
+                  const rows = (child.results || []).filter((result: any) => result.session === parentReportSession && (result.term || '1st Term') === parentReportTerm);
+                  const total = rows.reduce((sum: number, result: any) => sum + Number(result.total || 0), 0);
+                  const average = rows.length ? total / rows.length : 0;
+                  return rows.length ? (
+                    <div className="report-sheet" id={parentPrintStudentId === child.id ? 'print-report' : undefined}>
+                      <div className="report-school-heading">
+                        <img className="report-school-logo" src={import.meta.env.BASE_URL + 'resources/school-logo.png'} alt="Hidayatul Adfal School crest" />
+                        <div>
+                          <h2>HIDAYATUL ADFAL</h2>
+                          <p>{reportSectionNameForClass(child.className)}</p>
+                          <p className="report-school-address">Address: Yalwa Lungun Bulala, Madigawa, Dogonnama</p>
+                          <p>STUDENT ACADEMIC REPORT SHEET</p>
+                        </div>
+                      </div>
+                      <div className="report-student-meta">
+                        <span><b>Student:</b> {child.fullName}</span>
+                        <span><b>Admission No:</b> {child.admissionNo}</span>
+                        <span><b>Class:</b> {child.className}</span>
+                        <span><b>Session:</b> {parentReportSession}</span>
+                        <span><b>Term:</b> {parentReportTerm}</span>
+                      </div>
+                      <div className="table-wrap">
+                        <table>
+                          <thead><tr><th>SUBJECT</th><th>CA 1</th><th>CA 2</th><th>EXAM</th><th>TOTAL</th><th>GRADE</th><th>REMARK</th></tr></thead>
+                          <tbody>{rows.map((result: any) => <tr key={result.id}><td>{result.subject}</td><td>{result.ca1}</td><td>{result.ca2}</td><td>{result.exam}</td><td>{result.total}</td><td>{gradeFor(Number(result.total || 0))}</td><td>{teacherRemarkFor(Number(result.total || 0))}</td></tr>)}</tbody>
+                        </table>
+                      </div>
+                      <div className="report-summary">
+                        <span><b>Total:</b> {total}</span>
+                        <span><b>Average:</b> {average.toFixed(1)}%</span>
+                        <span><b>Overall Grade:</b> {gradeFor(average)}</span>
+                      </div>
+                      <div className="report-remarks">
+                        <p><b>Class Teacher's Remark:</b> {teacherRemarkFor(average)}</p>
+                        <p><b>Principal's Remark:</b> {principalRemarkFor(average)}</p>
+                      </div>
+                      <div className="report-signatures"><span>Class Teacher's Signature: __________________</span><span>Principal's Signature: __________________</span></div>
+                    </div>
+                  ) : <p className="form-hint">No published results are available for this student in the selected session and term.</p>;
+                })()}
                 <h4>Attendance history</h4>
                 {child.attendance?.length ? (
                   <div className="parent-record-row"><span>{child.attendance.length} attendance record(s)</span><b>{child.attendance.filter((row: any) => row.status === 'Present').length} Present · {child.attendance.filter((row: any) => row.status === 'Absent').length} Absent</b></div>
