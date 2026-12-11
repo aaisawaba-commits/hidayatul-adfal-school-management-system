@@ -49,6 +49,84 @@ const areParentEmailsEnabled = async () => {
   return data ? data.email_enabled === true : true;
 };
 
+const isSchoolEmailManager = async (userId: string) => {
+  const { data, error } = await admin.from("profiles")
+    .select("role,is_active").eq("id", userId).maybeSingle();
+  if (error) throw error;
+  return data?.is_active === true && ["owner", "principal", "headmaster"].includes(String(data.role || ""));
+};
+
+const getParentEmailSettings = async (actorId: string) => {
+  if (!(await isSchoolEmailManager(actorId))) throw new Error("Only the active Owner, Principal or Headmaster can view parent email settings.");
+  const { data: global, error: globalError } = await admin.from("school_parent_email_settings")
+    .select("email_enabled").eq("id", 1).single();
+  if (globalError) throw globalError;
+  const { data: parents, error: parentsError } = await admin.from("profiles")
+    .select("id,email,full_name,is_active").eq("role", "parent").order("full_name");
+  if (parentsError) throw parentsError;
+  const parentIds = (parents || []).map((row: any) => String(row.id));
+  const [preferencesResult, linksResult] = await Promise.all([
+    parentIds.length
+      ? admin.from("school_parent_email_preferences").select("parent_user_id,email_enabled").in("parent_user_id", parentIds)
+      : Promise.resolve({ data: [], error: null } as any),
+    parentIds.length
+      ? admin.from("school_parent_links").select("parent_user_id,student_id").in("parent_user_id", parentIds)
+      : Promise.resolve({ data: [], error: null } as any),
+  ]);
+  if (preferencesResult.error) throw preferencesResult.error;
+  if (linksResult.error) throw linksResult.error;
+  const studentIds = [...new Set((linksResult.data || []).map((row: any) => String(row.student_id)))];
+  const { data: students, error: studentsError } = studentIds.length
+    ? await admin.from("school_students").select("id,full_name,class_name").in("id", studentIds)
+    : { data: [], error: null } as any;
+  if (studentsError) throw studentsError;
+  const preferenceMap = new Map((preferencesResult.data || []).map((row: any) => [String(row.parent_user_id), row.email_enabled === true]));
+  const studentMap = new Map((students || []).map((row: any) => [String(row.id), row]));
+  const childrenByParent = new Map<string, any[]>();
+  for (const link of linksResult.data || []) {
+    const child = studentMap.get(String(link.student_id));
+    if (!child) continue;
+    const list = childrenByParent.get(String(link.parent_user_id)) || [];
+    list.push({ fullName: child.full_name, className: child.class_name });
+    childrenByParent.set(String(link.parent_user_id), list);
+  }
+  return {
+    emailEnabled: global.email_enabled === true,
+    parents: (parents || []).map((parent: any) => ({
+      id: String(parent.id),
+      name: String(parent.full_name || "Parent / Guardian"),
+      email: String(parent.email || ""),
+      active: parent.is_active === true,
+      emailEnabled: preferenceMap.has(String(parent.id)) ? preferenceMap.get(String(parent.id)) : true,
+      children: childrenByParent.get(String(parent.id)) || [],
+    })),
+  };
+};
+
+const updateParentEmailPreference = async (actorId: string, parentId: string, enabled: boolean) => {
+  if (!(await isSchoolEmailManager(actorId))) throw new Error("Only the active Owner, Principal or Headmaster can change parent email settings.");
+  if (!parentId || typeof enabled !== "boolean") throw new Error("Choose a parent and an ON/OFF value.");
+  const { data: parent, error: parentError } = await admin.from("profiles")
+    .select("id,role").eq("id", parentId).maybeSingle();
+  if (parentError) throw parentError;
+  if (!parent || parent.role !== "parent") throw new Error("The selected parent account could not be found.");
+  const { error } = await admin.from("school_parent_email_preferences").upsert({
+    parent_user_id: parentId,
+    email_enabled: enabled,
+    updated_by: actorId,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: "parent_user_id" });
+  if (error) throw error;
+  return { ok: true, parentId, emailEnabled: enabled };
+};
+
+const isParentEmailEnabled = async (parentId: string) => {
+  const { data, error } = await admin.from("school_parent_email_preferences")
+    .select("email_enabled").eq("parent_user_id", parentId).maybeSingle();
+  if (error) throw error;
+  return data ? data.email_enabled === true : true;
+};
+
 const sendParentEmail = async (to: string, subject: string, title: string, body: string, details: Record<string, unknown>) => {
   const gmailUser = Deno.env.get("GMAIL_USER");
   const gmailPassword = Deno.env.get("GMAIL_APP_PASSWORD");
@@ -97,6 +175,13 @@ const saveAndSend = async (input: {
     await admin.from("school_parent_notifications").update({
       email_status: "skipped",
       email_error: "Parent email messages are OFF in school settings.",
+    }).eq("id", notificationId);
+    return { created: !existing, emailed: false };
+  }
+  if (!(await isParentEmailEnabled(input.parentId))) {
+    await admin.from("school_parent_notifications").update({
+      email_status: "skipped",
+      email_error: "Email messages are OFF for this parent account.",
     }).eq("id", notificationId);
     return { created: !existing, emailed: false };
   }
@@ -272,6 +357,14 @@ Deno.serve(async (req) => {
     if (!token) return reply({ error: "Authentication required." }, 401);
     const { data: authData, error: authError } = await admin.auth.getUser(token);
     if (authError || !authData.user) return reply({ error: "Your school account could not be verified." }, 401);
+    if (action === "get-parent-email-settings") {
+      return reply(await getParentEmailSettings(authData.user.id));
+    }
+    if (action === "set-parent-email-preference") {
+      const parentId = clean(body.parentId, 80);
+      if (typeof body.emailEnabled !== "boolean") return reply({ error: "Choose ON or OFF." }, 400);
+      return reply(await updateParentEmailPreference(authData.user.id, parentId, body.emailEnabled));
+    }
     if (action === "test-parent-notification") {
       return reply(await sendParentTestNotification(authData.user.id));
     }
