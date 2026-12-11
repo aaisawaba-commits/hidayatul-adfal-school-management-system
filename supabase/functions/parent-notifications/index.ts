@@ -40,6 +40,15 @@ const serviceKeys = [
 const serviceKey = serviceKeys[0]!;
 const cronSecret = Deno.env.get("PARENT_NOTIFICATIONS_CRON_SECRET") || "";
 const admin = createClient(supabaseUrl, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+let parentEmailEnabledCache: boolean | null = null;
+const areParentEmailsEnabled = async () => {
+  if (parentEmailEnabledCache !== null) return parentEmailEnabledCache;
+  const { data, error } = await admin.from("school_parent_email_settings")
+    .select("email_enabled").eq("id", 1).maybeSingle();
+  if (error) throw error;
+  parentEmailEnabledCache = data ? data.email_enabled === true : true;
+  return parentEmailEnabledCache;
+};
 
 const sendParentEmail = async (to: string, subject: string, title: string, body: string, details: Record<string, unknown>) => {
   const gmailUser = Deno.env.get("GMAIL_USER");
@@ -84,7 +93,14 @@ const saveAndSend = async (input: {
       notificationId = raced.id;
     } else notificationId = inserted.id;
   }
-  if (existing?.email_status === "sent") return { created: false, emailed: false };
+  if (existing?.email_status === "sent" || existing?.email_status === "skipped") return { created: false, emailed: false };
+  if (!(await areParentEmailsEnabled())) {
+    await admin.from("school_parent_notifications").update({
+      email_status: "skipped",
+      email_error: "Parent email messages are OFF in school settings.",
+    }).eq("id", notificationId);
+    return { created: !existing, emailed: false };
+  }
   if (!input.parentEmail) {
     await admin.from("school_parent_notifications").update({ email_status: "skipped", email_error: "Parent email address is missing." }).eq("id", notificationId);
     return { created: !existing, emailed: false };
