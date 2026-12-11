@@ -293,8 +293,11 @@ function App() {
   const [parentNotifications, setParentNotifications] = useState<any[]>([]);
   const [parentTestBusy, setParentTestBusy] = useState(false);
   const [parentEmailEnabled, setParentEmailEnabled] = useState(true);
+  const [parentEmailParents, setParentEmailParents] = useState<any[]>([]);
+  const [parentEmailSearch, setParentEmailSearch] = useState('');
   const [emailSettingsLoading, setEmailSettingsLoading] = useState(false);
   const [emailSettingsSaving, setEmailSettingsSaving] = useState(false);
+  const [emailSettingsSavingParentId, setEmailSettingsSavingParentId] = useState('');
 
   const [classList, setClassList] = useState<string[]>(classes);
   const [newClass, setNewClass] = useState('');
@@ -358,8 +361,9 @@ function App() {
   const loadParentEmailSetting = async () => {
     setEmailSettingsLoading(true);
     try {
-      const { data } = await api.get('/api/settings/parent-email');
+      const { data } = await api.get('/api/settings/parent-email-parents');
       setParentEmailEnabled(data.emailEnabled !== false);
+      setParentEmailParents(data.parents || []);
     } catch (err) { fail(err); }
     finally { setEmailSettingsLoading(false); }
   };
@@ -372,6 +376,19 @@ function App() {
       flash(data.emailEnabled ? 'Parent email messages are now ON.' : 'Parent email messages are now OFF.');
     } catch (err) { fail(err); }
     finally { setEmailSettingsSaving(false); }
+  };
+  const saveParentEmailPreference = async (parentId: string, enabled: boolean) => {
+    setEmailSettingsSavingParentId(parentId);
+    setErrorText('');
+    try {
+      const { data } = await api.post('/api/settings/parent-email-parent', { parentId, emailEnabled: enabled });
+      setParentEmailParents(current => current.map(parent =>
+        parent.id === parentId ? { ...parent, emailEnabled: data.emailEnabled === true } : parent
+      ));
+      const parent = parentEmailParents.find(item => item.id === parentId);
+      flash('Email for ' + (parent?.name || 'this parent') + ' is now ' + (data.emailEnabled ? 'ON.' : 'OFF.'));
+    } catch (err) { fail(err); }
+    finally { setEmailSettingsSavingParentId(''); }
   };
   const downloadSchoolBackup = async () => {
     setBackupBusy(true);
@@ -3185,7 +3202,59 @@ if (passwordRecovery) {
                 </button>
               </div>
               {emailSettingsLoading && <p className="form-hint">Loading current email setting…</p>}
-              <p className="form-hint">This setting applies to all parents and all parent email types. It does not remove parent accounts, student links, or notifications already stored in the Parent Portal.</p>
+              <p className="form-hint">This is the master switch. When OFF, no parent receives email. Individual parent OFF settings are also respected when the master switch is ON. Parent Portal notifications continue working.</p>
+            </div>
+            <div className="panel table-panel" style={{ marginTop: 18 }}>
+              <div className="panel-heading" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                <div>
+                  <span className="eyebrow">INDIVIDUAL EMAIL CONTROL</span>
+                  <h3>Parent email preferences</h3>
+                  <p>Turn email ON or OFF for a specific parent without affecting other parents.</p>
+                </div>
+                <span className="count-pill">{parentEmailParents.length} PARENT ACCOUNT(S)</span>
+              </div>
+              <div style={{ margin: '12px 0 18px' }}>
+                <input
+                  value={parentEmailSearch}
+                  onChange={event => setParentEmailSearch(event.target.value)}
+                  placeholder="Search parent name or email..."
+                  aria-label="Search parent name or email"
+                  style={{ width: '100%', maxWidth: 420 }}
+                />
+              </div>
+              {emailSettingsLoading ? <p className="form-hint">Loading parent accounts...</p> :
+                parentEmailParents.filter(parent => {
+                  const term = parentEmailSearch.trim().toLowerCase();
+                  return !term || String(parent.name || '').toLowerCase().includes(term) || String(parent.email || '').toLowerCase().includes(term);
+                }).length === 0 ? <p className="form-hint">No parent accounts found.</p> :
+                <div style={{ display: 'grid', gap: 12 }}>
+                  {parentEmailParents.filter(parent => {
+                    const term = parentEmailSearch.trim().toLowerCase();
+                    return !term || String(parent.name || '').toLowerCase().includes(term) || String(parent.email || '').toLowerCase().includes(term);
+                  }).map(parent => (
+                    <div key={parent.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap', border: '1px solid var(--border-color, #e5e7eb)', borderRadius: 12, padding: 14 }}>
+                      <div style={{ minWidth: 220, flex: 1 }}>
+                        <strong>{parent.name}</strong>
+                        <div className="form-hint">{parent.email || 'No email address'} · {parent.children?.length || 0} linked child(ren)</div>
+                        {parent.children?.length > 0 && <div className="form-hint">{parent.children.map((child:any) => child.fullName + ' (' + child.className + ')').join(', ')}</div>}
+                        {!parent.active && <span className="class-tag status-absent">INACTIVE ACCOUNT</span>}
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <span className={'class-tag ' + (parent.emailEnabled ? 'status-present' : 'status-absent')}>{parent.emailEnabled ? 'EMAIL ON' : 'EMAIL OFF'}</span>
+                        <button
+                          type="button"
+                          className={parent.emailEnabled ? 'quiet-btn' : 'primary-btn'}
+                          disabled={!parent.active || emailSettingsLoading || emailSettingsSaving || emailSettingsSavingParentId === parent.id}
+                          onClick={() => saveParentEmailPreference(parent.id, !parent.emailEnabled)}
+                        >
+                          {emailSettingsSavingParentId === parent.id ? 'Saving…' : parent.emailEnabled ? 'Turn OFF' : 'Turn ON'}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              }
+              <p className="form-hint" style={{ marginTop: 16 }}>An individual OFF setting blocks only that parent's attendance, published-result and test emails. Their in-app Parent Portal notifications remain available.</p>
             </div>
           </section>
         )}
