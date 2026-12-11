@@ -243,10 +243,12 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const action = clean(body.action, 40);
     const suppliedKey = req.headers.get("apikey") || "";
-    if (suppliedKey && suppliedKey === serviceKey && action === "weekly-attendance") {
+    const authorizationHeader = req.headers.get("Authorization") || "";
+    const bearerKey = authorizationHeader.replace(/^Bearer\\s+/i, "");
+    if (action === "weekly-attendance" && (suppliedKey === serviceKey || bearerKey === serviceKey)) {
       return reply({ ok: true, ...(await sendWeeklyAttendance()) });
     }
-    const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+    const token = bearerKey;
     if (!token) return reply({ error: "Authentication required." }, 401);
     const { data: authData, error: authError } = await admin.auth.getUser(token);
     if (authError || !authData.user) return reply({ error: "Your school account could not be verified." }, 401);
