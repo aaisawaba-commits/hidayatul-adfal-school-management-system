@@ -3,7 +3,7 @@ import nodemailer from "npm:nodemailer@^9";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
+  "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type, x-cron-secret",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const reply = (body: unknown, status = 200) =>
@@ -38,6 +38,7 @@ const serviceKeys = [
   Deno.env.get("SUPABASE_SECRET_KEY"),
 ].filter((key): key is string => Boolean(key));
 const serviceKey = serviceKeys[0]!;
+const cronSecret = Deno.env.get("PARENT_NOTIFICATIONS_CRON_SECRET") || "";
 const admin = createClient(supabaseUrl, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
 
 const sendParentEmail = async (to: string, subject: string, title: string, body: string, details: Record<string, unknown>) => {
@@ -249,7 +250,8 @@ Deno.serve(async (req) => {
     const suppliedKey = req.headers.get("apikey") || "";
     const authorizationHeader = req.headers.get("Authorization") || "";
     const bearerKey = authorizationHeader.replace(/^Bearer\s+/i, "");
-    if (action === "weekly-attendance" && (serviceKeys.includes(suppliedKey) || serviceKeys.includes(bearerKey))) {
+    const suppliedCronSecret = req.headers.get("x-cron-secret") || "";
+    if (action === "weekly-attendance" && cronSecret.length >= 32 && suppliedCronSecret === cronSecret) {
       return reply({ ok: true, ...(await sendWeeklyAttendance()) });
     }
     const token = bearerKey;
