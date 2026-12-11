@@ -22,6 +22,7 @@ import {
   UserPlus,
   School,
   Bell,
+  Mail,
   Archive,
   RotateCcw,
   Clock3,
@@ -129,6 +130,7 @@ const nav = [
   { id: 'exam', label: 'Exam officer', icon: ClipboardList },
   { id: 'score-deletion', label: 'Score deletion & history', icon: Trash2 },
   { id: 'messages', label: 'Staff messages', icon: Bell },
+  { id: 'email-settings', label: 'Parent Email Settings', icon: Mail },
   { id: 'student-portal', label: 'Student result portal', icon: GraduationCap },
   { id: 'backup', label: 'Backup & restore', icon: Database },
 ];
@@ -290,6 +292,9 @@ function App() {
   const [parentDashboard, setParentDashboard] = useState<any[]>([]);
   const [parentNotifications, setParentNotifications] = useState<any[]>([]);
   const [parentTestBusy, setParentTestBusy] = useState(false);
+  const [parentEmailEnabled, setParentEmailEnabled] = useState(true);
+  const [emailSettingsLoading, setEmailSettingsLoading] = useState(false);
+  const [emailSettingsSaving, setEmailSettingsSaving] = useState(false);
 
   const [classList, setClassList] = useState<string[]>(classes);
   const [newClass, setNewClass] = useState('');
@@ -350,6 +355,24 @@ function App() {
         ? err.message
         : 'Something went wrong. Please try again.'
     );
+  const loadParentEmailSetting = async () => {
+    setEmailSettingsLoading(true);
+    try {
+      const { data } = await api.get('/api/settings/parent-email');
+      setParentEmailEnabled(data.emailEnabled !== false);
+    } catch (err) { fail(err); }
+    finally { setEmailSettingsLoading(false); }
+  };
+  const saveParentEmailSetting = async (enabled: boolean) => {
+    setEmailSettingsSaving(true);
+    setErrorText('');
+    try {
+      const { data } = await api.post('/api/settings/parent-email', { emailEnabled: enabled });
+      setParentEmailEnabled(data.emailEnabled === true);
+      flash(data.emailEnabled ? 'Parent email messages are now ON.' : 'Parent email messages are now OFF.');
+    } catch (err) { fail(err); }
+    finally { setEmailSettingsSaving(false); }
+  };
   const downloadSchoolBackup = async () => {
     setBackupBusy(true);
     setErrorText('');
@@ -1342,6 +1365,7 @@ if (passwordRecovery) {
     } catch (err) { fail(err); await loadTeam(); }
   };
   useEffect(() => {
+    if (tab === 'email-settings' && ['owner', 'principal', 'headmaster'].includes(role || '')) loadParentEmailSetting();
     if (tab === 'team' && role && role !== 'teacher') loadTeam();
     if (tab === 'classes' && role) { loadClasses().catch(fail); loadAssignments().catch(fail); loadTeam().catch(fail); }
     if (tab === 'messages' && role) loadMessages().catch(fail);
@@ -1632,6 +1656,7 @@ if (passwordRecovery) {
               (n.id !== 'exam' || isManagementRole(role) || examOfficerRoles.includes(role || '')) &&
               (n.id !== 'student-portal' || isManagementRole(role) || examOfficerRoles.includes(role || '') || admissionOfficerRoles.includes(role || '')) &&
               (n.id !== 'backup' || role === 'owner') &&
+              (n.id !== 'email-settings' || ['owner', 'principal', 'headmaster'].includes(role || '')) &&
               (n.id !== 'score-deletion' || scoreDeletionRoles.includes(role || '')) &&
               (n.id !== 'attendance' || isManagementRole(role) || (role === 'teacher' && assignments.some(a => a.kind === 'class'))) &&
               (n.id !== 'results' || isManagementRole(role) || role === 'teacher')
@@ -3127,6 +3152,41 @@ if (passwordRecovery) {
             </div>
             <div className="panel backup-warning"><ShieldCheck size={19} /><div><b>Important protection notes</b><p>Keep the downloaded file somewhere private and secure. It contains student and academic information, including exam-token verification data. Staff login accounts and passwords are not included; restoring staff assignments requires the same staff accounts to exist in Supabase. Restore skips duplicates and may report records it cannot add because a linked staff account or student is missing.</p></div></div>
             {backupReport && <div className="panel backup-report"><h3>{backupReport.title}</h3><p>{backupReport.message}</p>{backupReport.tables?.map((item:any)=><div className="backup-report-row" key={item.name}><span>{item.name.replace('school_', '').replaceAll('_', ' ')}</span><b>{item.count}</b></div>)}</div>}
+          </section>
+        )}
+        {tab === 'email-settings' && ['owner', 'principal', 'headmaster'].includes(role || '') && (
+          <section className="page-content">
+            <div className="section-intro">
+              <div>
+                <span className="eyebrow">PARENT COMMUNICATION</span>
+                <h2>Parent Email Messages</h2>
+                <p>Turn all parent email messages on or off. In-app Parent Portal notifications will continue working.</p>
+              </div>
+              <span className="count-pill"><Mail size={14} /> SCHOOL-WIDE SETTING</span>
+            </div>
+            <div className="panel form-panel">
+              <div className="panel-heading">
+                <div>
+                  <span className="eyebrow">EMAIL DELIVERY</span>
+                  <h3>{parentEmailEnabled ? 'Email Messages: ON' : 'Email Messages: OFF'}</h3>
+                  <p>{parentEmailEnabled ? 'Parents can receive attendance, published-result and test emails.' : 'No parent emails will be sent. In-app notifications remain available in the Parent Portal.'}</p>
+                </div>
+                <span className={'class-tag ' + (parentEmailEnabled ? 'status-present' : 'status-absent')}>{parentEmailEnabled ? 'ON' : 'OFF'}</span>
+              </div>
+              <div className="action-row" style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+                <button type="button" className="primary-btn" disabled={emailSettingsLoading || emailSettingsSaving || parentEmailEnabled} onClick={() => saveParentEmailSetting(true)}>
+                  {emailSettingsSaving && parentEmailEnabled ? 'Saving…' : 'Turn Email ON'}
+                </button>
+                <button type="button" className="quiet-btn" disabled={emailSettingsLoading || emailSettingsSaving || !parentEmailEnabled} onClick={() => saveParentEmailSetting(false)}>
+                  {emailSettingsSaving && !parentEmailEnabled ? 'Saving…' : 'Turn Email OFF'}
+                </button>
+                <button type="button" className="quiet-btn" disabled={emailSettingsLoading || emailSettingsSaving} onClick={loadParentEmailSetting}>
+                  Refresh status
+                </button>
+              </div>
+              {emailSettingsLoading && <p className="form-hint">Loading current email setting…</p>}
+              <p className="form-hint">This setting applies to all parents and all parent email types. It does not remove parent accounts, student links, or notifications already stored in the Parent Portal.</p>
+            </div>
           </section>
         )}
         {tab === 'messages' && ( <section className="page-content"><div className="section-intro"><div><span className="eyebrow">STAFF COMMUNICATION</span><h2>Messages & complaints</h2><p>Send a message, complaint or correction request to school management.</p></div></div><form className="panel form-panel" onSubmit={sendMessage}><Field label="Your message"><textarea required rows={5} value={messageText} onChange={e=>setMessageText(e.target.value)} placeholder="Write your complaint, correction or message..."/></Field><button className="primary-btn">Send message</button></form><div className="panel table-panel"><h3>Staff messages</h3>{messages.map(m=><div key={m.id} className="message-row"><b>{m.sender}</b><small>{m.email} · {new Date(m.createdAt).toLocaleString()}</small><p>{m.message}</p><span className="class-tag">{m.status}</span></div>)}</div></section> )}
