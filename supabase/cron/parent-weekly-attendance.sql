@@ -20,6 +20,11 @@ select cron.schedule(
           select decrypted_secret
           from vault.decrypted_secrets
           where name = 'hidayatul_parent_notifications_service_key'
+        ),
+        'Authorization', 'Bearer ' || (
+          select decrypted_secret
+          from vault.decrypted_secrets
+          where name = 'hidayatul_parent_notifications_service_key'
         )
       ),
       body := jsonb_build_object('action', 'weekly-attendance'),
