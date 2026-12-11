@@ -84,6 +84,20 @@ const mapAssignment = (row: AnyRow) => ({
 
 const api = {
   async get(path: string, config?: { params?: Record<string, any> }): Promise<ApiResponse> {
+    if (path === '/api/settings/parent-email-parents') {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) throw new Error('Your session has expired. Sign in again.');
+      const { data, error } = await supabase.functions.invoke('parent-notifications', {
+        body: { action: 'get-parent-email-settings' },
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (error) throw new Error(error.message || 'Parent email settings could not load.');
+      if (data?.error) throw new Error(data.error);
+      return { data };
+    }
+
     if (path === '/api/settings/parent-email') {
       const user = await getCurrentUser();
       const { data: profile, error: profileError } = await supabase.from('profiles').select('role,is_active').eq('id', user.id).maybeSingle();
@@ -518,6 +532,20 @@ const api = {
   },
 
   async post(path: string, body: AnyRow = {}): Promise<ApiResponse> {
+    if (path === '/api/settings/parent-email-parent') {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) throw new Error('Your session has expired. Sign in again.');
+      const { data, error } = await supabase.functions.invoke('parent-notifications', {
+        body: { action: 'set-parent-email-preference', parentId: String(body.parentId || ''), emailEnabled: body.emailEnabled },
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (error) throw new Error(error.message || 'Parent email preference could not be saved.');
+      if (data?.error) throw new Error(data.error);
+      return { data };
+    }
+
     if (path === '/api/settings/parent-email') {
       const user = await getCurrentUser();
       const { data: profile, error: profileError } = await supabase.from('profiles').select('role,is_active').eq('id', user.id).maybeSingle();
