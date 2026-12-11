@@ -84,6 +84,18 @@ const mapAssignment = (row: AnyRow) => ({
 
 const api = {
   async get(path: string, config?: { params?: Record<string, any> }): Promise<ApiResponse> {
+    if (path === '/api/settings/parent-email') {
+      const user = await getCurrentUser();
+      const { data: profile, error: profileError } = await supabase.from('profiles').select('role,is_active').eq('id', user.id).maybeSingle();
+      const actor = unwrap(profile, profileError);
+      if (!actor?.is_active || !['owner', 'principal', 'headmaster'].includes(String(actor.role || ''))) {
+        throw new Error('Only the active Owner, Principal or Headmaster can view parent email settings.');
+      }
+      const { data, error } = await supabase.from('school_parent_email_settings').select('email_enabled').eq('id', 1).single();
+      const setting = unwrap(data, error);
+      return { data: { emailEnabled: setting.email_enabled === true } };
+    }
+
     if (path === '/api/parent/dashboard') {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (sessionError) throw sessionError;
@@ -506,6 +518,22 @@ const api = {
   },
 
   async post(path: string, body: AnyRow = {}): Promise<ApiResponse> {
+    if (path === '/api/settings/parent-email') {
+      const user = await getCurrentUser();
+      const { data: profile, error: profileError } = await supabase.from('profiles').select('role,is_active').eq('id', user.id).maybeSingle();
+      const actor = unwrap(profile, profileError);
+      if (!actor?.is_active || !['owner', 'principal', 'headmaster'].includes(String(actor.role || ''))) {
+        throw new Error('Only the active Owner, Principal or Headmaster can change parent email settings.');
+      }
+      if (typeof body.emailEnabled !== 'boolean') throw new Error('Choose ON or OFF for parent email messages.');
+      const { data, error } = await supabase.from('school_parent_email_settings')
+        .update({ email_enabled: body.emailEnabled, updated_by: user.id, updated_at: new Date().toISOString() })
+        .eq('id', 1)
+        .select('email_enabled')
+        .single();
+      const setting = unwrap(data, error);
+      return { data: { emailEnabled: setting.email_enabled === true } };
+    }
     if (path === '/api/parent/notification/test') {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (sessionError) throw sessionError;
