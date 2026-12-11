@@ -245,15 +245,14 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "Method not allowed." }, 405);
   try {
-    const body = await req.json();
-    const action = clean(body.action, 40);
-    const suppliedKey = req.headers.get("apikey") || "";
-    const authorizationHeader = req.headers.get("Authorization") || "";
-    const bearerKey = authorizationHeader.replace(/^Bearer\s+/i, "");
     const suppliedCronSecret = req.headers.get("x-cron-secret") || "";
-    if (action === "weekly-attendance" && cronSecret.length >= 32 && suppliedCronSecret === cronSecret) {
+    if (cronSecret.length >= 32 && suppliedCronSecret === cronSecret) {
       return reply({ ok: true, ...(await sendWeeklyAttendance()) });
     }
+    const body = await req.json();
+    const action = clean(body.action, 40);
+    const authorizationHeader = req.headers.get("Authorization") || "";
+    const bearerKey = authorizationHeader.replace(/^Bearer\s+/i, "");
     const token = bearerKey;
     if (!token) return reply({ error: "Authentication required." }, 401);
     const { data: authData, error: authError } = await admin.auth.getUser(token);
