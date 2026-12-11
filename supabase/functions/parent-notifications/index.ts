@@ -33,7 +33,11 @@ const shiftDate = (dateText: string, days: number) => {
 };
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY")!;
+const serviceKeys = [
+  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),
+  Deno.env.get("SUPABASE_SECRET_KEY"),
+].filter((key): key is string => Boolean(key));
+const serviceKey = serviceKeys[0]!;
 const admin = createClient(supabaseUrl, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
 
 const sendParentEmail = async (to: string, subject: string, title: string, body: string, details: Record<string, unknown>) => {
@@ -245,7 +249,7 @@ Deno.serve(async (req) => {
     const suppliedKey = req.headers.get("apikey") || "";
     const authorizationHeader = req.headers.get("Authorization") || "";
     const bearerKey = authorizationHeader.replace(/^Bearer\s+/i, "");
-    if (action === "weekly-attendance" && (suppliedKey === serviceKey || bearerKey === serviceKey)) {
+    if (action === "weekly-attendance" && (serviceKeys.includes(suppliedKey) || serviceKeys.includes(bearerKey))) {
       return reply({ ok: true, ...(await sendWeeklyAttendance()) });
     }
     const token = bearerKey;
