@@ -20,7 +20,7 @@ Deno.serve(async req=>{
   const {data:actor,error:actorErr}=await admin.from("profiles").select("role,is_active").eq("id",auth.user.id).maybeSingle();
   if(actorErr||!actor?.is_active) return reply({error:"Your school account is not active."},403);
   const body=await req.json(), email=clean(body.email,200).toLowerCase(), fullName=clean(body.fullName,120), role=clean(body.role,50);
-  const ranks:Record<string,number>={owner:100,principal:95,headmaster:90,principal_junior:85,principal_senior:85,headmaster_primary:85,exam_officer_primary:70,exam_officer_junior:70,exam_officer:70,admission_officer_primary:60,admission_officer_junior:60,admission_officer_senior:60,teacher:10};
+  const ranks:Record<string,number>={owner:100,principal:95,headmaster:90,principal_junior:85,principal_senior:85,headmaster_primary:85,exam_officer_primary:70,exam_officer_junior:70,exam_officer:70,admission_officer_primary:60,admission_officer_junior:60,admission_officer_senior:60,accountant:50,teacher:10};
   if(!email.includes("@")||!fullName||!ranks[role]) return reply({error:"Enter the staff member’s full name, a valid email address and an access level."},400);
   const actorRole=String(actor.role||""), actorSection=mgmt(actorRole), global=["owner","principal","headmaster"].includes(actorRole);
   if((!global&&!actorSection)||ranks[actorRole]<=ranks[role]) return reply({error:"Your role does not have permission to invite this access level."},403);
