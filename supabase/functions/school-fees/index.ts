@@ -88,91 +88,28 @@ Deno.serve(async (req) => {
     }
 
     if (action === "save-fee") {
-      if (!session || !terms.includes(term) || !className || !categories.includes(body.feeCategory)) {
-        return reply({ error: "Complete the session, term, class and fee category." }, 400);
-      }
+      if (!session || !terms.includes(term) || !className || !categories.includes(body.feeCategory)) return reply({ error: "Complete the session, term, class and fee category." }, 400);
       const amount = Number(body.amountDue);
       if (!Number.isFinite(amount) || amount < 0 || amount > 100000000) return reply({ error: "Enter a valid fee amount." }, 400);
-      const { data: before, error: beforeError } = await admin.from("school_fee_configurations").select("*")
-        .eq("academic_session", session).eq("term", term).eq("class_name", className)
-        .eq("fee_category", body.feeCategory).maybeSingle();
-      if (beforeError) throw beforeError;
-      const { data: saved, error: saveError } = await admin.from("school_fee_configurations").upsert({
-        academic_session: session, term, class_name: className, fee_category: body.feeCategory,
-        amount_due: amount, updated_by: actorId, updated_at: new Date().toISOString(),
-        ...(before ? {} : { created_by: actorId }),
-      }, { onConflict: "academic_session,term,class_name,fee_category" }).select("*").single();
-      if (saveError) throw saveError;
-      const { error: auditError } = await admin.from("school_fee_audit_logs").insert({
-        actor_id: actorId, action: before ? "fee_configuration_updated" : "fee_configuration_created",
-        entity_type: "fee_configuration", entity_id: saved.id,
-        before_data: before || null, after_data: saved,
-      });
-      if (auditError) throw auditError;
-      return reply({ saved });
+      const { data, error } = await admin.rpc("school_fee_save_configuration", { p_session: session, p_term: term, p_class_name: className, p_fee_category: body.feeCategory, p_amount: amount, p_actor_id: actorId });
+      if (error) return reply({ error: error.message || "Fee amount could not be saved." }, 400);
+      return reply({ saved: data });
     }
 
     if (action === "assess-class") {
       if (!session || !terms.includes(term) || !className) return reply({ error: "Choose a class, session and term." }, 400);
-      const { data: configs, error: configError } = await admin.from("school_fee_configurations")
-        .select("*").eq("academic_session", session).eq("term", term).eq("class_name", className);
-      if (configError) throw configError;
-      if (!configs?.length) return reply({ error: "Set the fee amounts for this class before creating student accounts." }, 400);
-      const { data: students, error: studentsError } = await admin.from("school_students")
-        .select("id,admission_no,full_name,class_name").eq("class_name", className)
-        .is("archived_at", null);
-      if (studentsError) throw studentsError;
-      const rows = (students || []).flatMap((student: any) => (configs || []).map((config: any) => ({
-        student_id: student.id, admission_no_snapshot: student.admission_no || "",
-        student_name_snapshot: student.full_name, class_name: student.class_name,
-        academic_session: session, term, fee_category: config.fee_category,
-        amount_due: config.amount_due, created_by: actorId, updated_by: actorId,
-      })));
-      if (!rows.length) return reply({ created: 0, message: "There are no active students in this class." });
-      const { data: inserted, error: insertError } = await admin.from("school_fee_accounts")
-        .upsert(rows, { onConflict: "student_id,academic_session,term,fee_category", ignoreDuplicates: true })
-        .select("id");
-      if (insertError) throw insertError;
-      if (inserted?.length) {
-        const { error: auditError } = await admin.from("school_fee_audit_logs").insert({
-          actor_id: actorId, action: "class_fee_accounts_created", entity_type: "fee_assessment",
-          reason: "Initial assessment for " + className + " / " + session + " / " + term,
-          after_data: { class_name: className, academic_session: session, term, accounts_created: inserted.length },
-        });
-        if (auditError) throw auditError;
-      }
-      return reply({ created: inserted?.length || 0, students: students?.length || 0 });
+      const { data, error } = await admin.rpc("school_fee_assess_class", { p_session: session, p_term: term, p_class_name: className, p_actor_id: actorId });
+      if (error) return reply({ error: error.message || "Student fee accounts could not be assessed." }, 400);
+      return reply(data);
     }
 
     if (action === "set-exemption") {
       const accountId = clean(body.accountId, 50);
       const reason = clean(body.reason, 500);
       if (!uuidPattern.test(accountId) || reason.length < 5) return reply({ error: "Choose the School Fees account and enter a clear exemption reason." }, 400);
-      const { data: before, error: findError } = await admin.from("school_fee_accounts")
-        .select("*").eq("id", accountId).maybeSingle();
-      if (findError) throw findError;
-      if (!before) return reply({ error: "The student fee account was not found." }, 404);
-      if (before.fee_category !== "school_fees") return reply({ error: "Only School Fees can be exempted. Exam Fee and PTA Fee must remain payable." }, 400);
-      if (body.exempt === true && !before.is_exempted) {
-        const { data: priorPayments, error: paymentCheckError } = await admin.from("school_fee_payments")
-          .select("id").eq("account_id", accountId).limit(1);
-        if (paymentCheckError) throw paymentCheckError;
-        if (priorPayments?.length) {
-          return reply({ error: "This student already has a payment record for School Fees. Do not apply an exemption after payment history exists; contact the school administrator to review the account." }, 400);
-        }
-      }
-      const exempt = body.exempt === true;
-      const { data: saved, error: updateError } = await admin.from("school_fee_accounts")
-        .update({ is_exempted: exempt, exemption_reason: exempt ? reason : null, updated_by: actorId, updated_at: new Date().toISOString() })
-        .eq("id", accountId).select("*").single();
-      if (updateError) throw updateError;
-      const { error: auditError } = await admin.from("school_fee_audit_logs").insert({
-        actor_id: actorId, action: exempt ? "school_fee_exempted" : "school_fee_exemption_removed",
-        entity_type: "fee_account", entity_id: accountId, reason,
-        before_data: before, after_data: saved,
-      });
-      if (auditError) throw auditError;
-      return reply({ account: saved });
+      const { data, error } = await admin.rpc("school_fee_set_exemption", { p_account_id: accountId, p_exempt: body.exempt === true, p_reason: reason, p_actor_id: actorId });
+      if (error) return reply({ error: error.message || "The exemption could not be updated." }, 400);
+      return reply({ account: data });
     }
 
     if (action === "record-payment") {
