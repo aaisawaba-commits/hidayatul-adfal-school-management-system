@@ -508,6 +508,7 @@ function App() {
     setResults(r.data.items || []);
     setClassList(c.data.classes || []);
     setAssignments(a.data.assignments || []);
+    if (activeRole === 'accountant') setTab('school-fees');
     if (activeRole === 'teacher') {
       const teacherAssignments = a.data.assignments || [];
       const classAssignments = teacherAssignments.filter((x: any) => x.className && x.kind === 'class');
@@ -1673,6 +1674,7 @@ if (passwordRecovery) {
                 ? n.id === 'parent-portal-home'
                 : (!admissionOfficerRoles.includes(role || '') || n.id === 'students' || n.id === 'parent-accounts')) &&
               (n.id !== 'parent-portal-home' || role === 'parent') &&
+              (n.id !== 'overview' || role !== 'accountant') &&
               (n.id !== 'school-fees' || ['accountant', 'owner', 'principal', 'headmaster'].includes(role || '')) &&
               (n.id !== 'parent-accounts' || isManagementRole(role) || admissionOfficerRoles.includes(role || '')) &&
               (n.id !== 'team' || isManagementRole(role)) &&
