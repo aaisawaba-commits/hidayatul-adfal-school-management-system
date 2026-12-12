@@ -163,6 +163,7 @@ const managementSectionForRole = (role: string | null | undefined) =>
       : role === 'headmaster_primary' ? 'primary' : '';
 const roleLabelFor = (role: string) => ({
   owner: 'School Owner',
+  accountant: 'Accountant',
   principal: 'Principal · Legacy school-wide access',
   headmaster: 'Headmaster · Legacy school-wide access',
   principal_junior: 'Principal Junior',
@@ -180,6 +181,7 @@ const roleLabelFor = (role: string) => ({
 } as Record<string, string>)[role] || role.replaceAll('_', ' ');
 const staffRoleOptionsFor = (actorRole: string | null) => {
   const allOptions = [
+    { value: 'accountant', label: 'Accountant' },
     { value: 'principal_junior', label: 'Principal Junior' },
     { value: 'principal_senior', label: 'Principal Senior' },
     { value: 'headmaster_primary', label: 'Headmaster · Primary' },
