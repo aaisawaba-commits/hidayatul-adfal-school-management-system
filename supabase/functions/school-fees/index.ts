@@ -61,15 +61,28 @@ Deno.serve(async (req) => {
             .in("account_id", accountIds).order("paid_at", { ascending: false })
         : { data: [], error: null } as any;
       if (paymentsError) throw paymentsError;
+      const staffIds = [...new Set([
+        ...(payments || []).flatMap((payment: any) => [payment.received_by, payment.voided_by]),
+      ].filter(Boolean))];
+      const { data: staffProfiles, error: staffError } = staffIds.length
+        ? await admin.from("profiles").select("id,full_name").in("id", staffIds)
+        : { data: [], error: null } as any;
+      if (staffError) throw staffError;
+      const staffNames = new Map((staffProfiles || []).map((profile: any) => [profile.id, profile.full_name || "Unknown staff"]));
+      const paymentsWithNames = (payments || []).map((payment: any) => ({
+        ...payment,
+        received_by_name: staffNames.get(payment.received_by) || "Unknown staff",
+        voided_by_name: payment.voided_by ? (staffNames.get(payment.voided_by) || "Unknown staff") : null,
+      }));
       const paidByAccount = new Map<string, number>();
-      for (const payment of payments || []) {
+      for (const payment of paymentsWithNames) {
         if (!payment.voided_at) paidByAccount.set(payment.account_id, (paidByAccount.get(payment.account_id) || 0) + Number(payment.amount_paid));
       }
       const accounts = (accountsResult.data || []).map((account: any) => ({
         ...account,
         amount_paid: paidByAccount.get(account.id) || 0,
         outstanding_balance: account.is_exempted ? 0 : Math.max(0, Number(account.amount_due) - (paidByAccount.get(account.id) || 0)),
-        payments: (payments || []).filter((payment: any) => payment.account_id === account.id),
+        payments: paymentsWithNames.filter((payment: any) => payment.account_id === account.id),
       }));
       return reply({ configurations: configsResult.data || [], accounts, students: studentsResult.data || [] });
     }
@@ -191,7 +204,16 @@ Deno.serve(async (req) => {
       const { data, error } = await admin.from("school_fee_audit_logs").select("*")
         .order("created_at", { ascending: false }).limit(300);
       if (error) throw error;
-      return reply({ auditLogs: data || [] });
+      const actorIds = [...new Set((data || []).map((log: any) => log.actor_id).filter(Boolean))];
+      const { data: staffProfiles, error: staffError } = actorIds.length
+        ? await admin.from("profiles").select("id,full_name").in("id", actorIds)
+        : { data: [], error: null } as any;
+      if (staffError) throw staffError;
+      const staffNames = new Map((staffProfiles || []).map((profile: any) => [profile.id, profile.full_name || "Unknown staff"]));
+      const auditLogs = (data || []).map((log: any) => ({
+        ...log, actor_name: staffNames.get(log.actor_id) || "Unknown staff",
+      }));
+      return reply({ auditLogs });
     }
 
     return reply({ error: "Unsupported School Fees request." }, 400);
