@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 import { Copy } from 'lucide-react';
 import SchoolFees from './SchoolFees';
+import ParentFeeLedger from './ParentFeeLedger';
 
 type User = { userId: string; email?: string; name?: string; phone?: string };
 type Student = {
@@ -2109,6 +2110,14 @@ if (passwordRecovery) {
                     <b>{row.status}</b>
                   </div>
                 ))}
+                <ParentFeeLedger
+                  fees={child.fees || []}
+                  studentName={child.fullName}
+                  admissionNo={child.admissionNo}
+                  className={child.className}
+                  session={parentReportSession}
+                  term={parentReportTerm}
+                />
               </div>
             ))}
           </section>
