@@ -2449,3 +2449,13 @@ tbody tr:last-child td {
 .parent-record-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0; border-bottom: 1px solid rgba(100,116,139,.16); font-size: 13px; }
 .parent-record-row b { text-align: right; }
 @media (max-width: 640px) { .parent-record-row { align-items: flex-start; flex-direction: column; gap: 4px; } .parent-account-panel select[multiple] { width: 100%; } }
+
+
+/* School Fees workspace */
+.fees-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:end}
+.fees-grid label{display:flex;flex-direction:column;gap:7px;color:var(--muted);font-size:12px;font-weight:700}
+.fees-grid input,.fees-grid select{width:100%;min-width:0;padding:11px 12px;border:1px solid var(--line,#dce3ec);border-radius:9px;background:var(--surface,#fff);color:var(--ink,#243047);font:inherit}
+.fees-grid button{white-space:nowrap}
+.fees-grid .primary-btn{min-height:40px}
+@media(max-width:760px){.fees-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.fees-grid{grid-template-columns:1fr}.fees-grid button{width:100%}}
