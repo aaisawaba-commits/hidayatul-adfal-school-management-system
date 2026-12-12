@@ -160,6 +160,63 @@ Deno.serve(async (req) => {
         .order("attendance_date", { ascending: false });
       if (attendanceError) throw attendanceError;
 
+      const studentIds = activeStudents.map((student: any) => student.id);
+      const { data: feeAccounts, error: feeAccountsError } = await admin.from("school_fee_accounts")
+        .select("id,student_id,academic_session,term,fee_category,amount_due,is_exempted,exemption_reason,student_name_snapshot,class_name")
+        .in("student_id", studentIds).order("academic_session", { ascending: false });
+      if (feeAccountsError) throw feeAccountsError;
+      const feeAccountIds = (feeAccounts || []).map((account: any) => account.id);
+      const { data: feePayments, error: feePaymentsError } = feeAccountIds.length
+        ? await admin.from("school_fee_payments")
+            .select("id,account_id,receipt_number,amount_paid,payment_method,payment_reference,note,paid_at,received_by,voided_at,voided_by,void_reason")
+            .in("account_id", feeAccountIds).order("paid_at", { ascending: false })
+        : { data: [], error: null } as any;
+      if (feePaymentsError) throw feePaymentsError;
+      const receiverIds = [...new Set((feePayments || []).flatMap((payment: any) =>
+        [payment.received_by, payment.voided_by].filter(Boolean)
+      ))];
+      const { data: receiverProfiles, error: receiverError } = receiverIds.length
+        ? await admin.from("profiles").select("id,full_name").in("id", receiverIds)
+        : { data: [], error: null } as any;
+      if (receiverError) throw receiverError;
+      const receiverNames = new Map((receiverProfiles || []).map((profile: any) =>
+        [profile.id, profile.full_name || "School staff"]
+      ));
+      const paymentsWithNames = (feePayments || []).map((payment: any) => ({
+        id: payment.id,
+        account_id: payment.account_id,
+        receipt_number: payment.receipt_number,
+        amount_paid: Number(payment.amount_paid || 0),
+        payment_method: payment.payment_method,
+        payment_reference: payment.payment_reference,
+        note: payment.note,
+        paid_at: payment.paid_at,
+        received_by_name: receiverNames.get(payment.received_by) || "School staff",
+        voided_at: payment.voided_at,
+        voided_by_name: payment.voided_by ? (receiverNames.get(payment.voided_by) || "School staff") : null,
+        void_reason: payment.void_reason,
+      }));
+      const feesByStudent = new Map<string, any[]>();
+      for (const account of feeAccounts || []) {
+        const accountPayments = paymentsWithNames.filter((payment: any) => payment.account_id === account.id);
+        const paid = accountPayments.filter((payment: any) => !payment.voided_at)
+          .reduce((sum: number, payment: any) => sum + payment.amount_paid, 0);
+        const fee = {
+          id: account.id,
+          academicSession: account.academic_session,
+          term: account.term,
+          category: account.fee_category,
+          amountDue: Number(account.amount_due || 0),
+          amountPaid: paid,
+          balance: account.is_exempted ? 0 : Math.max(0, Number(account.amount_due || 0) - paid),
+          exempted: account.is_exempted === true,
+          exemptionReason: account.exemption_reason || null,
+          payments: accountPayments,
+        };
+        const current = feesByStudent.get(account.student_id) || [];
+        current.push(fee);
+        feesByStudent.set(account.student_id, current);
+      }
       const studentsWithRecords = activeStudents.map((student: any) => {
         const attendance = (attendanceRows || []).flatMap((sheet: any) =>
           sheet.class_name === student.class_name && Array.isArray(sheet.entries)
@@ -176,6 +233,7 @@ Deno.serve(async (req) => {
           gender: student.gender,
           results: (results || []).filter((row: any) => row.student_id === student.id),
           attendance,
+          fees: feesByStudent.get(student.id) || [],
         };
       });
       const { data: notifications, error: notificationsError } = await admin.from("school_parent_notifications")

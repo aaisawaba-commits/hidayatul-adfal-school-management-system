@@ -35,6 +35,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Copy } from 'lucide-react';
+import SchoolFees from './SchoolFees';
+import ParentFeeLedger from './ParentFeeLedger';
 
 type User = { userId: string; email?: string; name?: string; phone?: string };
 type Student = {
@@ -120,6 +122,7 @@ const classes = [
 const nav = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'profile', label: 'My Profile', icon: UserPlus },
+  { id: 'school-fees', label: 'School Fees', icon: FileSpreadsheet },
   { id: 'students', label: 'Students', icon: Users },
   { id: 'parent-accounts', label: 'Parent Accounts', icon: UserPlus },
   { id: 'parent-portal-home', label: 'My Children', icon: Users },
@@ -163,6 +166,7 @@ const managementSectionForRole = (role: string | null | undefined) =>
       : role === 'headmaster_primary' ? 'primary' : '';
 const roleLabelFor = (role: string) => ({
   owner: 'School Owner',
+  accountant: 'Accountant',
   principal: 'Principal · Legacy school-wide access',
   headmaster: 'Headmaster · Legacy school-wide access',
   principal_junior: 'Principal Junior',
@@ -180,6 +184,7 @@ const roleLabelFor = (role: string) => ({
 } as Record<string, string>)[role] || role.replaceAll('_', ' ');
 const staffRoleOptionsFor = (actorRole: string | null) => {
   const allOptions = [
+    { value: 'accountant', label: 'Accountant' },
     { value: 'principal_junior', label: 'Principal Junior' },
     { value: 'principal_senior', label: 'Principal Senior' },
     { value: 'headmaster_primary', label: 'Headmaster · Primary' },
@@ -492,6 +497,22 @@ function App() {
       setTab('parent-portal-home');
       return;
     }
+    if (activeRole === 'accountant') {
+      // Accountants need only class names for the fee workspace; student and ledger data
+      // are loaded by the School Fees Edge Function under its own role check.
+      try {
+        const { data } = await api.get('/api/classes');
+        setClassList(data.classes || classes);
+      } catch {
+        setClassList(classes);
+      }
+      setStudents([]);
+      setArchivedStudents([]);
+      setResults([]);
+      setAssignments([]);
+      setTab('school-fees');
+      return;
+    }
     const [s, archived, r, c, a] = await Promise.all([
       api.get('/api/students'),
       api.get('/api/students/archive'),
@@ -504,6 +525,7 @@ function App() {
     setResults(r.data.items || []);
     setClassList(c.data.classes || []);
     setAssignments(a.data.assignments || []);
+    if (activeRole === 'accountant') setTab('school-fees');
     if (activeRole === 'teacher') {
       const teacherAssignments = a.data.assignments || [];
       const classAssignments = teacherAssignments.filter((x: any) => x.className && x.kind === 'class');
@@ -1665,10 +1687,13 @@ if (passwordRecovery) {
         <nav>
           {nav
             .filter(n =>
+              (role === 'accountant' ? ['profile', 'school-fees'].includes(n.id) : true) &&
               (role === 'parent'
                 ? n.id === 'parent-portal-home'
                 : (!admissionOfficerRoles.includes(role || '') || n.id === 'students' || n.id === 'parent-accounts')) &&
               (n.id !== 'parent-portal-home' || role === 'parent') &&
+              (n.id !== 'overview' || role !== 'accountant') &&
+              (n.id !== 'school-fees' || ['accountant', 'owner', 'principal', 'headmaster'].includes(role || '')) &&
               (n.id !== 'parent-accounts' || isManagementRole(role) || admissionOfficerRoles.includes(role || '')) &&
               (n.id !== 'team' || isManagementRole(role)) &&
               (n.id !== 'students' || isManagementRole(role) || examOfficerRoles.includes(role || '') || admissionOfficerRoles.includes(role || '') || role === 'teacher') &&
@@ -1773,6 +1798,9 @@ if (passwordRecovery) {
               <X size={16} />
             </button>
           </div>
+        )}
+        {tab === 'school-fees' && ['accountant', 'owner', 'principal', 'headmaster'].includes(role || '') && (
+          <SchoolFees classOptions={classList.length ? classList : classes} />
         )}
         {tab === 'overview' && (
           <section className="page-content">
@@ -2099,6 +2127,14 @@ if (passwordRecovery) {
                     <b>{row.status}</b>
                   </div>
                 ))}
+                <ParentFeeLedger
+                  fees={child.fees || []}
+                  studentName={child.fullName}
+                  admissionNo={child.admissionNo}
+                  className={child.className}
+                  session={parentReportSession}
+                  term={parentReportTerm}
+                />
               </div>
             ))}
           </section>

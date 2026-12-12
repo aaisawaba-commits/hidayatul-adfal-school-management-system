@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.parent-notifications]
 verify_jwt = false
+
+[functions.school-fees]
+verify_jwt = false

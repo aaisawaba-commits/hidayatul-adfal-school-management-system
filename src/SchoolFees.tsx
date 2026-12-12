@@ -1,0 +1,145 @@
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { supabase } from './supabase';
+
+type FeeCategory = 'school_fees' | 'examination_fee' | 'pta_fee';
+type FeeAccount = {
+  id: string; student_id: string; admission_no_snapshot: string; student_name_snapshot: string;
+  class_name: string; fee_category: FeeCategory; amount_due: number; is_exempted: boolean;
+  exemption_reason?: string | null; amount_paid: number; outstanding_balance: number;
+  payments: any[];
+};
+type Student = { id: string; admission_no: string; full_name: string; class_name: string };
+const categories: { value: FeeCategory; label: string }[] = [
+  { value: 'school_fees', label: 'School Fees' },
+  { value: 'examination_fee', label: 'Examination Fee' },
+  { value: 'pta_fee', label: 'PTA Fee' },
+];
+const terms = ['1st Term', '2nd Term', '3rd Term'];
+const money = (value: number) => '₦' + Number(value || 0).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+export default function SchoolFees({ classOptions }: { classOptions: string[] }) {
+  const [session, setSession] = useState('2026/2027');
+  const [term, setTerm] = useState('1st Term');
+  const [className, setClassName] = useState(classOptions[0] || 'Primary 1');
+  const [feeCategory, setFeeCategory] = useState<FeeCategory>('school_fees');
+  const [amount, setAmount] = useState('');
+  const [configurations, setConfigurations] = useState<any[]>([]);
+  const [accounts, setAccounts] = useState<FeeAccount[]>([]);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [selectedAccount, setSelectedAccount] = useState('');
+  const [paymentAmount, setPaymentAmount] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('cash');
+  const [paymentReference, setPaymentReference] = useState('');
+  const [paymentNote, setPaymentNote] = useState('');
+  const [reason, setReason] = useState('');
+  const [search, setSearch] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [view, setView] = useState<'accounts' | 'history'>('accounts');
+
+  const request = useCallback(async (body: Record<string, unknown>) => {
+    const { data, error: invokeError } = await supabase.functions.invoke('school-fees', { body });
+    if (invokeError) throw new Error(invokeError.message || 'School Fees request failed.');
+    if (data?.error) throw new Error(data.error);
+    return data;
+  }, []);
+
+  const refresh = useCallback(async () => {
+    setBusy(true); setError('');
+    try {
+      const data = await request({ action: 'get-data', academicSession: session, term });
+      setConfigurations(data.configurations || []);
+      setAccounts(data.accounts || []);
+      setStudents(data.students || []);
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not load fee records.'); }
+    finally { setBusy(false); }
+  }, [request, session, term]);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  const selected = accounts.find(a => a.id === selectedAccount);
+  const classStudents = students.filter(s => s.class_name === className);
+  const filteredAccounts = useMemo(() => accounts.filter(a =>
+    a.class_name === className &&
+    (a.student_name_snapshot + ' ' + a.admission_no_snapshot).toLowerCase().includes(search.toLowerCase())
+  ), [accounts, className, search]);
+
+  const runAction = async (body: Record<string, unknown>, success: string) => {
+    setBusy(true); setError(''); setNotice('');
+    try { await request(body); setNotice(success); await refresh(); }
+    catch (e) { setError(e instanceof Error ? e.message : 'The action could not be completed.'); }
+    finally { setBusy(false); }
+  };
+
+  const saveFee = async (e: FormEvent) => {
+    e.preventDefault();
+    await runAction({ action: 'save-fee', academicSession: session, term, className, feeCategory, amountDue: Number(amount) }, 'Fee amount saved.');
+    setAmount('');
+  };
+  const assess = () => runAction({ action: 'assess-class', academicSession: session, term, className }, 'Student fee accounts assessed. Existing accounts were preserved.');
+  const recordPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selected) return;
+    await runAction({ action: 'record-payment', accountId: selected.id, amount: Number(paymentAmount), paymentMethod, paymentReference, note: paymentNote }, 'Payment recorded successfully. A receipt number has been generated.');
+    setPaymentAmount(''); setPaymentReference(''); setPaymentNote(''); setSelectedAccount('');
+  };
+  const toggleExemption = async (account: FeeAccount) => {
+    const explanation = window.prompt(account.is_exempted ? 'Enter reason for removing the exemption:' : 'Enter reason for School Fees exemption:');
+    if (!explanation || explanation.trim().length < 5) return;
+    await runAction({ action: 'set-exemption', accountId: account.id, exempt: !account.is_exempted, reason: explanation }, 'School Fees exemption updated.');
+  };
+  const loadAudit = async () => {
+    setBusy(true); setError('');
+    try { const data = await request({ action: 'audit-history' }); setAuditLogs(data.auditLogs || []); setView('history'); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Could not load audit history.'); }
+    finally { setBusy(false); }
+  };
+  const voidPayment = async (payment: any) => {
+    const explanation = window.prompt('Enter the reason for voiding receipt ' + payment.receipt_number + ':');
+    if (!explanation || explanation.trim().length < 5) return;
+    await runAction({ action: 'void-payment', paymentId: payment.id, reason: explanation }, 'Payment voided. The audit history has been retained.');
+  };
+  const printReceipt = (payment: any, account: FeeAccount) => {
+    const safe = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] || char));
+    const popup = window.open('', '_blank', 'width=720,height=760');
+    if (!popup) { setError('Allow pop-ups to print the receipt.'); return; }
+    popup.document.write(`<!doctype html><html><head><title>Receipt ${safe(payment.receipt_number)}</title><style>body{font:15px Arial,sans-serif;color:#182235;padding:36px}h1{text-align:center;margin-bottom:4px}h2{text-align:center;font-size:17px;margin:4px 0 26px}.muted{text-align:center;color:#64748b}.line{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid #ddd}.total{font-size:20px;font-weight:bold;margin-top:12px}.foot{text-align:center;margin-top:40px;color:#64748b;font-size:12px}@media print{button{display:none}}</style></head><body><h1>HIDAYATUL ADFAL GROUP OF SCHOOL</h1><h2>OFFICIAL PAYMENT RECEIPT</h2><p class="muted">${safe(session)} · ${safe(term)}</p><div class="line"><b>Receipt number</b><span>${safe(payment.receipt_number)}</span></div><div class="line"><b>Student</b><span>${safe(account.student_name_snapshot)}</span></div><div class="line"><b>Admission number</b><span>${safe(account.admission_no_snapshot)}</span></div><div class="line"><b>Class</b><span>${safe(account.class_name)}</span></div><div class="line"><b>Fee category</b><span>${safe(categories.find(c => c.value === account.fee_category)?.label || account.fee_category)}</span></div><div class="line"><b>Payment date</b><span>${safe(new Date(payment.paid_at).toLocaleString())}</span></div><div class="line"><b>Payment method</b><span>${safe(payment.payment_method)}</span></div><div class="line"><b>Received by</b><span>${safe(payment.received_by_name || "Unknown staff")}</span></div><div class="line total"><b>Amount received</b><span>${safe(money(payment.amount_paid))}</span></div><p class="foot">Thank you. Please keep this receipt for your records.</p><script>window.onload=()=>window.print()</script></body></html>`);
+    popup.document.close();
+  };
+
+  return <section className="page-content">
+    <div className="section-intro"><div><span className="eyebrow">SCHOOL FINANCE</span><h2>School Fees Management</h2><p>Set class fees, assess students, receive instalments and track outstanding balances.</p></div><span className="count-pill">ACCOUNTANT WORKSPACE</span></div>
+    {error && <div className="error-banner">{error}</div>}{notice && <div className="notice-banner">{notice}</div>}
+    <div className="panel form-panel">
+      <div className="panel-heading"><div><span className="eyebrow">ACADEMIC PERIOD</span><h3>Fee setup and student accounts</h3><p>Each term keeps its own fee snapshot and payment history.</p></div></div>
+      <div className="fees-grid">
+        <label>Academic session<input value={session} onChange={e => setSession(e.target.value)} placeholder="2026/2027" /></label>
+        <label>Term<select value={term} onChange={e => setTerm(e.target.value)}>{terms.map(t => <option key={t}>{t}</option>)}</select></label>
+        <label>Class<select value={className} onChange={e => setClassName(e.target.value)}>{(classOptions.length ? classOptions : ['Primary 1']).map(c => <option key={c}>{c}</option>)}</select></label>
+      </div>
+      <form onSubmit={saveFee} className="fees-grid" style={{ marginTop: 16 }}>
+        <label>Fee category<select value={feeCategory} onChange={e => setFeeCategory(e.target.value as FeeCategory)}>{categories.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
+        <label>Amount (₦)<input type="number" min="0" step="0.01" required value={amount} onChange={e => setAmount(e.target.value)} placeholder="Enter amount" /></label>
+        <div style={{ display: 'flex', alignItems: 'end', gap: 8 }}><button className="primary-btn" disabled={busy}>Save fee amount</button></div>
+      </form>
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16 }}><p className="form-hint" style={{ marginTop: 12 }}>Changing a fee amount does not alter existing student balances. New amounts apply only when creating accounts that do not already exist for this term.</p><button className="quiet-btn" disabled={busy} onClick={assess}>Create missing student accounts</button><button className="quiet-btn" disabled={busy} onClick={refresh}>Refresh records</button><button className="quiet-btn" disabled={busy} onClick={loadAudit}>Audit history</button></div>
+      <div className="table-wrap" style={{ marginTop: 18 }}><table><thead><tr><th>Class</th><th>Fee category</th><th>Amount</th></tr></thead><tbody>{configurations.filter(c => c.class_name === className).map(c => <tr key={c.id}><td>{c.class_name}</td><td>{categories.find(x => x.value === c.fee_category)?.label || c.fee_category}</td><td>{money(c.amount_due)}</td></tr>)}{!configurations.some(c => c.class_name === className) && <tr><td colSpan={3}>No fee amounts saved for this class and term yet.</td></tr>}</tbody></table></div>
+    </div>
+    {view === 'accounts' ? <div className="panel table-panel" style={{ marginTop: 20 }}>
+      <div className="panel-heading"><div><span className="eyebrow">STUDENT LEDGER</span><h3>Fee accounts · {className}</h3><p>{filteredAccounts.length} fee account records for {session}, {term}.</p></div><input aria-label="Search student" placeholder="Search name or admission no." value={search} onChange={e => setSearch(e.target.value)} /></div>
+      <div className="table-wrap"><table><thead><tr><th>Student</th><th>Fee type</th><th>Due</th><th>Paid</th><th>Balance</th><th>Actions</th></tr></thead><tbody>
+        {filteredAccounts.map(a => <tr key={a.id}><td><b>{a.student_name_snapshot}</b><small style={{ display: 'block' }}>{a.admission_no_snapshot}</small></td><td>{categories.find(c => c.value === a.fee_category)?.label}{a.is_exempted && <small style={{ display: 'block' }}>Exempted</small>}</td><td>{money(a.amount_due)}</td><td>{money(a.amount_paid)}</td><td><b>{money(a.outstanding_balance)}</b></td><td><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{a.fee_category === 'school_fees' && <button className="quiet-btn" onClick={() => void toggleExemption(a)}>{a.is_exempted ? 'Remove exemption' : 'Exempt'}</button>}{!a.is_exempted && a.outstanding_balance > 0 && <button className="primary-btn" onClick={() => { setSelectedAccount(a.id); setPaymentAmount(String(a.outstanding_balance)); }}>Receive payment</button>}</div></td></tr>)}
+        {!filteredAccounts.length && <tr><td colSpan={6}>No student fee accounts found. Save fee amounts, then create student accounts.</td></tr>}
+      </tbody></table></div>
+      {selected && <form onSubmit={recordPayment} className="panel form-panel" style={{ marginTop: 18 }}>
+        <div className="panel-heading"><div><span className="eyebrow">PAYMENT ENTRY</span><h3>{selected.student_name_snapshot}</h3><p>Outstanding: {money(selected.outstanding_balance)}</p></div><button type="button" className="quiet-btn" onClick={() => setSelectedAccount('')}>Close</button></div>
+        <div className="fees-grid"><label>Amount (₦)<input type="number" min="0.01" max={selected.outstanding_balance} step="0.01" required value={paymentAmount} onChange={e => setPaymentAmount(e.target.value)} /></label><label>Payment method<select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="pos">POS</option><option value="other">Other</option></select></label><label>Reference (optional)<input value={paymentReference} onChange={e => setPaymentReference(e.target.value)} /></label><label>Note (optional)<input value={paymentNote} onChange={e => setPaymentNote(e.target.value)} /></label></div>
+        <button className="primary-btn" disabled={busy}>Save payment and generate receipt</button>
+      </form>}
+    </div> : <div className="panel table-panel" style={{ marginTop: 20 }}><div className="panel-heading"><div><span className="eyebrow">AUDIT TRAIL</span><h3>Recent fee activity</h3><p>Changes, assessments, exemptions and payment corrections.</p></div><button className="quiet-btn" onClick={() => setView('accounts')}>Back to fee accounts</button></div><div className="table-wrap"><table><thead><tr><th>Date</th><th>Action</th><th>Entity</th><th>Reason</th><th>Staff name</th></tr></thead><tbody>{auditLogs.map(log => <tr key={log.id}><td>{new Date(log.created_at).toLocaleString()}</td><td>{log.action}</td><td>{log.entity_type}</td><td>{log.reason || '—'}</td><td>{log.actor_name || "Unknown staff"}</td></tr>)}{!auditLogs.length && <tr><td colSpan={5}>No audit entries yet.</td></tr>}</tbody></table></div></div>}
+    {accounts.some(a => a.payments?.length) && <div className="panel table-panel" style={{ marginTop: 20 }}><div className="panel-heading"><div><span className="eyebrow">RECEIPTS & PAYMENT HISTORY</span><h3>Payments for this term</h3></div></div><div className="table-wrap"><table><thead><tr><th>Receipt</th><th>Student</th><th>Amount</th><th>Method</th><th>Received by</th><th>Date</th><th>Status / action</th></tr></thead><tbody>{accounts.flatMap(a => (a.payments || []).map(p => ({ ...p, student: a.student_name_snapshot }))).map(p => <tr key={p.id}><td><b>{p.receipt_number}</b></td><td>{p.student}</td><td>{money(p.amount_paid)}</td><td>{p.payment_method}</td><td>{p.received_by_name || "Unknown staff"}</td><td>{new Date(p.paid_at).toLocaleString()}</td><td><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button className="quiet-btn" onClick={() => printReceipt(p, accounts.find(a => a.payments.some(x => x.id === p.id))!)}>Print receipt</button>{p.voided_at ? 'Voided: ' + (p.void_reason || '') : <button className="quiet-btn" onClick={() => void voidPayment(p)}>Void with reason</button>}</div></td></tr>)}</tbody></table></div></div>}
+    <div className="panel" style={{ marginTop: 20, padding: 16 }}><b>Class overview</b><p>{classStudents.length} active student(s) in this class. School Fees exemption does not exempt Examination Fee or PTA Fee.</p></div>
+  </section>;
+}
