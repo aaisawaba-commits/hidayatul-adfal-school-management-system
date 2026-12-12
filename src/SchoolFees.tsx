@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { supabase } from './supabase';
 
 type FeeCategory = 'school_fees' | 'examination_fee' | 'pta_fee';
@@ -73,7 +73,7 @@ export default function SchoolFees({ classOptions }: { classOptions: string[] })
     finally { setBusy(false); }
   };
 
-  const saveFee = async (e: React.FormEvent) => {
+  const saveFee = async (e: FormEvent) => {
     e.preventDefault();
     await runAction({ action: 'save-fee', academicSession: session, term, className, feeCategory, amountDue: Number(amount) }, 'Fee amount saved.');
     setAmount('');
@@ -107,7 +107,7 @@ export default function SchoolFees({ classOptions }: { classOptions: string[] })
     {error && <div className="error-banner">{error}</div>}{notice && <div className="notice-banner">{notice}</div>}
     <div className="panel form-panel">
       <div className="panel-heading"><div><span className="eyebrow">ACADEMIC PERIOD</span><h3>Fee setup and student accounts</h3><p>Each term keeps its own fee snapshot and payment history.</p></div></div>
-      <div className="form-grid">
+      <div className="fees-grid">
         <label>Academic session<input value={session} onChange={e => setSession(e.target.value)} placeholder="2026/2027" /></label>
         <label>Term<select value={term} onChange={e => setTerm(e.target.value)}>{terms.map(t => <option key={t}>{t}</option>)}</select></label>
         <label>Class<select value={className} onChange={e => setClassName(e.target.value)}>{(classOptions.length ? classOptions : ['Primary 1']).map(c => <option key={c}>{c}</option>)}</select></label>
