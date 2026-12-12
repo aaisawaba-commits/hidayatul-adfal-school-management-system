@@ -140,6 +140,14 @@ Deno.serve(async (req) => {
       if (findError) throw findError;
       if (!before) return reply({ error: "The student fee account was not found." }, 404);
       if (before.fee_category !== "school_fees") return reply({ error: "Only School Fees can be exempted. Exam Fee and PTA Fee must remain payable." }, 400);
+      if (body.exempt === true && !before.is_exempted) {
+        const { data: priorPayments, error: paymentCheckError } = await admin.from("school_fee_payments")
+          .select("id").eq("account_id", accountId).limit(1);
+        if (paymentCheckError) throw paymentCheckError;
+        if (priorPayments?.length) {
+          return reply({ error: "This student already has a payment record for School Fees. Do not apply an exemption after payment history exists; contact the school administrator to review the account." }, 400);
+        }
+      }
       const exempt = body.exempt === true;
       const { data: saved, error: updateError } = await admin.from("school_fee_accounts")
         .update({ is_exempted: exempt, exemption_reason: exempt ? reason : null, updated_by: actorId, updated_at: new Date().toISOString() })
