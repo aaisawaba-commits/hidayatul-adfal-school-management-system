@@ -497,6 +497,22 @@ function App() {
       setTab('parent-portal-home');
       return;
     }
+    if (activeRole === 'accountant') {
+      // Accountants need only class names for the fee workspace; student and ledger data
+      // are loaded by the School Fees Edge Function under its own role check.
+      try {
+        const { data } = await api.get('/api/classes');
+        setClassList(data.classes || classes);
+      } catch {
+        setClassList(classes);
+      }
+      setStudents([]);
+      setArchivedStudents([]);
+      setResults([]);
+      setAssignments([]);
+      setTab('school-fees');
+      return;
+    }
     const [s, archived, r, c, a] = await Promise.all([
       api.get('/api/students'),
       api.get('/api/students/archive'),
@@ -1671,6 +1687,7 @@ if (passwordRecovery) {
         <nav>
           {nav
             .filter(n =>
+              (role === 'accountant' ? ['profile', 'school-fees'].includes(n.id) : true) &&
               (role === 'parent'
                 ? n.id === 'parent-portal-home'
                 : (!admissionOfficerRoles.includes(role || '') || n.id === 'students' || n.id === 'parent-accounts')) &&
