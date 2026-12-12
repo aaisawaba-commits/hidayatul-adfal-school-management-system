@@ -35,6 +35,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Copy } from 'lucide-react';
+import SchoolFees from './SchoolFees';
 
 type User = { userId: string; email?: string; name?: string; phone?: string };
 type Student = {
@@ -120,6 +121,7 @@ const classes = [
 const nav = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'profile', label: 'My Profile', icon: UserPlus },
+  { id: 'school-fees', label: 'School Fees', icon: FileSpreadsheet },
   { id: 'students', label: 'Students', icon: Users },
   { id: 'parent-accounts', label: 'Parent Accounts', icon: UserPlus },
   { id: 'parent-portal-home', label: 'My Children', icon: Users },
@@ -1671,6 +1673,7 @@ if (passwordRecovery) {
                 ? n.id === 'parent-portal-home'
                 : (!admissionOfficerRoles.includes(role || '') || n.id === 'students' || n.id === 'parent-accounts')) &&
               (n.id !== 'parent-portal-home' || role === 'parent') &&
+              (n.id !== 'school-fees' || ['accountant', 'owner', 'principal', 'headmaster'].includes(role || '')) &&
               (n.id !== 'parent-accounts' || isManagementRole(role) || admissionOfficerRoles.includes(role || '')) &&
               (n.id !== 'team' || isManagementRole(role)) &&
               (n.id !== 'students' || isManagementRole(role) || examOfficerRoles.includes(role || '') || admissionOfficerRoles.includes(role || '') || role === 'teacher') &&
@@ -1775,6 +1778,9 @@ if (passwordRecovery) {
               <X size={16} />
             </button>
           </div>
+        )}
+        {tab === 'school-fees' && ['accountant', 'owner', 'principal', 'headmaster'].includes(role || '') && (
+          <SchoolFees classOptions={classList.length ? classList : classes} />
         )}
         {tab === 'overview' && (
           <section className="page-content">
