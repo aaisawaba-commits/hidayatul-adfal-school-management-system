@@ -22,6 +22,9 @@ begin
     execute format('alter table public.profiles add constraint %I %s', v_constraint.conname, v_definition);
   end loop;
 
+  -- Move the pre-existing Accountant account to Accountant Primary.
+  update public.profiles set role = 'accountant_primary' where role = 'accountant';
+
   for v_function in
     select p.oid
     from pg_proc p
