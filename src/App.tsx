@@ -1792,7 +1792,7 @@ if (passwordRecovery) {
                 : (!admissionOfficerRoles.includes(role || '') || n.id === 'students' || n.id === 'parent-accounts')) &&
               (n.id !== 'parent-portal-home' || role === 'parent') &&
               (n.id !== 'overview' || !accountantRoles.includes(role || '')) &&
-              (n.id !== 'school-fees' || [...accountantRoles, 'owner', 'principal', 'headmaster'].includes(role || '')) &&
+              (n.id !== 'school-fees' || [...accountantRoles, ...globalSchoolManagers, ...sectionLeadershipRoles].includes(role || '')) &&
               (n.id !== 'parent-accounts' || isManagementRole(role) || admissionOfficerRoles.includes(role || '')) &&
               (n.id !== 'team' || isManagementRole(role)) &&
               (n.id !== 'students' || isManagementRole(role) || examOfficerRoles.includes(role || '') || admissionOfficerRoles.includes(role || '') || role === 'teacher') &&

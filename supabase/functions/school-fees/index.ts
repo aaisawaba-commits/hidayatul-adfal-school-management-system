@@ -8,8 +8,8 @@ const cors = {
 const reply = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const clean = (value: unknown, max = 180) => typeof value === "string" ? value.trim().slice(0, max) : "";
-const allowedRoles = ["accountant", "accountant_primary", "accountant_junior", "accountant_senior", "owner", "principal", "headmaster"];
-const sectionForRole = (role: string) => role === "accountant_primary" ? "primary" : role === "accountant_junior" ? "junior" : role === "accountant_senior" ? "senior" : "";
+const allowedRoles = ["accountant", "accountant_primary", "accountant_junior", "accountant_senior", "owner", "principal", "headmaster", "principal_junior", "principal_senior", "headmaster_primary"];
+const sectionForRole = (role: string) => role === "accountant_primary" || role === "headmaster_primary" ? "primary" : role === "accountant_junior" || role === "principal_junior" ? "junior" : role === "accountant_senior" || role === "principal_senior" ? "senior" : "";
 const sectionForClass = (name: string) => { const value = String(name || "").trim().toLowerCase(); return value.startsWith("primary") || value.startsWith("pri") ? "primary" : value.startsWith("js") || value.startsWith("jss") || value.startsWith("junior") ? "junior" : value.startsWith("ss") || value.startsWith("senior") ? "senior" : ""; };
 const categories = ["school_fees", "examination_fee", "pta_fee"];
 const terms = ["1st Term", "2nd Term", "3rd Term"];
@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
       .select("role,is_active,full_name").eq("id", actorId).maybeSingle();
     if (actorError) throw actorError;
     if (actor?.is_active !== true || !allowedRoles.includes(String(actor.role || ""))) {
-      return reply({ error: "Only an active Accountant, Owner, Principal or Headmaster can access School Fees." }, 403);
+      return reply({ error: "Only an active Accountant, Owner, Principal, Headmaster or section leader can access School Fees." }, 403);
     }
 
     const actorSection = sectionForRole(String(actor.role || ""));
