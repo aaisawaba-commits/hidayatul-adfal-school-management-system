@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { supabase } from './supabase';
 
 type FeeCategory = 'school_fees' | 'examination_fee' | 'pta_fee';
@@ -193,7 +193,7 @@ export default function SchoolFees({ classOptions }: { classOptions: string[] })
         <table>
           <thead><tr><th>School section</th><th>Fee category</th><th>1st Term</th><th>2nd Term</th><th>3rd Term</th><th>Session total</th></tr></thead>
           <tbody>
-            {summarySections.map(section => <React.Fragment key={section}>
+            {summarySections.map(section => <Fragment key={section}>
               {categories.map(category => <tr key={section + '-' + category.value}>
                 <td>{section === 'primary' ? 'Primary' : section === 'junior' ? 'Junior' : 'Senior'}</td>
                 <td>{category.label}</td>
@@ -201,7 +201,7 @@ export default function SchoolFees({ classOptions }: { classOptions: string[] })
                 <td><b>{money(selectedSessionTotal(section, category.value))}</b></td>
               </tr>)}
               <tr key={section + '-total'}><td colSpan={2}><b>{section === 'primary' ? 'Primary' : section === 'junior' ? 'Junior' : 'Senior'} section total · all fees</b></td>{terms.map(selectedTerm => <td key={selectedTerm}><b>{money(sectionTermTotal(section, selectedTerm))}</b></td>)}<td><b>{money(selectedSessionTotal(section))}</b></td></tr>
-            </React.Fragment>)}
+            </Fragment>)}
             <tr><td colSpan={2}><b>GRAND TOTAL · ALL SECTIONS</b></td>{terms.map(selectedTerm => <td key={selectedTerm}><b>{money(grandTermTotal(selectedTerm))}</b></td>)}<td><b>{money(summarySections.reduce((sum, section) => sum + selectedSessionTotal(section), 0))}</b></td></tr>
             {!summarySections.length && <tr><td colSpan={6}>No payments have been recorded for this academic session yet.</td></tr>}
           </tbody>
