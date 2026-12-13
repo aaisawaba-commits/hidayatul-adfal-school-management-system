@@ -2480,3 +2480,24 @@ tbody tr:last-child td {
   .student-fee-name { min-width: 130px; }
   .student-fee-category-card { padding: 11px; }
 }
+
+
+/* Expandable student fee cards */
+.student-fee-accordion-list { display: grid; gap: 10px; }
+.student-fee-accordion { overflow: hidden; border: 1px solid #dfe8df; border-radius: 13px; background: #fff; box-shadow: 0 3px 12px rgba(24,60,43,.045); }
+.student-fee-accordion.expanded { border-color: #8eaf98; box-shadow: 0 8px 22px rgba(24,60,43,.09); }
+.student-fee-accordion-trigger { width: 100%; min-height: 68px; display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 0; background: linear-gradient(100deg,#f5faf5,#fffdf7); color: var(--ink); text-align: left; cursor: pointer; }
+.student-fee-accordion-trigger:hover { background: #edf5ed; }
+.student-fee-accordion-identity { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.student-fee-accordion-identity b { color: #244536; font-size: 13px; overflow-wrap: anywhere; }
+.student-fee-accordion-identity small { color: var(--muted); font-size: 10px; }
+.student-fee-accordion-meta { color: #78877d; font-size: 10px; white-space: nowrap; }
+.student-fee-accordion-chevron { width: 30px; height: 30px; flex: 0 0 30px; display: grid; place-items: center; border-radius: 50%; background: #e5efe5; color: #20543d; font-size: 20px; font-weight: 600; }
+.student-fee-accordion-content { padding: 15px; border-top: 1px solid #e9eee7; background: #fbfcf9; }
+.student-fee-choose-hint { margin: 0 0 12px; color: #718076; font-size: 11px; }
+.student-fee-paid-label { align-self: center; color: #26734a; font-size: 11px; font-weight: 800; }
+@media(max-width:560px) {
+  .student-fee-accordion-trigger { gap: 8px; padding: 12px; }
+  .student-fee-accordion-meta { max-width: 88px; white-space: normal; text-align: right; line-height: 1.35; }
+  .student-fee-accordion-content { padding: 11px; }
+}
