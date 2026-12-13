@@ -2459,3 +2459,24 @@ tbody tr:last-child td {
 .fees-grid .primary-btn{min-height:40px}
 @media(max-width:760px){.fees-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.fees-grid{grid-template-columns:1fr}.fees-grid button{width:100%}}
+
+
+/* Group fee categories under a single student ledger row */
+.student-fee-name { min-width: 180px; vertical-align: top; }
+.student-fee-name b { display: block; line-height: 1.45; }
+.student-fee-name small { display: block; margin-top: 5px; color: var(--muted); }
+.student-fee-category-grid { display: grid; grid-template-columns: repeat(3, minmax(180px, 1fr)); gap: 10px; min-width: 0; }
+.student-fee-category-card { min-width: 0; padding: 12px; border: 1px solid var(--line, #dce3ec); border-radius: 11px; background: var(--surface, #fff); }
+.student-fee-category-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; min-height: 34px; color: var(--ink, #243047); font-size: 12px; }
+.student-fee-exempt-label { flex: 0 0 auto; padding: 3px 7px; border-radius: 20px; background: #e7f4e9; color: #216b43; font-size: 10px; font-weight: 800; }
+.student-fee-values { display: grid; gap: 6px; margin: 10px 0; color: var(--muted); font-size: 11px; }
+.student-fee-values span { display: flex; justify-content: space-between; gap: 8px; }
+.student-fee-values b { color: var(--ink, #243047); text-align: right; }
+.student-fee-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.student-fee-actions button { white-space: normal; min-height: 36px; }
+@media (max-width: 1100px) { .student-fee-category-grid { grid-template-columns: repeat(2, minmax(160px, 1fr)); } }
+@media (max-width: 680px) {
+  .student-fee-category-grid { grid-template-columns: 1fr; }
+  .student-fee-name { min-width: 130px; }
+  .student-fee-category-card { padding: 11px; }
+}
