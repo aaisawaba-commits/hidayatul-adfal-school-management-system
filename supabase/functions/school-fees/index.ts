@@ -94,6 +94,55 @@ Deno.serve(async (req) => {
       return reply({ configurations: scopedConfigurations, accounts, students: scopedStudents });
     }
 
+    if (action === "session-summary") {
+      if (!session) return reply({ error: "Choose an academic session." }, 400);
+      const allAccounts: any[] = [];
+      for (let start = 0; ; start += 1000) {
+        const { data, error } = await admin.from("school_fee_accounts")
+          .select("id,class_name,fee_category,term")
+          .eq("academic_session", session).order("id").range(start, start + 999);
+        if (error) throw error;
+        allAccounts.push(...(data || []));
+        if (!data || data.length < 1000) break;
+      }
+      const scopedAccounts = allAccounts.filter((account: any) =>
+        classAllowed(account.class_name) && categories.includes(account.fee_category) && terms.includes(account.term)
+      );
+      const accountById = new Map(scopedAccounts.map((account: any) => [account.id, account]));
+      const accountIds = scopedAccounts.map((account: any) => account.id);
+      const totals = new Map<string, number>();
+      const reportSections = actorSection ? [actorSection] : ["primary", "junior", "senior"];
+      for (const section of reportSections) {
+        for (const feeCategory of categories) {
+          for (const feeTerm of terms) totals.set(section + "|" + feeCategory + "|" + feeTerm, 0);
+        }
+      }
+      for (let offset = 0; offset < accountIds.length; offset += 200) {
+        const batch = accountIds.slice(offset, offset + 200);
+        for (let start = 0; ; start += 1000) {
+          const { data, error } = await admin.from("school_fee_payments")
+            .select("account_id,amount_paid,voided_at")
+            .in("account_id", batch).order("id").range(start, start + 999);
+          if (error) throw error;
+          for (const payment of data || []) {
+            if (payment.voided_at) continue;
+            const account: any = accountById.get(payment.account_id);
+            if (!account) continue;
+            const section = sectionForClass(account.class_name);
+            if (!section) continue;
+            const key = section + "|" + account.fee_category + "|" + account.term;
+            totals.set(key, (totals.get(key) || 0) + Number(payment.amount_paid || 0));
+          }
+          if (!data || data.length < 1000) break;
+        }
+      }
+      const summary = [...totals.entries()].map(([key, total]) => {
+        const [section, fee_category, term] = key.split("|");
+        return { section, fee_category, term, total };
+      });
+      return reply({ academicSession: session, summary });
+    }
+
     if (action === "save-fee") {
       if (!session || !terms.includes(term) || !className || !categories.includes(body.feeCategory)) return reply({ error: "Complete the session, term, class and fee category." }, 400);
       if (!classAllowed(className)) return reply({ error: "You can manage fees only for your assigned school section." }, 403);

@@ -7,6 +7,7 @@ on:
       - feature/student-fee-ledger-grouped-ui
       - feature/student-fee-accordion-selection
       - feature/section-accountants-receipt-branding
+      - feature/parent-improvements-fee-reports-contact-numbers
     paths:
       - "src/**"
       - "public/**"

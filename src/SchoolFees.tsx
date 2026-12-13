@@ -27,6 +27,9 @@ export default function SchoolFees({ classOptions }: { classOptions: string[] })
   const [accounts, setAccounts] = useState<FeeAccount[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [summaryRows, setSummaryRows] = useState<any[]>([]);
+  const [summaryLoaded, setSummaryLoaded] = useState(false);
+  const [summaryLoading, setSummaryLoading] = useState(false);
   const [selectedAccount, setSelectedAccount] = useState('');
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('cash');
@@ -59,6 +62,30 @@ export default function SchoolFees({ classOptions }: { classOptions: string[] })
   }, [request, session, term]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+
+  const loadSessionSummary = async () => {
+    setSummaryLoading(true); setError('');
+    try {
+      const data = await request({ action: 'session-summary', academicSession: session });
+      setSummaryRows(data.summary || []);
+      setSummaryLoaded(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load the session collection report.');
+    } finally { setSummaryLoading(false); }
+  };
+  const summaryTotal = (section: string, category: FeeCategory, selectedTerm: string) =>
+    Number(summaryRows.find(row => row.section === section && row.fee_category === category && row.term === selectedTerm)?.total || 0);
+  const summarySections = ['primary', 'junior', 'senior'].filter(section =>
+    summaryRows.some(row => row.section === section)
+  );
+  const selectedSessionTotal = (section: string, category?: FeeCategory) =>
+    terms.reduce((sum, selectedTerm) => sum + (category
+      ? summaryTotal(section, category, selectedTerm)
+      : categories.reduce((categorySum, item) => categorySum + summaryTotal(section, item.value, selectedTerm), 0)), 0);
+  const sectionTermTotal = (section: string, selectedTerm: string) =>
+    categories.reduce((sum, category) => sum + summaryTotal(section, category.value, selectedTerm), 0);
+  const grandTermTotal = (selectedTerm: string) =>
+    summarySections.reduce((sum, section) => sum + sectionTermTotal(section, selectedTerm), 0);
 
   const selected = accounts.find(a => a.id === selectedAccount);
   const classStudents = students.filter(s => s.class_name === className);
@@ -136,7 +163,7 @@ export default function SchoolFees({ classOptions }: { classOptions: string[] })
     if (!popup) { setError('Allow pop-ups to print the receipt.'); return; }
     const logoUrl = new URL(import.meta.env.BASE_URL + 'resources/school-logo.png', window.location.origin).toString();
     const sectionName = sectionNameForClass(account.class_name);
-    popup.document.write(`<!doctype html><html><head><title>Receipt ${safe(payment.receipt_number)}</title><style>body{font:15px Arial,sans-serif;color:#182235;padding:28px;max-width:760px;margin:auto}h1{text-align:center;margin:4px 0;font-size:26px}.school-head{text-align:center;border-bottom:2px solid #182235;padding-bottom:14px;margin-bottom:18px}.school-head img{width:76px;height:76px;object-fit:contain}.school-head p{margin:5px 0}.address{font-size:13px;color:#475569}h2{text-align:center;font-size:17px;margin:4px 0 20px}.muted{text-align:center;color:#64748b}.line{display:flex;justify-content:space-between;gap:18px;padding:10px 0;border-bottom:1px solid #ddd}.line span{text-align:right}.total{font-size:20px;font-weight:bold;margin-top:12px}.foot{text-align:center;margin-top:32px;color:#64748b;font-size:12px}@media print{button{display:none}}</style></head><body><header class="school-head"><img src="${safe(logoUrl)}" alt="Hidayatul Adfal School logo"><h1>HIDAYATUL ADFAL</h1><p><b>${safe(sectionName)}</b></p><p class="address">Address: Yalwa Lungun Bulala, Madigawa, Dogonnama</p></header><h2>OFFICIAL PAYMENT RECEIPT</h2><p class="muted">${safe(session)} · ${safe(term)}</p><div class="line"><b>Receipt number</b><span>${safe(payment.receipt_number)}</span></div><div class="line"><b>Student</b><span>${safe(account.student_name_snapshot)}</span></div><div class="line"><b>Admission number</b><span>${safe(account.admission_no_snapshot)}</span></div><div class="line"><b>Class</b><span>${safe(account.class_name)}</span></div><div class="line"><b>Fee category</b><span>${safe(categories.find(c => c.value === account.fee_category)?.label || account.fee_category)}</span></div><div class="line"><b>Payment date</b><span>${safe(new Date(payment.paid_at).toLocaleString())}</span></div><div class="line"><b>Payment method</b><span>${safe(payment.payment_method)}</span></div><div class="line"><b>Received by</b><span>${safe(payment.received_by_name || "Unknown staff")}</span></div><div class="line total"><b>Amount received</b><span>${safe(money(payment.amount_paid))}</span></div><p class="foot">Thank you. Please keep this receipt for your records.</p><script>window.onload=()=>window.print()</script></body></html>`);
+    popup.document.write(`<!doctype html><html><head><title>Receipt ${safe(payment.receipt_number)}</title><style>body{font:15px Arial,sans-serif;color:#182235;padding:28px;max-width:760px;margin:auto}h1{text-align:center;margin:4px 0;font-size:26px}.school-head{text-align:center;border-bottom:2px solid #182235;padding-bottom:14px;margin-bottom:18px}.school-head img{width:76px;height:76px;object-fit:contain}.school-head p{margin:5px 0}.address{font-size:13px;color:#475569}h2{text-align:center;font-size:17px;margin:4px 0 20px}.muted{text-align:center;color:#64748b}.line{display:flex;justify-content:space-between;gap:18px;padding:10px 0;border-bottom:1px solid #ddd}.line span{text-align:right}.total{font-size:20px;font-weight:bold;margin-top:12px}.foot{text-align:center;margin-top:32px;color:#64748b;font-size:12px}@media print{button{display:none}}</style></head><body><header class="school-head"><img src="${safe(logoUrl)}" alt="Hidayatul Adfal School logo"><h1>HIDAYATUL ADFAL</h1><p><b>${safe(sectionName)}</b></p><p class="address">Address: Yalwa Lungun Bulala, Madigawa, Dogonnama</p><p class="address">Phone: 07068300450, 08027273980</p></header><h2>OFFICIAL PAYMENT RECEIPT</h2><p class="muted">${safe(session)} · ${safe(term)}</p><div class="line"><b>Receipt number</b><span>${safe(payment.receipt_number)}</span></div><div class="line"><b>Student</b><span>${safe(account.student_name_snapshot)}</span></div><div class="line"><b>Admission number</b><span>${safe(account.admission_no_snapshot)}</span></div><div class="line"><b>Class</b><span>${safe(account.class_name)}</span></div><div class="line"><b>Fee category</b><span>${safe(categories.find(c => c.value === account.fee_category)?.label || account.fee_category)}</span></div><div class="line"><b>Payment date</b><span>${safe(new Date(payment.paid_at).toLocaleString())}</span></div><div class="line"><b>Payment method</b><span>${safe(payment.payment_method)}</span></div><div class="line"><b>Received by</b><span>${safe(payment.received_by_name || "Unknown staff")}</span></div><div class="line total"><b>Amount received</b><span>${safe(money(payment.amount_paid))}</span></div><p class="foot">Thank you. Please keep this receipt for your records.</p><script>window.onload=()=>window.print()</script></body></html>`);
     popup.document.close();
   };
 
@@ -157,6 +184,29 @@ export default function SchoolFees({ classOptions }: { classOptions: string[] })
       </form>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16 }}><p className="form-hint" style={{ marginTop: 12 }}>Changing a fee amount does not alter existing student balances. New amounts apply only when creating accounts that do not already exist for this term.</p><button className="quiet-btn" disabled={busy} onClick={assess}>Create missing student accounts</button><button className="quiet-btn" disabled={busy} onClick={refresh}>Refresh records</button><button className="quiet-btn" disabled={busy} onClick={loadAudit}>Audit history</button></div>
       <div className="table-wrap" style={{ marginTop: 18 }}><table><thead><tr><th>Class</th><th>Fee category</th><th>Amount</th></tr></thead><tbody>{configurations.filter(c => c.class_name === className).map(c => <tr key={c.id}><td>{c.class_name}</td><td>{categories.find(x => x.value === c.fee_category)?.label || c.fee_category}</td><td>{money(c.amount_due)}</td></tr>)}{!configurations.some(c => c.class_name === className) && <tr><td colSpan={3}>No fee amounts saved for this class and term yet.</td></tr>}</tbody></table></div>
+      <div style={{ marginTop: 20, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <button type="button" className="primary-btn" disabled={summaryLoading || busy || !session.trim()} onClick={loadSessionSummary}>{summaryLoading ? 'Generating report…' : 'Generate term & session collection report'}</button>
+        <span className="form-hint">Shows actual payments received, excluding voided receipts, for all three terms in {session}.</span>
+      </div>
+      {summaryLoaded && <div className="table-wrap" style={{ marginTop: 16 }}>
+        <h3 style={{ margin: '8px 0 12px' }}>Collection summary · {session}</h3>
+        <table>
+          <thead><tr><th>School section</th><th>Fee category</th><th>1st Term</th><th>2nd Term</th><th>3rd Term</th><th>Session total</th></tr></thead>
+          <tbody>
+            {summarySections.map(section => <React.Fragment key={section}>
+              {categories.map(category => <tr key={section + '-' + category.value}>
+                <td>{section === 'primary' ? 'Primary' : section === 'junior' ? 'Junior' : 'Senior'}</td>
+                <td>{category.label}</td>
+                {terms.map(selectedTerm => <td key={selectedTerm}>{money(summaryTotal(section, category.value, selectedTerm))}</td>)}
+                <td><b>{money(selectedSessionTotal(section, category.value))}</b></td>
+              </tr>)}
+              <tr key={section + '-total'}><td colSpan={2}><b>{section === 'primary' ? 'Primary' : section === 'junior' ? 'Junior' : 'Senior'} section total · all fees</b></td>{terms.map(selectedTerm => <td key={selectedTerm}><b>{money(sectionTermTotal(section, selectedTerm))}</b></td>)}<td><b>{money(selectedSessionTotal(section))}</b></td></tr>
+            </React.Fragment>)}
+            <tr><td colSpan={2}><b>GRAND TOTAL · ALL SECTIONS</b></td>{terms.map(selectedTerm => <td key={selectedTerm}><b>{money(grandTermTotal(selectedTerm))}</b></td>)}<td><b>{money(summarySections.reduce((sum, section) => sum + selectedSessionTotal(section), 0))}</b></td></tr>
+            {!summarySections.length && <tr><td colSpan={6}>No payments have been recorded for this academic session yet.</td></tr>}
+          </tbody>
+        </table>
+      </div>}
     </div>
     {view === 'accounts' ? <div className="panel table-panel" style={{ marginTop: 20 }}>
       <div className="panel-heading"><div><span className="eyebrow">STUDENT LEDGER</span><h3>Fee accounts · {className}</h3><p>{filteredAccounts.length} fee account records for {session}, {term}.</p></div><input aria-label="Search student" placeholder="Search name or admission no." value={search} onChange={e => setSearch(e.target.value)} /></div>

@@ -2098,6 +2098,7 @@ if (passwordRecovery) {
                           <h2>HIDAYATUL ADFAL</h2>
                           <p>{reportSectionNameForClass(child.className)}</p>
                           <p className="report-school-address">Address: Yalwa Lungun Bulala, Madigawa, Dogonnama</p>
+                          <p className="report-school-phones">Phone: 07068300450, 08027273980</p>
                           <p>STUDENT ACADEMIC REPORT SHEET</p>
                         </div>
                       </div>
@@ -2129,9 +2130,9 @@ if (passwordRecovery) {
                 })()}
                 <h4>Attendance history</h4>
                 {child.attendance?.length ? (
-                  <div className="parent-record-row"><span>{child.attendance.length} attendance record(s)</span><b>{child.attendance.filter((row: any) => row.status === 'Present').length} Present · {child.attendance.filter((row: any) => row.status === 'Absent').length} Absent</b></div>
+                  <div className="parent-record-row"><span>{child.attendance.length} attendance record(s)</span><b>{child.attendance.filter((row: any) => row.status === 'Present').length} Present · {child.attendance.filter((row: any) => row.status === 'Absent').length} Absent · {child.attendance.filter((row: any) => row.status === 'Late').length} Late</b></div>
                 ) : <p className="form-hint">No attendance records are available yet.</p>}
-                {child.attendance?.slice(0, 12).map((row: any, index: number) => (
+                {child.attendance?.map((row: any, index: number) => (
                   <div className="parent-record-row" key={child.id + '-' + index}>
                     <span>{new Date(row.date + 'T00:00:00').toLocaleDateString('en-GB')}</span>
                     <b>{row.status}</b>
@@ -3074,6 +3075,7 @@ if (passwordRecovery) {
                       <h2>HIDAYATUL ADFAL</h2>
                       <p>{reportSectionNameForClass(reportStudent.className)}</p>
                       <p className="report-school-address">Address: Yalwa Lungun Bulala, Madigawa, Dogonnama</p>
+                          <p className="report-school-phones">Phone: 07068300450, 08027273980</p>
                       <p>STUDENT ACADEMIC REPORT SHEET</p>
                     </div>
                   </div>
@@ -3199,6 +3201,7 @@ if (passwordRecovery) {
                       <h2>HIDAYATUL ADFAL</h2>
                       <p>{reportSectionNameForClass(reportStudent.className)}</p>
                       <p className="report-school-address">Address: Yalwa Lungun Bulala, Madigawa, Dogonnama</p>
+                          <p className="report-school-phones">Phone: 07068300450, 08027273980</p>
                       <p>STUDENT ACADEMIC REPORT SHEET</p>
                     </div>
                   </div>
