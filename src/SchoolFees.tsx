@@ -38,6 +38,7 @@ export default function SchoolFees({ classOptions }: { classOptions: string[] })
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [view, setView] = useState<'accounts' | 'history'>('accounts');
+  const [expandedStudentId, setExpandedStudentId] = useState<string | null>(null);
 
   const request = useCallback(async (body: Record<string, unknown>) => {
     const { data, error: invokeError } = await supabase.functions.invoke('school-fees', { body });
@@ -150,29 +151,43 @@ export default function SchoolFees({ classOptions }: { classOptions: string[] })
     </div>
     {view === 'accounts' ? <div className="panel table-panel" style={{ marginTop: 20 }}>
       <div className="panel-heading"><div><span className="eyebrow">STUDENT LEDGER</span><h3>Fee accounts · {className}</h3><p>{filteredAccounts.length} fee account records for {session}, {term}.</p></div><input aria-label="Search student" placeholder="Search name or admission no." value={search} onChange={e => setSearch(e.target.value)} /></div>
-      <div className="table-wrap"><table><thead><tr><th>Student</th><th>Fee categories and payment options</th></tr></thead><tbody>
-        {groupedAccounts.map(group => <tr key={group.studentId}>
-          <td className="student-fee-name"><b>{group.studentName}</b><small>{group.admissionNo}</small></td>
-          <td><div className="student-fee-category-grid">
-            {group.accounts.map(a => <div className="student-fee-category-card" key={a.id}>
-              <div className="student-fee-category-heading">
-                <b>{categories.find(c => c.value === a.fee_category)?.label || a.fee_category}</b>
-                {a.is_exempted && <span className="student-fee-exempt-label">Exempted</span>}
+      <div className="student-fee-accordion-list">
+        {groupedAccounts.map(group => {
+          const isExpanded = expandedStudentId === group.studentId;
+          return <section className={`student-fee-accordion ${isExpanded ? 'expanded' : ''}`} key={group.studentId}>
+            <button type="button" className="student-fee-accordion-trigger" aria-expanded={isExpanded} onClick={() => setExpandedStudentId(isExpanded ? null : group.studentId)}>
+              <span className="student-fee-accordion-identity">
+                <b>{group.studentName}</b>
+                <small>{group.admissionNo}</small>
+              </span>
+              <span className="student-fee-accordion-meta">{group.accounts.length} payment categories</span>
+              <span className="student-fee-accordion-chevron" aria-hidden="true">{isExpanded ? '−' : '+'}</span>
+            </button>
+            {isExpanded && <div className="student-fee-accordion-content">
+              <p className="student-fee-choose-hint">Choose the fee you want to receive payment for:</p>
+              <div className="student-fee-category-grid">
+                {group.accounts.map(a => <div className="student-fee-category-card" key={a.id}>
+                  <div className="student-fee-category-heading">
+                    <b>{categories.find(c => c.value === a.fee_category)?.label || a.fee_category}</b>
+                    {a.is_exempted && <span className="student-fee-exempt-label">Exempted</span>}
+                  </div>
+                  <div className="student-fee-values">
+                    <span>Due <b>{money(a.amount_due)}</b></span>
+                    <span>Paid <b>{money(a.amount_paid)}</b></span>
+                    <span>Balance <b>{money(a.outstanding_balance)}</b></span>
+                  </div>
+                  <div className="student-fee-actions">
+                    {a.fee_category === 'school_fees' && <button className="quiet-btn" onClick={() => void toggleExemption(a)}>{a.is_exempted ? 'Remove exemption' : 'Exempt School Fees'}</button>}
+                    {!a.is_exempted && a.outstanding_balance > 0 && <button className="primary-btn" onClick={() => { setSelectedAccount(a.id); setPaymentAmount(String(a.outstanding_balance)); }}>Receive payment</button>}
+                    {a.outstanding_balance <= 0 && !a.is_exempted && <span className="student-fee-paid-label">Fully paid</span>}
+                  </div>
+                </div>)}
               </div>
-              <div className="student-fee-values">
-                <span>Due <b>{money(a.amount_due)}</b></span>
-                <span>Paid <b>{money(a.amount_paid)}</b></span>
-                <span>Balance <b>{money(a.outstanding_balance)}</b></span>
-              </div>
-              <div className="student-fee-actions">
-                {a.fee_category === 'school_fees' && <button className="quiet-btn" onClick={() => void toggleExemption(a)}>{a.is_exempted ? 'Remove exemption' : 'Exempt School Fees'}</button>}
-                {!a.is_exempted && a.outstanding_balance > 0 && <button className="primary-btn" onClick={() => { setSelectedAccount(a.id); setPaymentAmount(String(a.outstanding_balance)); }}>Receive payment</button>}
-              </div>
-            </div>)}
-          </div></td>
-        </tr>)}
-        {!groupedAccounts.length && <tr><td colSpan={2}>No student fee accounts found. Save fee amounts, then create student accounts.</td></tr>}
-      </tbody></table></div>
+            </div>}
+          </section>;
+        })}
+        {!groupedAccounts.length && <div className="empty-cell">No student fee accounts found. Save fee amounts, then create student accounts.</div>}
+      </div>
       {selected && <form onSubmit={recordPayment} className="panel form-panel" style={{ marginTop: 18 }}>
         <div className="panel-heading"><div><span className="eyebrow">PAYMENT ENTRY</span><h3>{selected.student_name_snapshot}</h3><p>Outstanding: {money(selected.outstanding_balance)}</p></div><button type="button" className="quiet-btn" onClick={() => setSelectedAccount('')}>Close</button></div>
         <div className="fees-grid"><label>Amount (₦)<input type="number" min="0.01" max={selected.outstanding_balance} step="0.01" required value={paymentAmount} onChange={e => setPaymentAmount(e.target.value)} /></label><label>Payment method<select value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="pos">POS</option><option value="other">Other</option></select></label><label>Reference (optional)<input value={paymentReference} onChange={e => setPaymentReference(e.target.value)} /></label><label>Note (optional)<input value={paymentNote} onChange={e => setPaymentNote(e.target.value)} /></label></div>
