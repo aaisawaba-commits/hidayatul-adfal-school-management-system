@@ -111,6 +111,12 @@ Deno.serve(async (req) => {
       const accountById = new Map(scopedAccounts.map((account: any) => [account.id, account]));
       const accountIds = scopedAccounts.map((account: any) => account.id);
       const totals = new Map<string, number>();
+      const reportSections = actorSection ? [actorSection] : ["primary", "junior", "senior"];
+      for (const section of reportSections) {
+        for (const feeCategory of categories) {
+          for (const feeTerm of terms) totals.set(section + "|" + feeCategory + "|" + feeTerm, 0);
+        }
+      }
       for (let offset = 0; offset < accountIds.length; offset += 200) {
         const batch = accountIds.slice(offset, offset + 200);
         for (let start = 0; ; start += 1000) {
