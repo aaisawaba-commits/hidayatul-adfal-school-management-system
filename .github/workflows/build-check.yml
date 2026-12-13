@@ -5,6 +5,7 @@ on:
     branches:
       - feature/accountant-role
       - feature/student-fee-ledger-grouped-ui
+      - feature/student-fee-accordion-selection
     paths:
       - "src/**"
       - "public/**"
