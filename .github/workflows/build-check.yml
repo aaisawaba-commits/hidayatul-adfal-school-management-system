@@ -6,6 +6,7 @@ on:
       - feature/accountant-role
       - feature/student-fee-ledger-grouped-ui
       - feature/student-fee-accordion-selection
+      - feature/section-accountants-receipt-branding
     paths:
       - "src/**"
       - "public/**"

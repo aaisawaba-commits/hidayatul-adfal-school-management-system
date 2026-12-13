@@ -141,6 +141,8 @@ const nav = [
 const globalSchoolManagers = ['owner', 'principal', 'headmaster'];
 const sectionLeadershipRoles = ['principal_junior', 'principal_senior', 'headmaster_primary'];
 const examOfficerRoles = ['exam_officer_primary', 'exam_officer_junior', 'exam_officer', 'exam_officer_senior'];
+const accountantRoles = ['accountant', 'accountant_primary', 'accountant_junior', 'accountant_senior'];
+const accountantSectionForRole = (role: string | null | undefined) => role === 'accountant_primary' ? 'primary' : role === 'accountant_junior' ? 'junior' : role === 'accountant_senior' ? 'senior' : '';
 const admissionOfficerRoles = ['admission_officer_primary', 'admission_officer_junior', 'admission_officer_senior'];
 const scoreDeletionRoles = ['owner', 'principal_senior', 'principal_junior', 'exam_officer_junior'];
 const admissionSectionForRole = (role: string | null | undefined) => role === 'admission_officer_primary' ? 'primary' : role === 'admission_officer_junior' ? 'junior' : role === 'admission_officer_senior' ? 'senior' : '';
@@ -166,7 +168,10 @@ const managementSectionForRole = (role: string | null | undefined) =>
       : role === 'headmaster_primary' ? 'primary' : '';
 const roleLabelFor = (role: string) => ({
   owner: 'School Owner',
-  accountant: 'Accountant',
+  accountant: 'Accountant · Legacy school-wide access',
+  accountant_primary: 'Accountant · Primary',
+  accountant_junior: 'Accountant · Junior',
+  accountant_senior: 'Accountant · Senior',
   principal: 'Principal · Legacy school-wide access',
   headmaster: 'Headmaster · Legacy school-wide access',
   principal_junior: 'Principal Junior',
@@ -184,7 +189,9 @@ const roleLabelFor = (role: string) => ({
 } as Record<string, string>)[role] || role.replaceAll('_', ' ');
 const staffRoleOptionsFor = (actorRole: string | null) => {
   const allOptions = [
-    { value: 'accountant', label: 'Accountant' },
+    { value: 'accountant_primary', label: 'Accountant · Primary' },
+    { value: 'accountant_junior', label: 'Accountant · Junior' },
+    { value: 'accountant_senior', label: 'Accountant · Senior' },
     { value: 'principal_junior', label: 'Principal Junior' },
     { value: 'principal_senior', label: 'Principal Senior' },
     { value: 'headmaster_primary', label: 'Headmaster · Primary' },
@@ -497,14 +504,17 @@ function App() {
       setTab('parent-portal-home');
       return;
     }
-    if (activeRole === 'accountant') {
+    if (accountantRoles.includes(activeRole || '')) {
       // Accountants need only class names for the fee workspace; student and ledger data
       // are loaded by the School Fees Edge Function under its own role check.
       try {
         const { data } = await api.get('/api/classes');
-        setClassList(data.classes || classes);
+        const accountantSection = accountantSectionForRole(activeRole);
+        const availableClasses = data.classes || classes;
+        setClassList(accountantSection ? availableClasses.filter((name: string) => admissionSectionForClassName(name) === accountantSection) : availableClasses);
       } catch {
-        setClassList(classes);
+        const accountantSection = accountantSectionForRole(activeRole);
+        setClassList(accountantSection ? classes.filter(name => admissionSectionForClassName(name) === accountantSection) : classes);
       }
       setStudents([]);
       setArchivedStudents([]);
@@ -525,7 +535,7 @@ function App() {
     setResults(r.data.items || []);
     setClassList(c.data.classes || []);
     setAssignments(a.data.assignments || []);
-    if (activeRole === 'accountant') setTab('school-fees');
+    if (accountantRoles.includes(activeRole || '')) setTab('school-fees');
     if (activeRole === 'teacher') {
       const teacherAssignments = a.data.assignments || [];
       const classAssignments = teacherAssignments.filter((x: any) => x.className && x.kind === 'class');
@@ -1687,13 +1697,13 @@ if (passwordRecovery) {
         <nav>
           {nav
             .filter(n =>
-              (role === 'accountant' ? ['profile', 'school-fees'].includes(n.id) : true) &&
+              (accountantRoles.includes(role || '') ? ['profile', 'school-fees'].includes(n.id) : true) &&
               (role === 'parent'
                 ? n.id === 'parent-portal-home'
                 : (!admissionOfficerRoles.includes(role || '') || n.id === 'students' || n.id === 'parent-accounts')) &&
               (n.id !== 'parent-portal-home' || role === 'parent') &&
-              (n.id !== 'overview' || role !== 'accountant') &&
-              (n.id !== 'school-fees' || ['accountant', 'owner', 'principal', 'headmaster'].includes(role || '')) &&
+              (n.id !== 'overview' || !accountantRoles.includes(role || '')) &&
+              (n.id !== 'school-fees' || [...accountantRoles, 'owner', 'principal', 'headmaster'].includes(role || '')) &&
               (n.id !== 'parent-accounts' || isManagementRole(role) || admissionOfficerRoles.includes(role || '')) &&
               (n.id !== 'team' || isManagementRole(role)) &&
               (n.id !== 'students' || isManagementRole(role) || examOfficerRoles.includes(role || '') || admissionOfficerRoles.includes(role || '') || role === 'teacher') &&
@@ -1799,7 +1809,7 @@ if (passwordRecovery) {
             </button>
           </div>
         )}
-        {tab === 'school-fees' && ['accountant', 'owner', 'principal', 'headmaster'].includes(role || '') && (
+        {tab === 'school-fees' && [...accountantRoles, 'owner', 'principal', 'headmaster'].includes(role || '') && (
           <SchoolFees classOptions={classList.length ? classList : classes} />
         )}
         {tab === 'overview' && (
