@@ -1507,6 +1507,9 @@ tbody tr:last-child td {
   }
 }
 .report-sheet {
+  border: 3px double #315d45;
+  padding: 14px;
+  background: #fff;
   font-family: Arial, Helvetica, sans-serif;
   color: #202b25;
   font-size: 12px;
@@ -1966,7 +1969,7 @@ tbody tr:last-child td {
   @page { size: A4 portrait; margin: 14mm; }
   body * { visibility: hidden !important; }
   #print-report, #print-report * { visibility: visible !important; }
-  #print-report { position: absolute; left: 0; top: 0; width: 100%; padding: 0; border: 0; box-shadow: none; color: #111; background: #fff; }
+  #print-report { position: absolute; left: 0; top: 0; width: 100%; padding: 14px; border: 3px double #315d45; box-shadow: none; color: #111; background: #fff; }
   .report-school-logo { width: 76px; height: 76px; }
   .report-school-heading h2 { color: #111; }
   .report-school-heading p { color: #333; }
