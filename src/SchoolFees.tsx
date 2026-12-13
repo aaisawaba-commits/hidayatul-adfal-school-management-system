@@ -27,6 +27,9 @@ export default function SchoolFees({ classOptions }: { classOptions: string[] })
   const [accounts, setAccounts] = useState<FeeAccount[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [summaryRows, setSummaryRows] = useState<any[]>([]);
+  const [summaryLoaded, setSummaryLoaded] = useState(false);
+  const [summaryLoading, setSummaryLoading] = useState(false);
   const [selectedAccount, setSelectedAccount] = useState('');
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('cash');
@@ -59,6 +62,26 @@ export default function SchoolFees({ classOptions }: { classOptions: string[] })
   }, [request, session, term]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+
+  const loadSessionSummary = async () => {
+    setSummaryLoading(true); setError('');
+    try {
+      const data = await request({ action: 'session-summary', academicSession: session });
+      setSummaryRows(data.summary || []);
+      setSummaryLoaded(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load the session collection report.');
+    } finally { setSummaryLoading(false); }
+  };
+  const summaryTotal = (section: string, category: FeeCategory, selectedTerm: string) =>
+    Number(summaryRows.find(row => row.section === section && row.fee_category === category && row.term === selectedTerm)?.total || 0);
+  const summarySections = ['primary', 'junior', 'senior'].filter(section =>
+    summaryRows.some(row => row.section === section)
+  );
+  const selectedSessionTotal = (section: string, category?: FeeCategory) =>
+    terms.reduce((sum, selectedTerm) => sum + (category
+      ? summaryTotal(section, category, selectedTerm)
+      : categories.reduce((categorySum, item) => categorySum + summaryTotal(section, item.value, selectedTerm), 0)), 0);
 
   const selected = accounts.find(a => a.id === selectedAccount);
   const classStudents = students.filter(s => s.class_name === className);
@@ -157,6 +180,29 @@ export default function SchoolFees({ classOptions }: { classOptions: string[] })
       </form>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16 }}><p className="form-hint" style={{ marginTop: 12 }}>Changing a fee amount does not alter existing student balances. New amounts apply only when creating accounts that do not already exist for this term.</p><button className="quiet-btn" disabled={busy} onClick={assess}>Create missing student accounts</button><button className="quiet-btn" disabled={busy} onClick={refresh}>Refresh records</button><button className="quiet-btn" disabled={busy} onClick={loadAudit}>Audit history</button></div>
       <div className="table-wrap" style={{ marginTop: 18 }}><table><thead><tr><th>Class</th><th>Fee category</th><th>Amount</th></tr></thead><tbody>{configurations.filter(c => c.class_name === className).map(c => <tr key={c.id}><td>{c.class_name}</td><td>{categories.find(x => x.value === c.fee_category)?.label || c.fee_category}</td><td>{money(c.amount_due)}</td></tr>)}{!configurations.some(c => c.class_name === className) && <tr><td colSpan={3}>No fee amounts saved for this class and term yet.</td></tr>}</tbody></table></div>
+      <div style={{ marginTop: 20, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <button type="button" className="primary-btn" disabled={summaryLoading || busy || !session.trim()} onClick={loadSessionSummary}>{summaryLoading ? 'Generating report…' : 'Generate term & session collection report'}</button>
+        <span className="form-hint">Shows actual payments received, excluding voided receipts, for all three terms in {session}.</span>
+      </div>
+      {summaryLoaded && <div className="table-wrap" style={{ marginTop: 16 }}>
+        <h3 style={{ margin: '8px 0 12px' }}>Collection summary · {session}</h3>
+        <table>
+          <thead><tr><th>School section</th><th>Fee category</th><th>1st Term</th><th>2nd Term</th><th>3rd Term</th><th>Session total</th></tr></thead>
+          <tbody>
+            {summarySections.map(section => <React.Fragment key={section}>
+              {categories.map(category => <tr key={section + '-' + category.value}>
+                <td>{section === 'primary' ? 'Primary' : section === 'junior' ? 'Junior' : 'Senior'}</td>
+                <td>{category.label}</td>
+                {terms.map(selectedTerm => <td key={selectedTerm}>{money(summaryTotal(section, category.value, selectedTerm))}</td>)}
+                <td><b>{money(selectedSessionTotal(section, category.value))}</b></td>
+              </tr>)}
+              <tr key={section + '-total'}><td colSpan={2}><b>{section === 'primary' ? 'Primary' : section === 'junior' ? 'Junior' : 'Senior'} section total</b></td><td colSpan={3}></td><td><b>{money(selectedSessionTotal(section))}</b></td></tr>
+            </React.Fragment>)}
+            <tr><td colSpan={2}><b>GRAND TOTAL · ALL SECTIONS</b></td><td colSpan={3}></td><td><b>{money(summarySections.reduce((sum, section) => sum + selectedSessionTotal(section), 0))}</b></td></tr>
+            {!summarySections.length && <tr><td colSpan={6}>No payments have been recorded for this academic session yet.</td></tr>}
+          </tbody>
+        </table>
+      </div>}
     </div>
     {view === 'accounts' ? <div className="panel table-panel" style={{ marginTop: 20 }}>
       <div className="panel-heading"><div><span className="eyebrow">STUDENT LEDGER</span><h3>Fee accounts · {className}</h3><p>{filteredAccounts.length} fee account records for {session}, {term}.</p></div><input aria-label="Search student" placeholder="Search name or admission no." value={search} onChange={e => setSearch(e.target.value)} /></div>
