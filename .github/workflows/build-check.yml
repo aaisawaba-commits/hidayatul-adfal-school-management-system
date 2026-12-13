@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/accountant-role
+      - feature/student-fee-ledger-grouped-ui
     paths:
       - "src/**"
       - "public/**"
@@ -19,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: accountant-role-build-check
+  group: school-app-build-check
   cancel-in-progress: true
 
 jobs:
