@@ -1898,7 +1898,7 @@ if (passwordRecovery) {
             </button>
           </div>
         )}
-        {tab === 'school-fees' && [...accountantRoles, 'owner', 'principal', 'headmaster'].includes(role || '') && (
+        {tab === 'school-fees' && [...accountantRoles, ...globalSchoolManagers, ...sectionLeadershipRoles].includes(role || '') && (
           <SchoolFees classOptions={classList.length ? classList : classes} />
         )}
         {tab === 'overview' && (
