@@ -66,6 +66,27 @@ export default function SchoolFees({ classOptions }: { classOptions: string[] })
     (a.student_name_snapshot + ' ' + a.admission_no_snapshot).toLowerCase().includes(search.toLowerCase())
   ), [accounts, className, search]);
 
+  const groupedAccounts = useMemo(() => {
+    const groups = new Map<string, { studentId: string; studentName: string; admissionNo: string; accounts: FeeAccount[] }>();
+    filteredAccounts.forEach(account => {
+      const existing = groups.get(account.student_id);
+      if (existing) existing.accounts.push(account);
+      else groups.set(account.student_id, {
+        studentId: account.student_id,
+        studentName: account.student_name_snapshot,
+        admissionNo: account.admission_no_snapshot,
+        accounts: [account],
+      });
+    });
+    return Array.from(groups.values()).map(group => ({
+      ...group,
+      accounts: [...group.accounts].sort((a, b) =>
+        categories.findIndex(category => category.value === a.fee_category) -
+        categories.findIndex(category => category.value === b.fee_category)
+      ),
+    }));
+  }, [filteredAccounts]);
+
   const runAction = async (body: Record<string, unknown>, success: string) => {
     setBusy(true); setError(''); setNotice('');
     try { await request(body); setNotice(success); await refresh(); }
@@ -129,9 +150,28 @@ export default function SchoolFees({ classOptions }: { classOptions: string[] })
     </div>
     {view === 'accounts' ? <div className="panel table-panel" style={{ marginTop: 20 }}>
       <div className="panel-heading"><div><span className="eyebrow">STUDENT LEDGER</span><h3>Fee accounts · {className}</h3><p>{filteredAccounts.length} fee account records for {session}, {term}.</p></div><input aria-label="Search student" placeholder="Search name or admission no." value={search} onChange={e => setSearch(e.target.value)} /></div>
-      <div className="table-wrap"><table><thead><tr><th>Student</th><th>Fee type</th><th>Due</th><th>Paid</th><th>Balance</th><th>Actions</th></tr></thead><tbody>
-        {filteredAccounts.map(a => <tr key={a.id}><td><b>{a.student_name_snapshot}</b><small style={{ display: 'block' }}>{a.admission_no_snapshot}</small></td><td>{categories.find(c => c.value === a.fee_category)?.label}{a.is_exempted && <small style={{ display: 'block' }}>Exempted</small>}</td><td>{money(a.amount_due)}</td><td>{money(a.amount_paid)}</td><td><b>{money(a.outstanding_balance)}</b></td><td><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{a.fee_category === 'school_fees' && <button className="quiet-btn" onClick={() => void toggleExemption(a)}>{a.is_exempted ? 'Remove exemption' : 'Exempt'}</button>}{!a.is_exempted && a.outstanding_balance > 0 && <button className="primary-btn" onClick={() => { setSelectedAccount(a.id); setPaymentAmount(String(a.outstanding_balance)); }}>Receive payment</button>}</div></td></tr>)}
-        {!filteredAccounts.length && <tr><td colSpan={6}>No student fee accounts found. Save fee amounts, then create student accounts.</td></tr>}
+      <div className="table-wrap"><table><thead><tr><th>Student</th><th>Fee categories and payment options</th></tr></thead><tbody>
+        {groupedAccounts.map(group => <tr key={group.studentId}>
+          <td className="student-fee-name"><b>{group.studentName}</b><small>{group.admissionNo}</small></td>
+          <td><div className="student-fee-category-grid">
+            {group.accounts.map(a => <div className="student-fee-category-card" key={a.id}>
+              <div className="student-fee-category-heading">
+                <b>{categories.find(c => c.value === a.fee_category)?.label || a.fee_category}</b>
+                {a.is_exempted && <span className="student-fee-exempt-label">Exempted</span>}
+              </div>
+              <div className="student-fee-values">
+                <span>Due <b>{money(a.amount_due)}</b></span>
+                <span>Paid <b>{money(a.amount_paid)}</b></span>
+                <span>Balance <b>{money(a.outstanding_balance)}</b></span>
+              </div>
+              <div className="student-fee-actions">
+                {a.fee_category === 'school_fees' && <button className="quiet-btn" onClick={() => void toggleExemption(a)}>{a.is_exempted ? 'Remove exemption' : 'Exempt School Fees'}</button>}
+                {!a.is_exempted && a.outstanding_balance > 0 && <button className="primary-btn" onClick={() => { setSelectedAccount(a.id); setPaymentAmount(String(a.outstanding_balance)); }}>Receive payment</button>}
+              </div>
+            </div>)}
+          </div></td>
+        </tr>)}
+        {!groupedAccounts.length && <tr><td colSpan={2}>No student fee accounts found. Save fee amounts, then create student accounts.</td></tr>}
       </tbody></table></div>
       {selected && <form onSubmit={recordPayment} className="panel form-panel" style={{ marginTop: 18 }}>
         <div className="panel-heading"><div><span className="eyebrow">PAYMENT ENTRY</span><h3>{selected.student_name_snapshot}</h3><p>Outstanding: {money(selected.outstanding_balance)}</p></div><button type="button" className="quiet-btn" onClick={() => setSelectedAccount('')}>Close</button></div>
