@@ -8,7 +8,9 @@ const cors = {
 const reply = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const clean = (value: unknown, max = 180) => typeof value === "string" ? value.trim().slice(0, max) : "";
-const allowedRoles = ["accountant", "owner", "principal", "headmaster"];
+const allowedRoles = ["accountant", "accountant_primary", "accountant_junior", "accountant_senior", "owner", "principal", "headmaster"];
+const sectionForRole = (role: string) => role === "accountant_primary" ? "primary" : role === "accountant_junior" ? "junior" : role === "accountant_senior" ? "senior" : "";
+const sectionForClass = (name: string) => { const value = String(name || "").trim().toLowerCase(); return value.startsWith("primary") || value.startsWith("pri") ? "primary" : value.startsWith("js") || value.startsWith("jss") || value.startsWith("junior") ? "junior" : value.startsWith("ss") || value.startsWith("senior") ? "senior" : ""; };
 const categories = ["school_fees", "examination_fee", "pta_fee"];
 const terms = ["1st Term", "2nd Term", "3rd Term"];
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -36,6 +38,8 @@ Deno.serve(async (req) => {
       return reply({ error: "Only an active Accountant, Owner, Principal or Headmaster can access School Fees." }, 403);
     }
 
+    const actorSection = sectionForRole(String(actor.role || ""));
+    const classAllowed = (name: string) => !actorSection || sectionForClass(name) === actorSection;
     const body = await req.json();
     const action = clean(body.action, 40);
     const session = clean(body.academicSession, 20);
@@ -55,7 +59,10 @@ Deno.serve(async (req) => {
       if (configsResult.error) throw configsResult.error;
       if (accountsResult.error) throw accountsResult.error;
       if (studentsResult.error) throw studentsResult.error;
-      const accountIds = (accountsResult.data || []).map((row: any) => row.id);
+      const scopedConfigurations = (configsResult.data || []).filter((row: any) => classAllowed(row.class_name));
+      const scopedAccounts = (accountsResult.data || []).filter((row: any) => classAllowed(row.class_name));
+      const scopedStudents = (studentsResult.data || []).filter((row: any) => classAllowed(row.class_name));
+      const accountIds = scopedAccounts.map((row: any) => row.id);
       const { data: payments, error: paymentsError } = accountIds.length
         ? await admin.from("school_fee_payments").select("id,account_id,receipt_number,amount_paid,payment_method,payment_reference,note,paid_at,received_by,voided_at,void_reason")
             .in("account_id", accountIds).order("paid_at", { ascending: false })
@@ -84,11 +91,12 @@ Deno.serve(async (req) => {
         outstanding_balance: account.is_exempted ? 0 : Math.max(0, Number(account.amount_due) - (paidByAccount.get(account.id) || 0)),
         payments: paymentsWithNames.filter((payment: any) => payment.account_id === account.id),
       }));
-      return reply({ configurations: configsResult.data || [], accounts, students: studentsResult.data || [] });
+      return reply({ configurations: scopedConfigurations, accounts, students: scopedStudents });
     }
 
     if (action === "save-fee") {
       if (!session || !terms.includes(term) || !className || !categories.includes(body.feeCategory)) return reply({ error: "Complete the session, term, class and fee category." }, 400);
+      if (!classAllowed(className)) return reply({ error: "You can manage fees only for your assigned school section." }, 403);
       const amount = Number(body.amountDue);
       if (!Number.isFinite(amount) || amount < 0 || amount > 100000000) return reply({ error: "Enter a valid fee amount." }, 400);
       const { data, error } = await admin.rpc("school_fee_save_configuration", { p_session: session, p_term: term, p_class_name: className, p_fee_category: body.feeCategory, p_amount: amount, p_actor_id: actorId });
@@ -98,6 +106,7 @@ Deno.serve(async (req) => {
 
     if (action === "assess-class") {
       if (!session || !terms.includes(term) || !className) return reply({ error: "Choose a class, session and term." }, 400);
+      if (!classAllowed(className)) return reply({ error: "You can assess students only in your assigned school section." }, 403);
       const { data, error } = await admin.rpc("school_fee_assess_class", { p_session: session, p_term: term, p_class_name: className, p_actor_id: actorId });
       if (error) return reply({ error: error.message || "Student fee accounts could not be assessed." }, 400);
       return reply(data);
@@ -107,6 +116,9 @@ Deno.serve(async (req) => {
       const accountId = clean(body.accountId, 50);
       const reason = clean(body.reason, 500);
       if (!uuidPattern.test(accountId) || reason.length < 5) return reply({ error: "Choose the School Fees account and enter a clear exemption reason." }, 400);
+      const { data: exemptionAccount, error: exemptionLookupError } = await admin.from("school_fee_accounts").select("class_name").eq("id", accountId).maybeSingle();
+      if (exemptionLookupError) throw exemptionLookupError;
+      if (!exemptionAccount || !classAllowed(exemptionAccount.class_name)) return reply({ error: "You can update exemptions only for students in your assigned school section." }, 403);
       const { data, error } = await admin.rpc("school_fee_set_exemption", { p_account_id: accountId, p_exempt: body.exempt === true, p_reason: reason, p_actor_id: actorId });
       if (error) return reply({ error: error.message || "The exemption could not be updated." }, 400);
       return reply({ account: data });
@@ -117,6 +129,9 @@ Deno.serve(async (req) => {
       const amount = Number(body.amount);
       const method = clean(body.paymentMethod, 30);
       if (!uuidPattern.test(accountId)) return reply({ error: "Select a valid student fee account." }, 400);
+      const { data: paymentAccount, error: paymentAccountError } = await admin.from("school_fee_accounts").select("class_name").eq("id", accountId).maybeSingle();
+      if (paymentAccountError) throw paymentAccountError;
+      if (!paymentAccount || !classAllowed(paymentAccount.class_name)) return reply({ error: "You can receive payments only for students in your assigned school section." }, 403);
       const { data, error } = await admin.rpc("school_fee_record_payment", {
         p_account_id: accountId, p_amount: amount, p_payment_method: method,
         p_payment_reference: clean(body.paymentReference, 120),
@@ -130,6 +145,12 @@ Deno.serve(async (req) => {
       const paymentId = clean(body.paymentId, 50);
       const reason = clean(body.reason, 500);
       if (!uuidPattern.test(paymentId)) return reply({ error: "Select a valid payment record." }, 400);
+      const { data: paymentRecord, error: paymentLookupError } = await admin.from("school_fee_payments").select("account_id").eq("id", paymentId).maybeSingle();
+      if (paymentLookupError) throw paymentLookupError;
+      if (!paymentRecord) return reply({ error: "The payment record was not found." }, 404);
+      const { data: voidAccount, error: voidAccountError } = await admin.from("school_fee_accounts").select("class_name").eq("id", paymentRecord.account_id).maybeSingle();
+      if (voidAccountError) throw voidAccountError;
+      if (!voidAccount || !classAllowed(voidAccount.class_name)) return reply({ error: "You can void receipts only for students in your assigned school section." }, 403);
       const { data, error } = await admin.rpc("school_fee_void_payment", {
         p_payment_id: paymentId, p_reason: reason, p_actor_id: actorId,
       });
@@ -147,7 +168,14 @@ Deno.serve(async (req) => {
         : { data: [], error: null } as any;
       if (staffError) throw staffError;
       const staffNames = new Map((staffProfiles || []).map((profile: any) => [profile.id, profile.full_name || "Unknown staff"]));
-      const auditLogs = (data || []).map((log: any) => ({
+      const scopedLogs = actorSection
+        ? (data || []).filter((log: any) => {
+            const afterClass = log.after_data?.class_name || log.after_data?.className;
+            const beforeClass = log.before_data?.class_name || log.before_data?.className;
+            return (afterClass && classAllowed(afterClass)) || (beforeClass && classAllowed(beforeClass));
+          })
+        : (data || []);
+      const auditLogs = scopedLogs.map((log: any) => ({
         ...log, actor_name: staffNames.get(log.actor_id) || "Unknown staff",
       }));
       return reply({ auditLogs });
