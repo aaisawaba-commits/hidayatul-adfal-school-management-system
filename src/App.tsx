@@ -189,7 +189,6 @@ const roleLabelFor = (role: string) => ({
 } as Record<string, string>)[role] || role.replaceAll('_', ' ');
 const staffRoleOptionsFor = (actorRole: string | null) => {
   const allOptions = [
-    { value: 'accountant', label: 'Accountant · Legacy school-wide access' },
     { value: 'accountant_primary', label: 'Accountant · Primary' },
     { value: 'accountant_junior', label: 'Accountant · Junior' },
     { value: 'accountant_senior', label: 'Accountant · Senior' },
