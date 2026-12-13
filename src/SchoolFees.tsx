@@ -82,6 +82,10 @@ export default function SchoolFees({ classOptions }: { classOptions: string[] })
     terms.reduce((sum, selectedTerm) => sum + (category
       ? summaryTotal(section, category, selectedTerm)
       : categories.reduce((categorySum, item) => categorySum + summaryTotal(section, item.value, selectedTerm), 0)), 0);
+  const sectionTermTotal = (section: string, selectedTerm: string) =>
+    categories.reduce((sum, category) => sum + summaryTotal(section, category.value, selectedTerm), 0);
+  const grandTermTotal = (selectedTerm: string) =>
+    summarySections.reduce((sum, section) => sum + sectionTermTotal(section, selectedTerm), 0);
 
   const selected = accounts.find(a => a.id === selectedAccount);
   const classStudents = students.filter(s => s.class_name === className);
@@ -196,9 +200,9 @@ export default function SchoolFees({ classOptions }: { classOptions: string[] })
                 {terms.map(selectedTerm => <td key={selectedTerm}>{money(summaryTotal(section, category.value, selectedTerm))}</td>)}
                 <td><b>{money(selectedSessionTotal(section, category.value))}</b></td>
               </tr>)}
-              <tr key={section + '-total'}><td colSpan={2}><b>{section === 'primary' ? 'Primary' : section === 'junior' ? 'Junior' : 'Senior'} section total</b></td><td colSpan={3}></td><td><b>{money(selectedSessionTotal(section))}</b></td></tr>
+              <tr key={section + '-total'}><td colSpan={2}><b>{section === 'primary' ? 'Primary' : section === 'junior' ? 'Junior' : 'Senior'} section total · all fees</b></td>{terms.map(selectedTerm => <td key={selectedTerm}><b>{money(sectionTermTotal(section, selectedTerm))}</b></td>)}<td><b>{money(selectedSessionTotal(section))}</b></td></tr>
             </React.Fragment>)}
-            <tr><td colSpan={2}><b>GRAND TOTAL · ALL SECTIONS</b></td><td colSpan={3}></td><td><b>{money(summarySections.reduce((sum, section) => sum + selectedSessionTotal(section), 0))}</b></td></tr>
+            <tr><td colSpan={2}><b>GRAND TOTAL · ALL SECTIONS</b></td>{terms.map(selectedTerm => <td key={selectedTerm}><b>{money(grandTermTotal(selectedTerm))}</b></td>)}<td><b>{money(summarySections.reduce((sum, section) => sum + selectedSessionTotal(section), 0))}</b></td></tr>
             {!summarySections.length && <tr><td colSpan={6}>No payments have been recorded for this academic session yet.</td></tr>}
           </tbody>
         </table>
