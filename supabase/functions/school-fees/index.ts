@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
       for (const payment of paymentsWithNames) {
         if (!payment.voided_at) paidByAccount.set(payment.account_id, (paidByAccount.get(payment.account_id) || 0) + Number(payment.amount_paid));
       }
-      const accounts = (accountsResult.data || []).map((account: any) => ({
+      const accounts = scopedAccounts.map((account: any) => ({
         ...account,
         amount_paid: paidByAccount.get(account.id) || 0,
         outstanding_balance: account.is_exempted ? 0 : Math.max(0, Number(account.amount_due) - (paidByAccount.get(account.id) || 0)),
