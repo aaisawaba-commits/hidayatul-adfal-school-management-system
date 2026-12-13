@@ -171,7 +171,7 @@ Deno.serve(async (req) => {
       let scopedEntityIds = new Set<string>();
       if (actorSection) {
         const [{ data: sectionAccounts, error: sectionAccountsError }, { data: sectionConfigs, error: sectionConfigsError }] = await Promise.all([
-          admin.from("school_fee_accounts").select("id").then((result: any) => ({ ...result, data: (result.data || []).filter((row: any) => classAllowed(row.class_name)) })),
+          admin.from("school_fee_accounts").select("id,class_name").then((result: any) => ({ ...result, data: (result.data || []).filter((row: any) => classAllowed(row.class_name)) })),
           admin.from("school_fee_configurations").select("id,class_name"),
         ]);
         if (sectionAccountsError) throw sectionAccountsError;
