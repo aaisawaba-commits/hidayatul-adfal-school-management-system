@@ -36,4 +36,4 @@ jobs:
             echo "::error::Add SUPABASE_ACCESS_TOKEN to GitHub Actions repository secrets before deploying."
             exit 1
           fi
-          supabase functions deploy school-fees --project-ref kpendnweidrocsnrgjyg
+          supabase functions deploy school-fees --project-ref kpendnweidrocsnrgjyg --yes
