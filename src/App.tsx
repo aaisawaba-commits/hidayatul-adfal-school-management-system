@@ -325,6 +325,8 @@ function App() {
   const [publicPortalResult, setPublicPortalResult] = useState<any>(null);
   const [publicPortalError, setPublicPortalError] = useState('');
   const [publicPortalForm, setPublicPortalForm] = useState({ admissionNo: '', pin: '' });
+  const [publicReportSession, setPublicReportSession] = useState('');
+  const [publicReportTerm, setPublicReportTerm] = useState('');
   const [pinStudentId, setPinStudentId] = useState('');
   const [pinValue, setPinValue] = useState('');
   const [pinStudentDetails, setPinStudentDetails] = useState<{ fullName: string; admissionNo: string } | null>(null);
@@ -1298,7 +1300,7 @@ if (passwordRecovery) {
   };
   const changeStaffRole = async (member: any, nextRole: string) => { if (!nextRole || nextRole === member.role) return; if (!window.confirm('Change ' + (member.name || member.email) + ' from ' + member.role + ' to ' + nextRole + '?')) return; setBusy(true); setErrorText(''); try { await api.post('/api/team/' + encodeURIComponent(member.userId) + '/role', { role: nextRole }); await loadTeam(); flash('Staff role updated successfully.'); } catch (err) { fail(err); await loadTeam(); } finally { setBusy(false); } };
   const lookupPortal = async (e: React.FormEvent) => { e.preventDefault(); const { data } = await api.post('/api/public/results', portalStudent); setPortalResults(data); };
-  const lookupPublicPortal = async (e: React.FormEvent) => { e.preventDefault(); setPublicPortalError(''); setPublicPortalResult(null); try { const { data } = await api.post('/api/public/results', publicPortalForm); setPublicPortalResult(data); } catch (err) { setPublicPortalError(err instanceof Error ? err.message : 'Unable to find results. Check your details.'); } };
+  const lookupPublicPortal = async (e: React.FormEvent) => { e.preventDefault(); setPublicPortalError(''); setPublicPortalResult(null); try { const { data } = await api.post('/api/public/results', publicPortalForm); setPublicPortalResult(data); setPublicReportSession(data.results?.[0]?.session || ''); setPublicReportTerm(data.results?.[0]?.term || '1st Term'); } catch (err) { setPublicPortalError(err instanceof Error ? err.message : 'Unable to find results. Check your details.'); } };
   const publishResults = async () => {
     setBusy(true);
     setErrorText('');
@@ -1462,8 +1464,95 @@ if (passwordRecovery) {
       </main>
     );
   }
-  if (window.location.hash.startsWith('#/student-results'))
-    return (<main className="access-page"><div className="access-card"><div className="brand-mark"><GraduationCap /></div><h2>Student result portal</h2><p>Enter your admission number and private six-digit PIN to view published results.</p><form onSubmit={lookupPublicPortal}><Field label="Admission number"><input required value={publicPortalForm.admissionNo} onChange={e=>setPublicPortalForm({...publicPortalForm,admissionNo:e.target.value})}/></Field><Field label="Six-digit PIN"><input required type="password" inputMode="numeric" maxLength={6} pattern="[0-9]{6}" value={publicPortalForm.pin} onChange={e=>setPublicPortalForm({...publicPortalForm,pin:e.target.value})}/></Field><button className="primary-btn full-btn">Check my result</button></form>{publicPortalError && <div className="error-box">{publicPortalError}</div>}{publicPortalResult && <div className="panel table-panel"><div className="panel-heading"><div><span className="eyebrow">PUBLISHED ACADEMIC RECORD</span><h3>{publicPortalResult.student.fullName}</h3><p>{publicPortalResult.student.className} · {publicPortalResult.student.admissionNo}</p></div><GraduationCap/></div>{publicPortalResult.results.length ? <div className="table-wrap"><table><thead><tr><th>Session</th><th>Term</th><th>Subject</th><th>CA1</th><th>CA2</th><th>Exam</th><th>Total</th></tr></thead><tbody>{publicPortalResult.results.map((r:any,i:number)=><tr key={i}><td>{r.session || '—'}</td><td>{r.term || '1st Term'}</td><td>{r.subject}</td><td>{r.ca1}</td><td>{r.ca2}</td><td>{r.exam}</td><td><b>{r.total}/100</b></td></tr>)}</tbody></table></div> : <p>No published results are available for this student yet.</p>}</div>}<a href="/" className="quiet-btn">Staff login</a></div></main>);
+  if (window.location.hash.startsWith('#/student-results')) {
+    const publishedRows = publicPortalResult?.results || [];
+    const reportSessions = [...new Set(publishedRows.map((row: any) => row.session || '—'))] as string[];
+    const reportTerms = [...new Set(publishedRows.filter((row: any) => (row.session || '—') === publicReportSession).map((row: any) => row.term || '1st Term'))] as string[];
+    const reportRows = publishedRows.filter((row: any) => (row.session || '—') === publicReportSession && (row.term || '1st Term') === publicReportTerm);
+    const reportTotal = reportRows.reduce((sum: number, row: any) => sum + Number(row.total || 0), 0);
+    const reportAverage = reportRows.length ? reportTotal / reportRows.length : 0;
+    return (
+      <main className="access-page">
+        <div className="access-card">
+          <div className="brand-mark"><GraduationCap /></div>
+          <h2>Student result portal</h2>
+          <p>Enter your admission number and private six-digit PIN to view published results.</p>
+          <form onSubmit={lookupPublicPortal}>
+            <Field label="Admission number"><input required value={publicPortalForm.admissionNo} onChange={e => setPublicPortalForm({ ...publicPortalForm, admissionNo: e.target.value })} /></Field>
+            <Field label="Six-digit PIN"><input required type="password" inputMode="numeric" maxLength={6} pattern="[0-9]{6}" value={publicPortalForm.pin} onChange={e => setPublicPortalForm({ ...publicPortalForm, pin: e.target.value })} /></Field>
+            <button className="primary-btn full-btn">Check my result</button>
+          </form>
+          {publicPortalError && <div className="error-box">{publicPortalError}</div>}
+          {publicPortalResult && (
+            <div className="panel table-panel">
+              <div className="panel-heading">
+                <div><span className="eyebrow">PUBLISHED ACADEMIC RECORD</span><h3>{publicPortalResult.student.fullName}</h3><p>{publicPortalResult.student.className} · {publicPortalResult.student.admissionNo}</p></div>
+                <GraduationCap />
+              </div>
+              {publishedRows.length ? (
+                <>
+                  <div className="report-controls">
+                    <Field label="Academic session">
+                      <select value={publicReportSession} onChange={e => { setPublicReportSession(e.target.value); const nextTerm = publishedRows.find((row: any) => (row.session || '—') === e.target.value)?.term || '1st Term'; setPublicReportTerm(nextTerm); }}>
+                        {reportSessions.map(session => <option key={session} value={session}>{session}</option>)}
+                      </select>
+                    </Field>
+                    <Field label="Term">
+                      <select value={publicReportTerm} onChange={e => setPublicReportTerm(e.target.value)}>
+                        {reportTerms.map(term => <option key={term} value={term}>{term}</option>)}
+                      </select>
+                    </Field>
+                  </div>
+                  <div className="panel-heading" style={{ marginTop: 16 }}>
+                    <div><h4>Student report sheet</h4><p>{publicReportSession} · {publicReportTerm}</p></div>
+                    <button type="button" className="primary-btn" disabled={!reportRows.length} onClick={() => window.print()}><Download size={15} /> Print / Save PDF</button>
+                  </div>
+                  {reportRows.length ? (
+                    <div className="report-sheet" id="print-report">
+                      <div className="report-school-heading">
+                        <img className="report-school-logo" src={import.meta.env.BASE_URL + 'resources/school-logo.png'} alt="Hidayatul Adfal School crest" />
+                        <div>
+                          <h2>HIDAYATUL ADFAL</h2>
+                          <p>{reportSectionNameForClass(publicPortalResult.student.className)}</p>
+                          <p className="report-school-address">Address: Yalwa Lungun Bulala, Madigawa, Dogonnama</p>
+                          <p className="report-school-phones">Phone: 07068300450, 08027273980</p>
+                          <p>STUDENT ACADEMIC REPORT SHEET</p>
+                        </div>
+                      </div>
+                      <div className="report-student-meta">
+                        <span><b>Student:</b> {publicPortalResult.student.fullName}</span>
+                        <span><b>Admission No:</b> {publicPortalResult.student.admissionNo}</span>
+                        <span><b>Class:</b> {publicPortalResult.student.className}</span>
+                        <span><b>Session:</b> {publicReportSession}</span>
+                        <span><b>Term:</b> {publicReportTerm}</span>
+                      </div>
+                      <div className="table-wrap">
+                        <table>
+                          <thead><tr><th>SUBJECT</th><th>CA 1</th><th>CA 2</th><th>EXAM</th><th>TOTAL</th><th>GRADE</th><th>REMARK</th></tr></thead>
+                          <tbody>{reportRows.map((row: any, index: number) => <tr key={row.id || index}><td>{row.subject}</td><td>{row.ca1}</td><td>{row.ca2}</td><td>{row.exam}</td><td>{row.total}</td><td>{gradeFor(Number(row.total || 0))}</td><td>{teacherRemarkFor(Number(row.total || 0))}</td></tr>)}</tbody>
+                        </table>
+                      </div>
+                      <div className="report-summary">
+                        <span><b>Total:</b> {reportTotal}</span>
+                        <span><b>Average:</b> {reportAverage.toFixed(1)}%</span>
+                        <span><b>Overall Grade:</b> {gradeFor(reportAverage)}</span>
+                      </div>
+                      <div className="report-remarks">
+                        <p><b>Class Teacher's Remark:</b> {teacherRemarkFor(reportAverage)}</p>
+                        <p><b>Principal's Remark:</b> {principalRemarkFor(reportAverage)}</p>
+                      </div>
+                      <div className="report-signatures"><span>Class Teacher's Signature: __________________</span><span>Principal's Signature: __________________</span></div>
+                    </div>
+                  ) : <p>No published results are available for this session and term.</p>}
+                </>
+              ) : <p>No published results are available for this student yet.</p>}
+            </div>
+          )}
+          <a href="/" className="quiet-btn">Staff login</a>
+        </div>
+      </main>
+    );
+  }
   if (!ready)
     return (
       <div className="loading-screen">
