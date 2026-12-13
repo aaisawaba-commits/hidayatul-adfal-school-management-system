@@ -58,10 +58,10 @@ export default function ParentFeeLedger({
 
   const sectionNameForClass = (name: string) => {
     const value = String(name || '').trim().toLowerCase();
-    if (value.startsWith('primary') || value.startsWith('pri')) return 'HIDAYATUL ADFAL PRIMARY SCHOOL SECTION';
-    if (value.startsWith('js') || value.startsWith('jss') || value.startsWith('junior')) return 'HIDAYATUL ADFAL JUNIOR SECTION';
-    if (value.startsWith('ss') || value.startsWith('senior')) return 'HIDAYATUL ADFAL SENIOR SECTION';
-    return 'HIDAYATUL ADFAL GROUP OF SCHOOL';
+    if (value.startsWith('primary') || value.startsWith('pri')) return 'PRIMARY SCHOOL SECTION';
+    if (value.startsWith('js') || value.startsWith('jss') || value.startsWith('junior')) return 'JUNIOR SECTION';
+    if (value.startsWith('ss') || value.startsWith('senior')) return 'SENIOR SECTION';
+    return 'GROUP OF SCHOOL';
   };
 
   const printReceipt = (payment: FeePayment & { category: string }) => {
