@@ -1076,7 +1076,8 @@ export const syncOfflineWrites = async (): Promise<void> => {
       window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
     } catch (error) {
       console.warn('Offline school data is still waiting to sync:', error);
-      break;
+      window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
+      throw error instanceof Error ? error : new Error('An offline record could not be synced. It remains safely queued.');
     }
   }
   window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
