@@ -550,6 +550,20 @@ const onlineApi = {
       return { data };
     }
 
+    if (path === '/api/backup/preview') {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) throw new Error('Your session has expired. Sign in again.');
+      const { data, error } = await supabase.functions.invoke('school-backups', {
+        body: { action: 'preview', backup: body.backup },
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (error) throw new Error(error.message || 'Backup restore preview could not be prepared.');
+      if (data?.error) throw new Error(data.error);
+      return { data };
+    }
+
     if (path === '/api/backup/restore') {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (sessionError) throw sessionError;
