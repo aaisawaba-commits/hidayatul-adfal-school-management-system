@@ -184,57 +184,17 @@ const onlineApi = {
     }
 
     if (path === '/api/backup/export') {
-      const user = await getCurrentUser();
-      const { data: profile, error: profileError } = await supabase.from('profiles').select('role,is_active').eq('id', user.id).maybeSingle();
-      const owner = unwrap(profile, profileError);
-      if (!owner || owner.role !== 'owner' || owner.is_active !== true) throw new Error('Only an active School Owner can create or restore school backups.');
-      const names = ['school_classes', 'school_students', 'school_assignments', 'school_attendance', 'school_results', 'school_messages'];
-      const tables: Record<string, AnyRow[]> = {};
-      for (const name of names) {
-        const rows: AnyRow[] = [];
-        for (let start = 0; ; start += 1000) {
-          const { data, error } = await supabase
-            .from(name)
-            .select('*')
-            .order('id', { ascending: true })
-            .range(start, start + 999);
-          rows.push(...(unwrap(data, error) || []));
-          if (!data || data.length < 1000) break;
-        }
-        tables[name] = rows;
-      }
-
-      // Keep a staff directory snapshot for reference, but never export credentials
-      // or attempt to recreate Supabase Auth accounts during restore.
-      const staffDirectory: AnyRow[] = [];
-      for (let start = 0; ; start += 1000) {
-        const { data, error } = await supabase
-          .from('profiles')
-          .select('id,email,full_name,role,is_active,created_at')
-          .order('created_at', { ascending: true })
-          .range(start, start + 999);
-        staffDirectory.push(...(unwrap(data, error) || []));
-        if (!data || data.length < 1000) break;
-      }
-
-      const recordCounts = Object.fromEntries(
-        Object.entries(tables).map(([name, rows]) => [name, rows.length])
-      );
-      return {
-        data: {
-          format: 'hidayatul-adfal-school-backup',
-          version: 2,
-          createdAt: new Date().toISOString(),
-          tables,
-          staffDirectory,
-          recordCounts,
-          exclusions: [
-            'Supabase Auth accounts and passwords are not included.',
-            'Student portal attempt/rate-limit records are not included.',
-            'Staff directory entries are reference-only and are not recreated by Restore.',
-          ],
-        },
-      };
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) throw new Error('Your session has expired. Sign in again.');
+      const { data, error } = await supabase.functions.invoke('school-backups', {
+        body: { action: 'export' },
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (error) throw new Error(error.message || 'School backup could not be created.');
+      if (data?.error) throw new Error(data.error);
+      return { data };
     }
 
     if (path === '/api/me') {
@@ -591,80 +551,17 @@ const onlineApi = {
     }
 
     if (path === '/api/backup/restore') {
-      const user = await getCurrentUser();
-      const { data: profile, error: profileError } = await supabase.from('profiles').select('role,is_active').eq('id', user.id).maybeSingle();
-      const owner = unwrap(profile, profileError);
-      if (!owner || owner.role !== 'owner' || owner.is_active !== true) throw new Error('Only an active School Owner can create or restore school backups.');
-      const backup = body.backup;
-      if (
-        backup?.format !== 'hidayatul-adfal-school-backup' ||
-        ![1, 2].includes(Number(backup?.version)) ||
-        !backup?.tables ||
-        typeof backup.tables !== 'object' ||
-        Array.isArray(backup.tables)
-      ) {
-        throw new Error('Unsupported or invalid school backup file. Choose a Hidayatul Adfal backup in version 1 or 2 format.');
-      }
-
-      const order = ['school_classes', 'school_students', 'school_assignments', 'school_attendance', 'school_results', 'school_messages'];
-      const allowed = new Set(order);
-      for (const name of Object.keys(backup.tables)) {
-        if (!allowed.has(name)) throw new Error('The backup contains an unsupported table: ' + name);
-      }
-
-      // Validate every table and row before the first database write. This prevents
-      // a malformed later table from leaving an avoidable half-restored backup.
-      const validated: Record<string, AnyRow[]> = {};
-      for (const name of order) {
-        const rows = backup.tables[name] ?? [];
-        if (!Array.isArray(rows)) throw new Error('Backup table ' + name + ' is not a valid record list.');
-        if (rows.length > 50000) throw new Error('Backup contains too many records in ' + name + '.');
-        validated[name] = rows.map((source: unknown, index: number) => {
-          if (!source || typeof source !== 'object' || Array.isArray(source)) {
-            throw new Error('Invalid record ' + (index + 1) + ' in backup table ' + name + '.');
-          }
-          const row = { ...(source as AnyRow) };
-          if (typeof row.id !== 'string' || !row.id.trim()) {
-            throw new Error('A record in ' + name + ' is missing its original ID.');
-          }
-          return row;
-        });
-      }
-
-      const counts: { name: string; count: number; skipped: number }[] = [];
-      let inserted = 0;
-      let skipped = 0;
-      for (const name of order) {
-        const rows = validated[name];
-        let tableInserted = 0;
-        let tableSkipped = 0;
-        for (const source of rows) {
-          const row = { ...source };
-          // Supabase calculates this generated column from the component marks.
-          if (name === 'school_results') delete row.total;
-          const { error } = await supabase.from(name).insert(row);
-          if (error) {
-            if (error.code === '23505' || error.code === '23503' || error.code === '42501') {
-              skipped++;
-              tableSkipped++;
-              continue;
-            }
-            throw new Error('Restore stopped at ' + name + ': ' + error.message + '. ' + inserted + ' record(s) were already added; rerun the same backup to continue safely.');
-          }
-          inserted++;
-          tableInserted++;
-        }
-        counts.push({ name, count: tableInserted, skipped: tableSkipped });
-      }
-      return {
-        data: {
-          inserted,
-          skipped,
-          tables: counts,
-          staffDirectoryReferenceOnly: Array.isArray(backup.staffDirectory) ? backup.staffDirectory.length : 0,
-          note: 'Existing records were not overwritten or deleted. Staff login accounts and passwords are not recreated; staff directory data in version 2 backups is reference-only.',
-        },
-      };
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) throw new Error('Your session has expired. Sign in again.');
+      const { data, error } = await supabase.functions.invoke('school-backups', {
+        body: { action: 'restore', backup: body.backup },
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (error) throw new Error(error.message || 'School backup could not be restored.');
+      if (data?.error) throw new Error(data.error);
+      return { data };
     }
 
     if (path === '/api/supabase/migrate-legacy-attendance') {
