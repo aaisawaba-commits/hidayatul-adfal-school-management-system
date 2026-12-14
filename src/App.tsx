@@ -2032,7 +2032,7 @@ if (passwordRecovery) {
                   ? 'Ana aika bayanai...'
                   : pendingOfflineWrites > 0
                     ? pendingOfflineWrites + ' bayanai suna jiran Sync'
-                    : 'An daidaita bayanai'}
+                    : 'All data synced'}
             </div>
             {offlineStoragePersistent === true && <div className="date-chip" title="Browser storage persistence is enabled"><ShieldCheck size={14} /> Data protected</div>}
             <div className="date-chip">
