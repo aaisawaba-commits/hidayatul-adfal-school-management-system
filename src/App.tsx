@@ -1119,14 +1119,18 @@ if (passwordRecovery) {
     setBusy(true);
     setErrorText('');
     try {
-      await api.put('/api/attendance', {
+      const saved = await api.put('/api/attendance', {
         date: attendanceDate,
         className: attendanceClass,
         entries: attendance,
       });
-      await refreshAttendance(attendanceDate, attendanceClass);
-      await loadAttendanceHistory();
-      flash('Attendance saved for ' + attendanceClass + '.');
+      if (saved.data?.queued) {
+        flash('Attendance saved on this device. It will upload automatically when internet returns.');
+      } else {
+        await refreshAttendance(attendanceDate, attendanceClass);
+        await loadAttendanceHistory();
+        flash('Attendance saved for ' + attendanceClass + '.');
+      }
     } catch (err) {
       fail(err);
     } finally {
