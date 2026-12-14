@@ -2746,3 +2746,38 @@ tbody tr:last-child td {
     font-size: 12px;
   }
 }
+
+/* Clear offline queue status for school staff */
+.sync-status-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid #dce7df;
+  border-radius: 999px;
+  background: #f1f7f2;
+  color: #246443;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.sync-status-chip.has-pending {
+  border-color: #f0d9a8;
+  background: #fff8e8;
+  color: #8a5b12;
+}
+.sync-status-chip.is-offline {
+  border-color: #f2caca;
+  background: #fff1f1;
+  color: #a52c2c;
+}
+.sync-status-chip.is-syncing {
+  border-color: #c9d9f5;
+  background: #f1f6ff;
+  color: #285b9b;
+}
+@media (max-width: 900px) {
+  .sync-status-chip { font-size: 10px; padding: 0 8px; }
+}
