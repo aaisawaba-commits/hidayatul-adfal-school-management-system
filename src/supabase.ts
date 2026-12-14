@@ -1106,6 +1106,22 @@ export const syncOfflineWrites = async (): Promise<void> => {
           }
           window.dispatchEvent(new CustomEvent('school-student-synced', { detail: { localId, student: synced.data?.student } }));
         }
+        if (write.path === '/api/results' && synced.data?.result) {
+          const cacheKey = offlineCacheKey(write.userId, '/api/results');
+          const cached = await readOfflineCache<ApiResponse>(cacheKey);
+          if (cached?.data?.items) {
+            const result = synced.data.result;
+            const exists = cached.data.items.some((item: AnyRow) => item.id === result.id);
+            await writeOfflineCache({
+              key: cacheKey, userId: write.userId,
+              value: { data: { ...cached.data, items: exists
+                ? cached.data.items.map((item: AnyRow) => item.id === result.id ? result : item)
+                : [result, ...cached.data.items] } },
+              savedAt: Date.now(),
+            });
+          }
+          window.dispatchEvent(new CustomEvent('school-result-synced', { detail: { result: synced.data.result } }));
+        }
       } else {
         const synced = await onlineApi.put(write.path, write.body);
         if (write.path.startsWith('/api/students/')) {
@@ -1119,6 +1135,18 @@ export const syncOfflineWrites = async (): Promise<void> => {
             });
           }
           window.dispatchEvent(new CustomEvent('school-student-synced', { detail: { localId: String(write.body._offlineLocalId || ''), student: synced.data?.student } }));
+        }
+        if (write.path.startsWith('/api/results/') && synced.data?.result) {
+          const cacheKey = offlineCacheKey(write.userId, '/api/results');
+          const cached = await readOfflineCache<ApiResponse>(cacheKey);
+          if (cached?.data?.items) {
+            await writeOfflineCache({
+              key: cacheKey, userId: write.userId,
+              value: { data: { ...cached.data, items: cached.data.items.map((item: AnyRow) => item.id === synced.data.result.id ? synced.data.result : item) } },
+              savedAt: Date.now(),
+            });
+          }
+          window.dispatchEvent(new CustomEvent('school-result-synced', { detail: { result: synced.data.result } }));
         }
       }
       await removeOfflineWrite(write.id);
@@ -1275,6 +1303,32 @@ export const api = {
       window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
       return { data: { student: updatedStudent, queued: true } };
     }
+    const resultPathMatch = path.match(/^\/api\/results\/([^/]+)$/);
+    if (resultPathMatch && typeof navigator !== 'undefined' && !navigator.onLine) {
+      const userId = await currentOfflineUserId();
+      if (!userId) throw new Error('Sign in while connected to the internet before editing marks offline.');
+      const resultId = decodeURIComponent(resultPathMatch[1]);
+      const cached = await readOfflineCache<ApiResponse>(offlineCacheKey(userId, '/api/results'));
+      const existing = cached?.data?.items?.find((item: AnyRow) => String(item.id) === resultId);
+      if (!existing) throw new Error('This result is not available in the offline cache. Open the results list while online first.');
+      const ca1 = Number(body.ca1), ca2 = Number(body.ca2), exam = Number(body.exam);
+      if (![ca1, ca2, exam].every(Number.isFinite) || ca1 < 0 || ca1 > 20 || ca2 < 0 || ca2 > 20 || exam < 0 || exam > 60) {
+        throw new Error('Enter valid marks: CA1 and CA2 must be 0–20, Exam must be 0–60.');
+      }
+      const updatedResult = { ...existing, ca1, ca2, exam, total: ca1 + ca2 + exam };
+      await enqueueOfflineWrite({
+        id: 'result-edit:' + userId + ':' + resultId,
+        userId, method: 'PUT', path, body: { ca1, ca2, exam },
+        createdAt: Date.now(),
+      });
+      await writeOfflineCache({
+        key: offlineCacheKey(userId, '/api/results'), userId,
+        value: { data: { ...cached.data, items: cached.data.items.map((item: AnyRow) => String(item.id) === resultId ? updatedResult : item) } },
+        savedAt: Date.now(),
+      });
+      window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
+      return { data: { result: updatedResult, queued: true } };
+    }
     if (path === '/api/attendance' && typeof navigator !== 'undefined' && !navigator.onLine) {
       const userId = await currentOfflineUserId();
       if (!userId) throw new Error('Sign in while connected to the internet before saving attendance offline.');
@@ -1305,6 +1359,30 @@ export const api = {
     try {
       return await onlineApi.put(path, body);
     } catch (error) {
+      const resultPathMatch = path.match(/^\/api\/results\/([^/]+)$/);
+      if (resultPathMatch && isNetworkFailure(error)) {
+        const userId = await currentOfflineUserId();
+        if (!userId) throw error;
+        const resultId = decodeURIComponent(resultPathMatch[1]);
+        const cached = await readOfflineCache<ApiResponse>(offlineCacheKey(userId, '/api/results'));
+        const existing = cached?.data?.items?.find((item: AnyRow) => String(item.id) === resultId);
+        if (!existing) throw error;
+        const ca1 = Number(body.ca1), ca2 = Number(body.ca2), exam = Number(body.exam);
+        if (![ca1, ca2, exam].every(Number.isFinite) || ca1 < 0 || ca1 > 20 || ca2 < 0 || ca2 > 20 || exam < 0 || exam > 60) throw error;
+        const updatedResult = { ...existing, ca1, ca2, exam, total: ca1 + ca2 + exam };
+        await enqueueOfflineWrite({
+          id: 'result-edit:' + userId + ':' + resultId,
+          userId, method: 'PUT', path, body: { ca1, ca2, exam },
+          createdAt: Date.now(),
+        });
+        await writeOfflineCache({
+          key: offlineCacheKey(userId, '/api/results'), userId,
+          value: { data: { ...cached.data, items: cached.data.items.map((item: AnyRow) => String(item.id) === resultId ? updatedResult : item) } },
+          savedAt: Date.now(),
+        });
+        window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
+        return { data: { result: updatedResult, queued: true } };
+      }
       if (studentPathMatch && isNetworkFailure(error)) {
         const userId = await currentOfflineUserId();
         if (!userId) throw error;
