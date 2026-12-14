@@ -1127,9 +1127,13 @@ export const api = {
       }
       return result;
     } catch (error) {
-      if (cacheable && userId && isNetworkFailure(error)) {
-        const cached = await readOfflineCache<ApiResponse>(offlineCacheKey(userId, path, config));
-        if (cached) return cached;
+      if (isNetworkFailure(error)) {
+        if (cacheable && userId) {
+          const cached = await readOfflineCache<ApiResponse>(offlineCacheKey(userId, path, config));
+          if (cached) return cached;
+          throw new Error('This information has not been saved on this device for offline use yet. Connect to the internet and open it once, then try again offline.');
+        }
+        throw new Error('This page needs an internet connection. Reconnect and try again.');
       }
       throw error;
     }
