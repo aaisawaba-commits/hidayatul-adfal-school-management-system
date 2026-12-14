@@ -90,3 +90,14 @@ export const clearUserOfflineCache = async (userId: string): Promise<void> => {
     tx.onerror = () => { db.close(); reject(tx.error || new Error('Could not clear offline cache.')); };
   });
 };
+
+
+// Ask the browser to keep this app's offline database available between sessions.
+export const requestPersistentOfflineStorage = async (): Promise<boolean | null> => {
+  if (typeof navigator === 'undefined' || !navigator.storage?.persist) return null;
+  try {
+    return await navigator.storage.persist();
+  } catch {
+    return false;
+  }
+};
