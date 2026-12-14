@@ -110,7 +110,7 @@ export const restoreOfflineWrites = async (userId: string, value: unknown): Prom
     const write = item as Partial<OfflineWrite>;
     return typeof write.id === 'string' && Boolean(write.id) &&
       (write.method === 'POST' || write.method === 'PUT') &&
-      typeof write.path === 'string' && /^\\/api\\/(students|attendance|results)(\\/[A-Za-z0-9_-]+)?$/.test(write.path) &&
+      typeof write.path === 'string' && /^\/api\/(students|attendance|results)(\/[A-Za-z0-9_-]+)?$/.test(write.path) &&
       Boolean(write.body) && typeof write.body === 'object' && !Array.isArray(write.body) &&
       Number.isFinite(write.createdAt);
   });
