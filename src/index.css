@@ -2693,3 +2693,56 @@ tbody tr:last-child td {
 }
 .connection-dot.offline { background: #dc2626; }
 .connection-dot.online { background: #16a34a; }
+
+
+/* Manual offline queue sync control */
+.sync-now-button {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 12px;
+  border: 1px solid var(--border, #d8dee8);
+  border-radius: 10px;
+  background: var(--surface, #fff);
+  color: var(--text, #243047);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sync-now-button:disabled {
+  opacity: .48;
+  cursor: not-allowed;
+}
+.sync-now-button:not(:disabled) {
+  border-color: #26845b;
+  color: #187348;
+}
+.sync-now-button span {
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #e8f5ed;
+  color: #187348;
+  font-size: 11px;
+}
+.sync-spinning {
+  animation: offline-sync-spin 1s linear infinite;
+}
+@keyframes offline-sync-spin {
+  to { transform: rotate(360deg); }
+}
+@media (max-width: 640px) {
+  .sync-now-button {
+    min-height: 36px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+}
