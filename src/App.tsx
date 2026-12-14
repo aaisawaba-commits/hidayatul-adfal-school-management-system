@@ -3696,7 +3696,7 @@ if (passwordRecovery) {
               <p>{cloudBackupStatus}</p>
               <p className="form-hint">When the School Owner opens the app online, a daily copy is uploaded to a private Supabase Storage bucket. The latest 30 daily copies are retained in the cloud. Only the active School Owner account can access its backups.</p>
               <p className="form-hint">Saved cloud copies: {cloudBackupHistory.length} / 30{cloudBackupHistory[0] ? ' · Latest: ' + new Date(cloudBackupHistory[0].createdAt).toLocaleString() : ''}</p>
-              <button type="button" className="secondary-btn full-btn" disabled={restoreBusy || backupBusy || cloudRestoreBusy || cloudBackupHistory.length === 0} onClick={restoreLatestCloudBackup}>{cloudRestoreBusy ? 'Restoring cloud backup…' : 'Restore latest cloud backup'} <RotateCcw size={16} /></button>
+              <button type="button" className="secondary-btn full-btn" disabled={restoreBusy || backupBusy || cloudRestoreBusy || cloudBackupHistory.length === 0} onClick={restoreLatestCloudBackup}>{cloudRestoreBusy ? 'Preparing preview…' : 'Restore latest cloud backup'} <RotateCcw size={16} /></button>
               <p className="form-hint">Cloud backup is separate from this device’s local copies. It requires the one-time private Storage setup in Supabase.</p>
             </div>
             <div className="panel backup-card" style={{ marginTop: 18 }}>
@@ -3721,7 +3721,35 @@ if (passwordRecovery) {
               <p className="form-hint">This is preparation only: it does not close the session, change the active session, move records, or delete anything. Downloading an archive does not reduce Supabase storage by itself.</p>
             </div>
             <div className="panel backup-warning"><ShieldCheck size={19} /><div><b>Important protection notes</b><p>Keep the downloaded file somewhere private and secure. It contains student and academic information, including exam-token verification data. Staff login accounts and passwords are not included; restoring staff assignments requires the same staff accounts to exist in Supabase. Restore skips duplicates and may report records it cannot add because a linked staff account or student is missing.</p></div></div>
-            {backupReport && <div className="panel backup-report"><h3>{backupReport.title}</h3><p>{backupReport.message}</p>{backupReport.tables?.map((item:any)=><div className="backup-report-row" key={item.name}><span>{item.name.replace('school_', '').replaceAll('_', ' ')}</span><b>{item.count}</b></div>)}</div>}
+            {backupReport && <div className="panel backup-report"><h3>{backupReport.title}</h3><p>{backupReport.message}</p>{backupReport.tables?.map((item:any)=><div className="backup-report-row" key={item.name}><span>{item.name.replace('school_', '').replaceAll('_', ' ')}{item.skipped !== undefined ? ' · skipped ' + item.skipped : ''}</span><b>{item.count}</b></div>)}</div>}
+            {restorePreview && (
+              <div className="backup-preview-backdrop" role="presentation">
+                <section className="backup-preview-modal" role="dialog" aria-modal="true" aria-labelledby="backup-preview-title">
+                  <div className="backup-preview-heading">
+                    <div><span className="eyebrow">READ-ONLY CHECK</span><h2 id="backup-preview-title">Review backup before restore</h2><p>{restorePreview.sourceLabel}</p></div>
+                    <button type="button" className="quiet-btn" onClick={() => setRestorePreview(null)} disabled={restoreBusy}>Cancel</button>
+                  </div>
+                  <div className="backup-preview-stats">
+                    <div><span>Records in file</span><b>{restorePreview.totalRecords}</b></div>
+                    <div><span>Potential additions</span><b>{restorePreview.potentialAdditions}</b></div>
+                    <div><span>Already present / duplicate IDs</span><b>{restorePreview.alreadyPresent}</b></div>
+                  </div>
+                  <div className="backup-preview-table-wrap">
+                    <table className="backup-preview-table">
+                      <thead><tr><th>School records</th><th>In backup</th><th>Already present</th><th>Potential additions</th></tr></thead>
+                      <tbody>{restorePreview.tables?.map((item:any) => (
+                        <tr key={item.name}><td>{item.name.replace('school_', '').replaceAll('_', ' ')}</td><td>{item.total}</td><td>{item.alreadyPresent}</td><td>{item.potentialAdditions}</td></tr>
+                      ))}</tbody>
+                    </table>
+                  </div>
+                  <div className="backup-preview-note"><ShieldCheck size={17} /><p>{restorePreview.note} This preview does not change your school records.</p></div>
+                  <div className="backup-preview-actions">
+                    <button type="button" className="quiet-btn" onClick={() => setRestorePreview(null)} disabled={restoreBusy}>Cancel</button>
+                    <button type="button" className="primary-btn" onClick={confirmBackupRestore} disabled={restoreBusy}>{restoreBusy ? 'Restoring…' : 'Confirm and restore'} <RotateCcw size={16} /></button>
+                  </div>
+                </section>
+              </div>
+            )}
           </section>
         )}
         {tab === 'email-settings' && ['owner', 'principal', 'headmaster'].includes(role || '') && (
