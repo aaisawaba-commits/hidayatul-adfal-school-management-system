@@ -2071,6 +2071,10 @@ if (passwordRecovery) {
         )}
         {tab === 'overview' && (
           <section className="page-content">
+            <div className="dashboard-school-brand">
+              <img src={import.meta.env.BASE_URL + 'resources/school-logo.png'} alt="Hidayatul Adfal school logo" />
+              <div><strong>HIDAYATUL ADFAL GROUP OF SCHOOL</strong><span>School Management Dashboard</span></div>
+            </div>
             <div className="welcome-row">
               <div>
                 <span className="eyebrow">{new Date().toLocaleDateString('en-NG', { weekday: 'long', timeZone: 'Africa/Lagos' }).toUpperCase()} • SCHOOL ADMINISTRATION</span>
