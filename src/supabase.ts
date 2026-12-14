@@ -1310,22 +1310,25 @@ export const api = {
       const resultId = decodeURIComponent(resultPathMatch[1]);
       const cached = await readOfflineCache<ApiResponse>(offlineCacheKey(userId, '/api/results'));
       const existing = cached?.data?.items?.find((item: AnyRow) => String(item.id) === resultId);
-      if (!existing) throw new Error('This result is not available in the offline cache. Open the results list while online first.');
       const ca1 = Number(body.ca1), ca2 = Number(body.ca2), exam = Number(body.exam);
       if (![ca1, ca2, exam].every(Number.isFinite) || ca1 < 0 || ca1 > 20 || ca2 < 0 || ca2 > 20 || exam < 0 || exam > 60) {
         throw new Error('Enter valid marks: CA1 and CA2 must be 0–20, Exam must be 0–60.');
       }
-      const updatedResult = { ...existing, ca1, ca2, exam, total: ca1 + ca2 + exam };
+      const updatedResult = { ...(existing || {}), ...body, id: resultId, ca1, ca2, exam, total: ca1 + ca2 + exam };
       await enqueueOfflineWrite({
         id: 'result-edit:' + userId + ':' + resultId,
         userId, method: 'PUT', path, body: { ca1, ca2, exam },
         createdAt: Date.now(),
       });
-      await writeOfflineCache({
-        key: offlineCacheKey(userId, '/api/results'), userId,
-        value: { data: { ...cached.data, items: cached.data.items.map((item: AnyRow) => String(item.id) === resultId ? updatedResult : item) } },
-        savedAt: Date.now(),
-      });
+      if (cached?.data?.items) {
+        if (cached?.data?.items) {
+          await writeOfflineCache({
+            key: offlineCacheKey(userId, '/api/results'), userId,
+            value: { data: { ...cached.data, items: cached.data.items.map((item: AnyRow) => String(item.id) === resultId ? updatedResult : item) } },
+            savedAt: Date.now(),
+          });
+        }
+      }
       window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
       return { data: { result: updatedResult, queued: true } };
     }
@@ -1366,10 +1369,9 @@ export const api = {
         const resultId = decodeURIComponent(resultPathMatch[1]);
         const cached = await readOfflineCache<ApiResponse>(offlineCacheKey(userId, '/api/results'));
         const existing = cached?.data?.items?.find((item: AnyRow) => String(item.id) === resultId);
-        if (!existing) throw error;
         const ca1 = Number(body.ca1), ca2 = Number(body.ca2), exam = Number(body.exam);
         if (![ca1, ca2, exam].every(Number.isFinite) || ca1 < 0 || ca1 > 20 || ca2 < 0 || ca2 > 20 || exam < 0 || exam > 60) throw error;
-        const updatedResult = { ...existing, ca1, ca2, exam, total: ca1 + ca2 + exam };
+        const updatedResult = { ...(existing || {}), ...body, id: resultId, ca1, ca2, exam, total: ca1 + ca2 + exam };
         await enqueueOfflineWrite({
           id: 'result-edit:' + userId + ':' + resultId,
           userId, method: 'PUT', path, body: { ca1, ca2, exam },
