@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { api, supabase } from './supabase';
+import { api, supabase, syncOfflineWrites } from './supabase';
 import { countOfflineWrites } from './offlineStore';
 import {
   Activity,
@@ -258,6 +258,7 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [pendingOfflineWrites, setPendingOfflineWrites] = useState(0);
+  const [syncingOffline, setSyncingOffline] = useState(false);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [errorText, setErrorText] = useState('');
   useEffect(() => {
@@ -409,6 +410,22 @@ function App() {
   const flash = (message: string) => {
     setNotice(message);
     window.setTimeout(() => setNotice(''), 3200);
+  };
+  const syncNow = async () => {
+    if (!user?.userId || !navigator.onLine || syncingOffline) return;
+    setSyncingOffline(true);
+    setErrorText('');
+    try {
+      await syncOfflineWrites();
+      const remaining = await countOfflineWrites(user.userId);
+      setPendingOfflineWrites(remaining);
+      if (remaining === 0) flash('An aika duk bayanan da aka ajiye offline sun hau server.');
+      else flash('Akwai bayanan da har yanzu suke jiran sync. Duba internet ko rikicin bayanai.');
+    } catch (err) {
+      fail(err);
+    } finally {
+      setSyncingOffline(false);
+    }
   };
   const fail = (err: unknown) =>
     setErrorText(
@@ -1915,7 +1932,18 @@ if (passwordRecovery) {
             </div>
           </div>
           <div className="topbar-right">
-            <div className="date-chip" title={!isOnline ? 'Internet connection is unavailable' : pendingOfflineWrites ? 'Attendance is waiting to sync' : 'Connected'}>
+            <button
+              type="button"
+              className="sync-now-button"
+              onClick={syncNow}
+              disabled={!isOnline || pendingOfflineWrites === 0 || syncingOffline}
+              title={!isOnline ? 'Ka kunna internet kafin sync' : pendingOfflineWrites === 0 ? 'Babu bayanan da suke jiran sync' : 'Tura bayanan da aka ajiye offline zuwa server'}
+            >
+              <RotateCcw size={15} className={syncingOffline ? 'sync-spinning' : ''} />
+              {syncingOffline ? 'Ana sync...' : 'Sync yanzu'}
+              {pendingOfflineWrites > 0 ? <span>{pendingOfflineWrites}</span> : null}
+            </button>
+            <div className="date-chip" title={!isOnline ? 'Internet connection is unavailable' : pendingOfflineWrites ? 'Data is waiting to sync' : 'Connected'}>
               <span className={`connection-dot ${isOnline ? 'online' : 'offline'}`} />
               {!isOnline ? 'Offline' : pendingOfflineWrites ? pendingOfflineWrites + ' waiting to sync' : 'Online'}
             </div>
