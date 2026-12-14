@@ -5,6 +5,7 @@ import { getLatestLocalBackup, listLocalBackups, saveLocalBackup } from './backu
 import { downloadCloudBackup, listCloudBackups, saveCloudBackup } from './cloudBackup';
 import {
   Activity,
+  AlertTriangle,
   ArrowDownRight,
   ArrowUpRight,
   BookOpen,
