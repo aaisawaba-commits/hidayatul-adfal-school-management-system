@@ -17,10 +17,14 @@ const categories: { value: FeeCategory; label: string }[] = [
 const terms = ['1st Term', '2nd Term', '3rd Term'];
 const money = (value: number) => '₦' + Number(value || 0).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export default function SchoolFees({ classOptions }: { classOptions: string[] }) {
+export default function SchoolFees({ classOptions, role }: { classOptions: string[]; role: string }) {
   const [session, setSession] = useState('2026/2027');
   const [term, setTerm] = useState('1st Term');
-  const [className, setClassName] = useState(classOptions[0] || 'Primary 1');
+  const roleSection = role === 'accountant_primary' || role === 'headmaster_primary' ? 'primary' : role === 'accountant_junior' || role === 'principal_junior' ? 'junior' : role === 'accountant_senior' || role === 'principal_senior' ? 'senior' : '';
+  const [selectedSection, setSelectedSection] = useState(roleSection || 'primary');
+  const sectionForClass = (name: string) => { const value = String(name || '').trim().toLowerCase(); return value.startsWith('primary') || value.startsWith('pri') ? 'primary' : value.startsWith('js') || value.startsWith('jss') || value.startsWith('junior') ? 'junior' : value.startsWith('ss') || value.startsWith('senior') ? 'senior' : ''; };
+  const sectionClasses = classOptions.filter(name => sectionForClass(name) === selectedSection);
+  const sectionLabel = selectedSection === 'primary' ? 'Primary' : selectedSection === 'junior' ? 'Junior' : 'Senior';
   const [feeCategory, setFeeCategory] = useState<FeeCategory>('school_fees');
   const [amount, setAmount] = useState('');
   const [configurations, setConfigurations] = useState<any[]>([]);
@@ -88,11 +92,11 @@ export default function SchoolFees({ classOptions }: { classOptions: string[] })
     summarySections.reduce((sum, section) => sum + sectionTermTotal(section, selectedTerm), 0);
 
   const selected = accounts.find(a => a.id === selectedAccount);
-  const classStudents = students.filter(s => s.class_name === className);
+  const classStudents = students.filter(s => sectionForClass(s.class_name) === selectedSection);
   const filteredAccounts = useMemo(() => accounts.filter(a =>
-    a.class_name === className &&
+    sectionForClass(a.class_name) === selectedSection &&
     (a.student_name_snapshot + ' ' + a.admission_no_snapshot).toLowerCase().includes(search.toLowerCase())
-  ), [accounts, className, search]);
+  ), [accounts, selectedSection, search]);
 
   const groupedAccounts = useMemo(() => {
     const groups = new Map<string, { studentId: string; studentName: string; admissionNo: string; accounts: FeeAccount[] }>();
@@ -124,10 +128,23 @@ export default function SchoolFees({ classOptions }: { classOptions: string[] })
 
   const saveFee = async (e: FormEvent) => {
     e.preventDefault();
-    await runAction({ action: 'save-fee', academicSession: session, term, className, feeCategory, amountDue: Number(amount) }, 'Fee amount saved.');
-    setAmount('');
+    if (!sectionClasses.length) { setError('No classes were found in this school section.'); return; }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      for (const className of sectionClasses) await request({ action: 'save-fee', academicSession: session, term, className, feeCategory, amountDue: Number(amount) });
+      setNotice(`Fee amount saved for all ${sectionLabel} classes.`); setAmount(''); await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Fee amount could not be saved for this section.'); }
+    finally { setBusy(false); }
   };
-  const assess = () => runAction({ action: 'assess-class', academicSession: session, term, className }, 'Student fee accounts assessed. Existing accounts were preserved.');
+  const assess = async () => {
+    if (!sectionClasses.length) { setError('No classes were found in this school section.'); return; }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      for (const className of sectionClasses) await request({ action: 'assess-class', academicSession: session, term, className });
+      setNotice(`Student fee accounts assessed for all ${sectionLabel} classes. Existing accounts were preserved.`); await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Student fee accounts could not be assessed.'); }
+    finally { setBusy(false); }
+  };
   const recordPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selected) return;
@@ -168,14 +185,14 @@ export default function SchoolFees({ classOptions }: { classOptions: string[] })
   };
 
   return <section className="page-content">
-    <div className="section-intro"><div><span className="eyebrow">SCHOOL FINANCE</span><h2>School Fees Management</h2><p>Set class fees, assess students, receive instalments and track outstanding balances.</p></div><span className="count-pill">ACCOUNTANT WORKSPACE</span></div>
+    <div className="section-intro"><div><span className="eyebrow">SCHOOL FINANCE</span><h2>School Fees Management</h2><p>Set section-wide fees, assess students, receive instalments and track outstanding balances.</p></div><span className="count-pill">ACCOUNTANT WORKSPACE</span></div>
     {error && <div className="error-banner">{error}</div>}{notice && <div className="notice-banner">{notice}</div>}
     <div className="panel form-panel">
       <div className="panel-heading"><div><span className="eyebrow">ACADEMIC PERIOD</span><h3>Fee setup and student accounts</h3><p>Each term keeps its own fee snapshot and payment history.</p></div></div>
       <div className="fees-grid">
         <label>Academic session<input value={session} onChange={e => setSession(e.target.value)} placeholder="2026/2027" /></label>
         <label>Term<select value={term} onChange={e => setTerm(e.target.value)}>{terms.map(t => <option key={t}>{t}</option>)}</select></label>
-        <label>Class<select value={className} onChange={e => setClassName(e.target.value)}>{(classOptions.length ? classOptions : ['Primary 1']).map(c => <option key={c}>{c}</option>)}</select></label>
+        {roleSection ? <label>School section<input value={sectionLabel} readOnly /></label> : <label>School section<select value={selectedSection} onChange={e => setSelectedSection(e.target.value)}><option value="primary">Primary</option><option value="junior">Junior</option><option value="senior">Senior</option></select></label>}
       </div>
       <form onSubmit={saveFee} className="fees-grid" style={{ marginTop: 16 }}>
         <label>Fee category<select value={feeCategory} onChange={e => setFeeCategory(e.target.value as FeeCategory)}>{categories.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
@@ -183,7 +200,7 @@ export default function SchoolFees({ classOptions }: { classOptions: string[] })
         <div style={{ display: 'flex', alignItems: 'end', gap: 8 }}><button className="primary-btn" disabled={busy}>Save fee amount</button></div>
       </form>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16 }}><p className="form-hint" style={{ marginTop: 12 }}>Changing a fee amount does not alter existing student balances. New amounts apply only when creating accounts that do not already exist for this term.</p><button className="quiet-btn" disabled={busy} onClick={assess}>Create missing student accounts</button><button className="quiet-btn" disabled={busy} onClick={refresh}>Refresh records</button><button className="quiet-btn" disabled={busy} onClick={loadAudit}>Audit history</button></div>
-      <div className="table-wrap" style={{ marginTop: 18 }}><table><thead><tr><th>Class</th><th>Fee category</th><th>Amount</th></tr></thead><tbody>{configurations.filter(c => c.class_name === className).map(c => <tr key={c.id}><td>{c.class_name}</td><td>{categories.find(x => x.value === c.fee_category)?.label || c.fee_category}</td><td>{money(c.amount_due)}</td></tr>)}{!configurations.some(c => c.class_name === className) && <tr><td colSpan={3}>No fee amounts saved for this class and term yet.</td></tr>}</tbody></table></div>
+      <div className="table-wrap" style={{ marginTop: 18 }}><table><thead><tr><th>Class</th><th>Fee category</th><th>Amount</th></tr></thead><tbody>{configurations.filter(c => sectionForClass(c.class_name) === selectedSection).map(c => <tr key={c.id}><td>{c.class_name}</td><td>{categories.find(x => x.value === c.fee_category)?.label || c.fee_category}</td><td>{money(c.amount_due)}</td></tr>)}{!configurations.some(c => sectionForClass(c.class_name) === selectedSection) && <tr><td colSpan={3}>No fee amounts saved for this section and term yet.</td></tr>}</tbody></table></div>
       <div style={{ marginTop: 20, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <button type="button" className="primary-btn" disabled={summaryLoading || busy || !session.trim()} onClick={loadSessionSummary}>{summaryLoading ? 'Generating report…' : 'Generate term & session collection report'}</button>
         <span className="form-hint">Shows actual payments received, excluding voided receipts, for all three terms in {session}.</span>
@@ -209,7 +226,7 @@ export default function SchoolFees({ classOptions }: { classOptions: string[] })
       </div>}
     </div>
     {view === 'accounts' ? <div className="panel table-panel" style={{ marginTop: 20 }}>
-      <div className="panel-heading"><div><span className="eyebrow">STUDENT LEDGER</span><h3>Fee accounts · {className}</h3><p>{filteredAccounts.length} fee account records for {session}, {term}.</p></div><input aria-label="Search student" placeholder="Search name or admission no." value={search} onChange={e => setSearch(e.target.value)} /></div>
+      <div className="panel-heading"><div><span className="eyebrow">STUDENT LEDGER</span><h3>Fee accounts · {sectionLabel} Section</h3><p>{filteredAccounts.length} fee account records for {session}, {term}.</p></div><input aria-label="Search student" placeholder="Search name or admission no." value={search} onChange={e => setSearch(e.target.value)} /></div>
       <div className="student-fee-accordion-list">
         {groupedAccounts.map(group => {
           const isExpanded = expandedStudentId === group.studentId;
@@ -254,6 +271,6 @@ export default function SchoolFees({ classOptions }: { classOptions: string[] })
       </form>}
     </div> : <div className="panel table-panel" style={{ marginTop: 20 }}><div className="panel-heading"><div><span className="eyebrow">AUDIT TRAIL</span><h3>Recent fee activity</h3><p>Changes, assessments, exemptions and payment corrections.</p></div><button className="quiet-btn" onClick={() => setView('accounts')}>Back to fee accounts</button></div><div className="table-wrap"><table><thead><tr><th>Date</th><th>Action</th><th>Entity</th><th>Reason</th><th>Staff name</th></tr></thead><tbody>{auditLogs.map(log => <tr key={log.id}><td>{new Date(log.created_at).toLocaleString()}</td><td>{log.action}</td><td>{log.entity_type}</td><td>{log.reason || '—'}</td><td>{log.actor_name || "Unknown staff"}</td></tr>)}{!auditLogs.length && <tr><td colSpan={5}>No audit entries yet.</td></tr>}</tbody></table></div></div>}
     {accounts.some(a => a.payments?.length) && <div className="panel table-panel" style={{ marginTop: 20 }}><div className="panel-heading"><div><span className="eyebrow">RECEIPTS & PAYMENT HISTORY</span><h3>Payments for this term</h3></div></div><div className="table-wrap"><table><thead><tr><th>Receipt</th><th>Student</th><th>Amount</th><th>Method</th><th>Received by</th><th>Date</th><th>Status / action</th></tr></thead><tbody>{accounts.flatMap(a => (a.payments || []).map(p => ({ ...p, student: a.student_name_snapshot }))).map(p => <tr key={p.id}><td><b>{p.receipt_number}</b></td><td>{p.student}</td><td>{money(p.amount_paid)}</td><td>{p.payment_method}</td><td>{p.received_by_name || "Unknown staff"}</td><td>{new Date(p.paid_at).toLocaleString()}</td><td><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button className="quiet-btn" onClick={() => printReceipt(p, accounts.find(a => a.payments.some(x => x.id === p.id))!)}>Print receipt</button>{p.voided_at ? 'Voided: ' + (p.void_reason || '') : <button className="quiet-btn" onClick={() => void voidPayment(p)}>Void with reason</button>}</div></td></tr>)}</tbody></table></div></div>}
-    <div className="panel" style={{ marginTop: 20, padding: 16 }}><b>Class overview</b><p>{classStudents.length} active student(s) in this class. School Fees exemption does not exempt Examination Fee or PTA Fee.</p></div>
+    <div className="panel" style={{ marginTop: 20, padding: 16 }}><b>{sectionLabel} Section overview</b><p>{classStudents.length} active student(s) in this section. School Fees exemption does not exempt Examination Fee or PTA Fee.</p></div>
   </section>;
 }
