@@ -988,6 +988,8 @@ const isNetworkFailure = (error: unknown): boolean => {
 };
 
 const offlineCachePaths = new Set([
+  // The signed-in user's own profile is safe to cache under that user's private device key.
+  '/api/me',
   '/api/students',
   // Archived student records are read-only and cached only for the signed-in user.
   '/api/students/archive',
