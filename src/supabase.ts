@@ -989,6 +989,8 @@ const isNetworkFailure = (error: unknown): boolean => {
 
 const offlineCachePaths = new Set([
   '/api/students',
+  // Archived student records are read-only and cached only for the signed-in user.
+  '/api/students/archive',
   '/api/classes',
   '/api/attendance',
   '/api/results',
