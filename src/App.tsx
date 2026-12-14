@@ -283,6 +283,22 @@ function App() {
       window.removeEventListener('school-offline-sync-progress', updatePending);
     };
   }, [user?.userId]);
+  useEffect(() => {
+    const handleStudentSynced = (event: Event) => {
+      const detail = (event as CustomEvent<{ localId: string; student?: Student }>).detail;
+      if (!detail?.localId || !detail.student) return;
+      setStudents(previous => {
+        const hadLocal = previous.some(student => student.id === detail.localId);
+        const withoutLocal = previous.filter(student => student.id !== detail.localId && student.id !== detail.student?.id);
+        return hadLocal ? [detail.student as Student, ...withoutLocal] : withoutLocal.map(student =>
+          student.id === detail.student?.id ? detail.student as Student : student
+        );
+      });
+      flash('An aika bayanan sabon ɗalibi zuwa server cikin nasara.');
+    };
+    window.addEventListener('school-student-synced', handleStudentSynced);
+    return () => window.removeEventListener('school-student-synced', handleStudentSynced);
+  }, []);
 
   const [query, setQuery] = useState('');
   const [studentForm, setStudentForm] = useState({
@@ -1025,7 +1041,7 @@ if (passwordRecovery) {
         dateOfBirth: '',
         homeAddress: '',
       });
-      flash('Student registered successfully.');
+      flash(data.queued ? 'An ajiye sabon ɗalibi a wannan na’ura. Zai hau server idan internet ya dawo.' : 'Student registered successfully.');
     } catch (err) {
       fail(err);
     } finally {
@@ -1088,7 +1104,7 @@ if (passwordRecovery) {
       setStudents(prev => prev.map(s => s.id === editingStudentId ? data.student : s));
       setEditingStudentId(null);
       setStudentForm({ fullName: '', className: defaultStudentClass, gender: 'Male', guardian: '', phone: '', dateOfBirth: '', homeAddress: '' });
-      flash('Student information updated successfully.');
+      flash(data.queued ? 'An ajiye gyaran bayanan ɗalibi a wannan na’ura. Zai hau server idan internet ya dawo.' : 'Student information updated successfully.');
     } catch (err) {
       fail(err);
     } finally {
