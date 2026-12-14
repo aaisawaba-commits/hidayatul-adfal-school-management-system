@@ -38,6 +38,21 @@ import { Copy } from 'lucide-react';
 import SchoolFees from './SchoolFees';
 import ParentFeeLedger from './ParentFeeLedger';
 
+
+function ReportVerificationQr({ studentId, session, term }: { studentId: string; session: string; term: string }) {
+  const verificationUrl = new URL('https://kpendnweidrocsnrgjyg.supabase.co/functions/v1/verify-report');
+  verificationUrl.searchParams.set('student_id', studentId);
+  verificationUrl.searchParams.set('session', session);
+  verificationUrl.searchParams.set('term', term);
+  const qrImageUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=112x112&margin=1&data=' + encodeURIComponent(verificationUrl.toString());
+  return (
+    <div className="report-verification">
+      <img src={qrImageUrl} alt="QR code to verify this report card" />
+      <span><b>REPORT VERIFICATION</b><small>Scan to verify authenticity</small></span>
+    </div>
+  );
+}
+
 type User = { userId: string; email?: string; name?: string; phone?: string };
 type Student = {
   id: string;
@@ -1542,6 +1557,7 @@ if (passwordRecovery) {
                         <p><b>Principal's Remark:</b> {principalRemarkFor(reportAverage)}</p>
                       </div>
                       <div className="report-signatures"><span>Class Teacher's Signature: __________________</span><span>Principal's Signature: __________________</span></div>
+                      <ReportVerificationQr studentId={publicPortalResult.student.id} session={publicReportSession} term={publicReportTerm} />
                     </div>
                   ) : <p>No published results are available for this session and term.</p>}
                 </>
@@ -2214,6 +2230,7 @@ if (passwordRecovery) {
                         <p><b>Principal's Remark:</b> {principalRemarkFor(average)}</p>
                       </div>
                       <div className="report-signatures"><span>Class Teacher's Signature: __________________</span><span>Principal's Signature: __________________</span></div>
+                      <ReportVerificationQr studentId={child.id} session={parentReportSession} term={parentReportTerm} />
                     </div>
                   ) : <p className="form-hint">No published results are available for this student in the selected session and term.</p>;
                 })()}
@@ -3193,6 +3210,7 @@ if (passwordRecovery) {
                     <p><b>Principal's Remark:</b> {principalRemarkFor(reportAverage)}</p>
                   </div>
                   <div className="report-signatures"><span>Class Teacher's Signature: __________________</span><span>Principal's Signature: __________________</span></div>
+                  <ReportVerificationQr studentId={reportStudent.id} session={reportSession} term={reportTerm} />
                 </div>
               )}
               {reportStudent && reportRows.length === 0 && <p className="form-hint">No scores found for this student in the selected session.</p>}
@@ -3319,6 +3337,7 @@ if (passwordRecovery) {
                     <p><b>Principal's Remark:</b> {principalRemarkFor(reportAverage)}</p>
                   </div>
                   <div className="report-signatures"><span>Class Teacher's Signature: __________________</span><span>Principal's Signature: __________________</span></div>
+                  <ReportVerificationQr studentId={reportStudent.id} session={reportSession} term={reportTerm} />
                 </div>
               )}
               {reportStudent && reportRows.length === 0 && <p className="form-hint">No scores found for this student in the selected session and term.</p>}

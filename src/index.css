@@ -2651,3 +2651,34 @@ tbody tr:last-child td {
     font-size: 11px !important;
   }
 }
+
+
+.report-verification {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid #d5dfd6;
+  break-inside: avoid;
+}
+.report-verification img {
+  display: block;
+  width: 66px;
+  height: 66px;
+  object-fit: contain;
+}
+.report-verification span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: #244d38;
+  font-size: 8px;
+  text-align: left;
+}
+.report-verification small { color: #555; font-size: 7px; }
+@media print {
+  .report-verification { margin-top: 5px; padding-top: 4px; }
+  .report-verification img { width: 58px; height: 58px; }
+}

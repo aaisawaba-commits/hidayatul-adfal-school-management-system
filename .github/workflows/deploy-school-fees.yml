@@ -1,10 +1,11 @@
-name: Deploy School Fees Edge Function
+name: Deploy School Fees and Report Verification Edge Functions
 
 on:
   push:
     branches: [main]
     paths:
       - "supabase/functions/school-fees/**"
+      - "supabase/functions/verify-report/**"
       - "supabase/config.toml"
       - ".github/workflows/deploy-school-fees.yml"
   workflow_dispatch:
@@ -13,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-school-fees
+  group: deploy-school-fees-and-report-verification
   cancel-in-progress: false
 
 jobs:
@@ -28,7 +29,7 @@ jobs:
         with:
           version: latest
 
-      - name: Deploy School Fees Edge Function
+      - name: Deploy Edge Functions
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
@@ -37,3 +38,4 @@ jobs:
             exit 1
           fi
           supabase functions deploy school-fees --project-ref kpendnweidrocsnrgjyg --yes
+          supabase functions deploy verify-report --project-ref kpendnweidrocsnrgjyg --yes
