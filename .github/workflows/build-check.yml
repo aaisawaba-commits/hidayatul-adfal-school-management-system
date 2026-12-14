@@ -11,6 +11,7 @@ on:
       - feature/offline-results-sync
       - feature/parent-improvements-fee-reports-contact-numbers
       - feature/complete-school-cloud-backups
+      - fix/refresh-backup-v3-on-existing-day
     paths:
       - "src/**"
       - "public/**"
