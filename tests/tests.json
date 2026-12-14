@@ -114,18 +114,25 @@
       "version 1 and version 2 backup backward compatibility",
       "backup validation before any restore writes",
       "backup restore adds missing records only and skips duplicates or records whose linked account is absent",
-      "existing records are not overwritten or deleted"
+      "existing records are not overwritten or deleted",
+      "read-only restore preview for uploaded, device and cloud backups",
+      "per-table primary-key match estimate and potential-addition counts",
+      "explicit confirmation before any restore writes",
+      "preview warns that missing foreign keys and other unique constraints can increase skipped records"
     ],
     "description": "Verifies an active School Owner can export the full set of supported school records, retain a reference-only directory, and safely restore version 1, 2 or 3 backups without replacing existing records.",
     "steps": [
       "Sign in as the active School Owner and open Backup & restore",
       "Download the school backup JSON file",
       "Choose the downloaded file in the restore control",
+      "Review the read-only preview totals and per-table counts for records already present and potential additions",
+      "Cancel the preview and confirm no school records changed",
+      "Open the same backup again, review the preview and select Confirm and restore",
       "Confirm the restore operation",
       "Review the inserted and skipped counts and confirm current records remain available",
       "Sign in as a teacher and confirm Backup & restore is not available"
     ],
-    "expected": "The Owner receives a version 3 JSON backup containing all supported school, attendance, academic, fee and Parent Portal records plus a reference-only profile directory; older version 1 and version 2 files remain restorable, malformed files are rejected before writes, duplicate or unresolved foreign-key records are skipped, existing records remain unchanged, and non-Owner staff cannot access backup actions."
+    "expected": "The Owner receives a version 3 JSON backup containing all supported school, attendance, academic, fee and Parent Portal records plus a reference-only profile directory; older version 1 and version 2 files remain restorable. Before any restore writes, the app shows a read-only per-table preview with total records, primary-key matches and estimated additions, explains that missing linked accounts or other unique constraints may cause additional skips, and requires explicit confirmation. Malformed files are rejected before writes, duplicate or unresolved foreign-key records are skipped, existing records remain unchanged, and non-Owner staff cannot access backup actions."
   },
   {
     "name": "Generated student PIN stays visible until explicitly closed",
