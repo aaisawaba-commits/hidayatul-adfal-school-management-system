@@ -11,3 +11,6 @@ verify_jwt = false
 
 [functions.verify-report]
 verify_jwt = false
+
+[functions.school-backups]
+verify_jwt = false
