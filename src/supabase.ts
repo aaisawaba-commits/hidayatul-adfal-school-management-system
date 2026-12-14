@@ -987,7 +987,16 @@ const isNetworkFailure = (error: unknown): boolean => {
     (!navigator.onLine || error instanceof TypeError || /failed to fetch|network|load failed|offline/i.test(message));
 };
 
-const offlineCachePaths = new Set(['/api/students', '/api/classes', '/api/attendance', '/api/results']);
+const offlineCachePaths = new Set([
+  '/api/students',
+  '/api/classes',
+  '/api/attendance',
+  '/api/results',
+  // Read-only academic history screens are safe to reuse from this user's device cache.
+  '/api/attendance/history',
+  '/api/attendance/student-history',
+  '/api/students/class-history',
+]);
 
 const currentOfflineUserId = async (): Promise<string | null> => {
   const { data } = await supabase.auth.getSession();
