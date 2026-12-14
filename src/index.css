@@ -2556,9 +2556,9 @@ tbody tr:last-child td {
 }
 
 
-/* Print the report at its natural readable size on one A4 page */
+/* Fill the A4 page elegantly while keeping the report on one page */
 @media print {
-  @page { size: A4 portrait; margin: 10mm; }
+  @page { size: A4 portrait; margin: 5mm; }
   html, body, #root {
     width: 100% !important;
     height: 0 !important;
@@ -2575,10 +2575,12 @@ tbody tr:last-child td {
     left: 0 !important;
     width: 100% !important;
     max-width: none !important;
-    height: auto !important;
+    min-height: 277mm !important;
     box-sizing: border-box !important;
+    display: flex !important;
+    flex-direction: column !important;
     margin: 0 !important;
-    padding: 14px !important;
+    padding: 18px 17px !important;
     border: 3px double #315d45 !important;
     box-shadow: none !important;
     overflow: visible !important;
@@ -2589,31 +2591,32 @@ tbody tr:last-child td {
     page-break-inside: avoid !important;
   }
   #print-report .report-school-heading {
-    gap: 14px !important;
-    padding: 8px 0 12px !important;
-    margin-bottom: 12px !important;
+    gap: 18px !important;
+    padding: 12px 0 17px !important;
+    margin-bottom: 17px !important;
+    border-bottom: 2px solid #315d45 !important;
   }
   #print-report .report-school-logo {
-    width: 76px !important;
-    height: 76px !important;
+    width: 88px !important;
+    height: 88px !important;
     object-fit: contain !important;
   }
   #print-report .report-school-heading h2 {
-    font-size: 22px !important;
-    margin: 0 0 4px !important;
+    font-size: 25px !important;
+    margin: 0 0 5px !important;
   }
   #print-report .report-school-heading p,
   #print-report .report-school-heading .report-school-address,
   #print-report .report-school-heading .report-school-phones {
-    font-size: 10px !important;
-    line-height: 1.35 !important;
-    margin: 3px 0 !important;
+    font-size: 11px !important;
+    line-height: 1.4 !important;
+    margin: 4px 0 !important;
   }
   #print-report .report-student-meta {
-    gap: 8px 16px !important;
-    padding: 10px 0 !important;
-    font-size: 10px !important;
-    line-height: 1.35 !important;
+    gap: 11px 18px !important;
+    padding: 13px 0 16px !important;
+    font-size: 11px !important;
+    line-height: 1.45 !important;
   }
   #print-report .table-wrap { overflow: visible !important; }
   #print-report table {
@@ -2623,26 +2626,28 @@ tbody tr:last-child td {
   }
   #print-report th, #print-report td {
     color: #111 !important;
-    border: 1px solid #bbb !important;
-    padding: 6px 7px !important;
-    font-size: 9px !important;
-    line-height: 1.25 !important;
-  }
-  #print-report th { background: #eee !important; }
-  #print-report .report-summary {
-    padding: 9px 0 !important;
-    gap: 10px !important;
-    font-size: 10px !important;
-  }
-  #print-report .report-remarks {
-    padding: 8px 0 !important;
+    border: 1px solid #aaa !important;
+    padding: 8px 8px !important;
     font-size: 10px !important;
     line-height: 1.35 !important;
   }
-  #print-report .report-remarks p { margin: 4px 0 !important; }
+  #print-report th { background: #eee !important; }
+  #print-report .report-summary {
+    padding: 15px 0 !important;
+    gap: 12px !important;
+    font-size: 11px !important;
+    border-bottom: 1px solid #d7e2d9 !important;
+  }
+  #print-report .report-remarks {
+    padding: 13px 0 !important;
+    font-size: 11px !important;
+    line-height: 1.5 !important;
+  }
+  #print-report .report-remarks p { margin: 6px 0 !important; }
   #print-report .report-signatures {
-    margin-top: 30px !important;
-    gap: 18px !important;
-    font-size: 10px !important;
+    margin-top: auto !important;
+    padding-top: 30px !important;
+    gap: 22px !important;
+    font-size: 11px !important;
   }
 }
