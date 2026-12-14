@@ -559,7 +559,19 @@ const onlineApi = {
         body: { action: 'preview', backup: body.backup },
         headers: { Authorization: `Bearer ${accessToken}` },
       });
-      if (error) throw new Error(error.message || 'Backup restore preview could not be prepared.');
+      if (error) {
+        let detail = error.message || 'Backup restore preview could not be prepared.';
+        try {
+          const response = (error as any).context;
+          if (response && typeof response.clone === 'function') {
+            const payload = await response.clone().json();
+            if (payload?.error) detail = String(payload.error);
+          }
+        } catch {
+          // Keep the original function error when its response is not readable JSON.
+        }
+        throw new Error(detail);
+      }
       if (data?.error) throw new Error(data.error);
       return { data };
     }
