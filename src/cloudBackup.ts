@@ -34,7 +34,7 @@ export const listCloudBackups = async (userId: string): Promise<CloudBackupInfo[
     .map(item => ({
       name: item.name,
       path: userId + '/' + item.name,
-      createdAt: item.created_at || item.updated_at || new Date().toISOString(),
+      createdAt: item.updated_at || item.created_at || new Date().toISOString(),
     }))
     .sort((a, b) => b.name.localeCompare(a.name));
 };
