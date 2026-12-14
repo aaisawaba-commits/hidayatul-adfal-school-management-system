@@ -2554,3 +2554,79 @@ tbody tr:last-child td {
   .student-fee-accordion-meta { max-width: 88px; white-space: normal; text-align: right; line-height: 1.35; }
   .student-fee-accordion-content { padding: 11px; }
 }
+
+
+/* Keep student report sheets on a single A4 page when printed */
+@media print {
+  @page { size: A4 portrait; margin: 8mm; }
+  html, body {
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  #print-report {
+    position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 8px !important;
+    border-width: 2px !important;
+    overflow: visible !important;
+    zoom: 0.82;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  #print-report .report-school-heading {
+    gap: 10px !important;
+    padding: 4px 0 7px !important;
+    margin-bottom: 8px !important;
+  }
+  #print-report .report-school-logo {
+    width: 58px !important;
+    height: 58px !important;
+  }
+  #print-report .report-school-heading h2 {
+    font-size: 17px !important;
+    margin: 0 !important;
+  }
+  #print-report .report-school-heading p,
+  #print-report .report-school-heading .report-school-address,
+  #print-report .report-school-heading .report-school-phones {
+    font-size: 9px !important;
+    line-height: 1.2 !important;
+    margin-top: 3px !important;
+  }
+  #print-report .report-student-meta,
+  #print-report .report-summary,
+  #print-report .report-remarks,
+  #print-report .report-signatures {
+    font-size: 9px !important;
+    line-height: 1.25 !important;
+  }
+  #print-report .report-student-meta {
+    gap: 4px 10px !important;
+    padding: 6px 0 !important;
+  }
+  #print-report th,
+  #print-report td {
+    padding: 3px 5px !important;
+    font-size: 8px !important;
+    line-height: 1.2 !important;
+  }
+  #print-report .report-summary {
+    padding: 5px 0 !important;
+    gap: 5px !important;
+  }
+  #print-report .report-remarks {
+    padding: 5px 0 !important;
+  }
+  #print-report .report-remarks p {
+    margin: 3px 0 !important;
+  }
+  #print-report .report-signatures {
+    margin-top: 12px !important;
+    gap: 12px !important;
+  }
+}
