@@ -1768,8 +1768,8 @@ if (passwordRecovery) {
         </div>
         <section className="login-panel">
           <div className="login-brand">
-            <div className="brand-mark">
-              <School size={25} />
+            <div className="brand-mark login-brand-mark">
+              <img src={import.meta.env.BASE_URL + 'resources/school-logo.png'} alt="Hidayatul Adfal school logo" />
             </div>
             <div>
               <b>Hidayatul Adfal</b>
