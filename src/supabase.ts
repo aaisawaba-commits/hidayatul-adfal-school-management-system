@@ -1076,6 +1076,12 @@ export const syncOfflineWrites = async (): Promise<void> => {
   for (const write of writes.sort((a, b) => a.createdAt - b.createdAt)) {
     if (!navigator.onLine) break;
     try {
+      const remoteSheet = await onlineApi.get('/api/attendance', {
+        params: { date: write.body.date, className: write.body.className },
+      });
+      if ((remoteSheet.data?.updatedAt || null) !== (write.baseUpdatedAt || null)) {
+        throw new Error('Attendance was changed on the server after this device went offline. Review the sheet before syncing.');
+      }
       await onlineApi.put(write.path, write.body);
       await removeOfflineWrite(write.id);
       window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
@@ -1118,22 +1124,23 @@ export const api = {
       const userId = await currentOfflineUserId();
       if (!userId) throw new Error('Sign in while connected to the internet before saving attendance offline.');
       const write = {
-        id: crypto.randomUUID(),
+        id: 'attendance:' + userId + ':' + String(body.date) + ':' + String(body.className),
         userId,
         method: 'PUT' as const,
         path: '/api/attendance' as const,
         body,
         createdAt: Date.now(),
       };
-      await enqueueOfflineWrite(write);
       const config = { params: { date: body.date, className: body.className } };
       const key = offlineCacheKey(userId, '/api/attendance', config);
       const cached = await readOfflineCache<ApiResponse>(key);
+      write.baseUpdatedAt = cached?.data?.updatedAt || null;
+      await enqueueOfflineWrite(write);
       if (cached?.data) {
         await writeOfflineCache({
           key,
           userId,
-          value: { data: { ...cached.data, entries: body.entries || [], updatedAt: null } },
+          value: { data: { ...cached.data, entries: body.entries || [] } },
           savedAt: Date.now(),
         });
       }
@@ -1142,17 +1149,32 @@ export const api = {
     try {
       return await onlineApi.put(path, body);
     } catch (error) {
-      if (path !== '/api/attendance' || typeof navigator === 'undefined' || navigator.onLine) throw error;
+      const message = String((error as Error)?.message || error || '');
+      const networkFailure = typeof navigator !== 'undefined' &&
+        (!navigator.onLine || error instanceof TypeError || /failed to fetch|network|load failed|offline/i.test(message));
+      if (path !== '/api/attendance' || !networkFailure) throw error;
       const userId = await currentOfflineUserId();
       if (!userId) throw error;
+      const config = { params: { date: body.date, className: body.className } };
+      const key = offlineCacheKey(userId, '/api/attendance', config);
+      const cached = await readOfflineCache<ApiResponse>(key);
       await enqueueOfflineWrite({
-        id: crypto.randomUUID(),
+        id: 'attendance:' + userId + ':' + String(body.date) + ':' + String(body.className),
         userId,
         method: 'PUT',
         path: '/api/attendance',
         body,
         createdAt: Date.now(),
+        baseUpdatedAt: cached?.data?.updatedAt || null,
       });
+      if (cached?.data) {
+        await writeOfflineCache({
+          key,
+          userId,
+          value: { data: { ...cached.data, entries: body.entries || [] } },
+          savedAt: Date.now(),
+        });
+      }
       return { data: { ok: true, queued: true } };
     }
   },
