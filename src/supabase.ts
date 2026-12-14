@@ -1394,7 +1394,19 @@ export const api = {
     }
   },
 
-  delete: onlineApi.delete.bind(onlineApi),
+  async delete(path: string): Promise<ApiResponse> {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      throw new Error('This action needs an internet connection. No changes were made. Reconnect to the internet and try again.');
+    }
+    try {
+      return await onlineApi.delete(path);
+    } catch (error) {
+      if (isNetworkFailure(error)) {
+        throw new Error('The connection was interrupted. This action was not saved. Check the record before trying again.');
+      }
+      throw error;
+    }
+  },
 };
 
 if (typeof window !== 'undefined') {
