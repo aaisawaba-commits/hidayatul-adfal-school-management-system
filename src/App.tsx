@@ -5,6 +5,7 @@ import { getLatestLocalBackup, listLocalBackups, saveLocalBackup } from './backu
 import { downloadCloudBackup, listCloudBackups, saveCloudBackup } from './cloudBackup';
 import {
   Activity,
+  AlertTriangle,
   ArrowDownRight,
   ArrowUpRight,
   BookOpen,
@@ -2207,7 +2208,8 @@ if (passwordRecovery) {
                     ? pendingOfflineWrites + ' bayanai suna jiran Sync'
                     : 'All data synced'}
             </div>
-            {offlineStoragePersistent === true && <div className="date-chip" title="Browser storage persistence is enabled"><ShieldCheck size={14} /> Data protected</div>}
+            {offlineStoragePersistent === true && <div className="date-chip" title="The browser has agreed to protect this app's local offline data from automatic storage cleanup"><ShieldCheck size={14} /> Data protected</div>}
+            {offlineStoragePersistent === false && <div className="date-chip" title="The browser may clear locally saved offline data when device storage is low. Sync pending records regularly and keep a separate backup." style={{ color: '#b45309' }}><AlertTriangle size={14} /> Offline backup advised</div>}
             <div className="date-chip">
               <Clock3 size={15} />
               {new Date().toLocaleDateString('en-GB', {
