@@ -144,8 +144,8 @@ const previewBackup = async (backup: any) => {
     const key = keyFor(table);
     const keys = [...new Set(rows.map(row => String(row[key])))];
     const existing = new Set<string>();
-    for (let start = 0; start < keys.length; start += 500) {
-      const batch = keys.slice(start, start + 500);
+    for (let start = 0; start < keys.length; start += 50) {
+      const batch = keys.slice(start, start + 50);
       if (!batch.length) continue;
       const { data, error } = await admin.from(table).select(key).in(key, batch);
       if (error) throw new Error("Could not preview " + table + ": " + error.message);
