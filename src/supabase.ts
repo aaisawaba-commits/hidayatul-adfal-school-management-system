@@ -997,7 +997,10 @@ const currentOfflineUserId = async (): Promise<string | null> => {
 const offlineCacheKey = (userId: string, path: string, config?: { params?: Record<string, any> }) =>
   userId + ':' + path + ':' + JSON.stringify(config?.params || {});
 
-export const syncOfflineWrites = async (): Promise<void> => {
+// Prevent automatic, manual, and cross-tab sync attempts from processing the same queue at once.
+let offlineSyncInFlight: Promise<void> | null = null;
+
+const runOfflineSyncQueue = async (): Promise<void> => {
   if (typeof navigator !== 'undefined' && !navigator.onLine) return;
   const userId = await currentOfflineUserId();
   if (!userId) return;
@@ -1081,6 +1084,31 @@ export const syncOfflineWrites = async (): Promise<void> => {
     }
   }
   window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
+};
+
+export const syncOfflineWrites = async (): Promise<void> => {
+  if (offlineSyncInFlight) return offlineSyncInFlight;
+
+  const run = async () => {
+    if (typeof navigator !== 'undefined' && 'locks' in navigator && navigator.locks?.request) {
+      await navigator.locks.request(
+        'hidayatul-adfal-offline-sync',
+        { mode: 'exclusive', ifAvailable: true },
+        async lock => {
+          if (lock) await runOfflineSyncQueue();
+        }
+      );
+      return;
+    }
+    await runOfflineSyncQueue();
+  };
+
+  offlineSyncInFlight = run();
+  try {
+    await offlineSyncInFlight;
+  } finally {
+    offlineSyncInFlight = null;
+  }
 };
 
 export const api = {
