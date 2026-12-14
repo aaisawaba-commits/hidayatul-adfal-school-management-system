@@ -475,12 +475,20 @@ function App() {
       try {
         const today = new Date().toLocaleDateString();
         const latestLocal = await getLatestLocalBackup(user.userId);
-        const localIsCurrent = Boolean(latestLocal && new Date(latestLocal.createdAt).toLocaleDateString() === today);
+        const localIsCurrent = Boolean(
+          latestLocal &&
+          new Date(latestLocal.createdAt).toLocaleDateString() === today &&
+          Number(latestLocal.payload?.version) >= 3
+        );
         let cloudIsCurrent = false;
         let cloudReady = true;
         try {
           const cloudBackups = await listCloudBackups(user.userId);
-          cloudIsCurrent = cloudBackups.some(item => new Date(item.createdAt).toLocaleDateString() === today);
+          const todayCloudBackup = cloudBackups.find(item => new Date(item.createdAt).toLocaleDateString() === today);
+          if (todayCloudBackup) {
+            const existingCloudBackup = await downloadCloudBackup(user.userId, todayCloudBackup.path);
+            cloudIsCurrent = Number(existingCloudBackup?.version) >= 3;
+          }
         } catch (cloudError) {
           cloudReady = false;
           if (active) setCloudBackupStatus(cloudError instanceof Error ? cloudError.message : 'Cloud backup is not configured yet.');
