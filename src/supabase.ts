@@ -1142,6 +1142,7 @@ export const api = {
       const cached = await readOfflineCache<ApiResponse>(key);
       write.baseUpdatedAt = cached?.data?.updatedAt || null;
       await enqueueOfflineWrite(write);
+      window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
       if (cached?.data) {
         await writeOfflineCache({
           key,
@@ -1170,6 +1171,7 @@ export const api = {
         createdAt: Date.now(),
         baseUpdatedAt: cached?.data?.updatedAt || null,
       });
+      window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
       if (cached?.data) {
         await writeOfflineCache({
           key,
