@@ -2556,77 +2556,93 @@ tbody tr:last-child td {
 }
 
 
-/* Keep student report sheets on a single A4 page when printed */
+/* Print the report at its natural readable size on one A4 page */
 @media print {
-  @page { size: A4 portrait; margin: 8mm; }
-  html, body {
+  @page { size: A4 portrait; margin: 10mm; }
+  html, body, #root {
     width: 100% !important;
-    min-width: 0 !important;
+    height: 0 !important;
+    min-height: 0 !important;
     margin: 0 !important;
     padding: 0 !important;
+    overflow: hidden !important;
   }
+  body * { visibility: hidden !important; }
+  #print-report, #print-report * { visibility: visible !important; }
   #print-report {
-    position: absolute !important;
-    inset: 0 auto auto 0 !important;
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
     width: 100% !important;
-    max-width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    box-sizing: border-box !important;
     margin: 0 !important;
-    padding: 8px !important;
-    border-width: 2px !important;
+    padding: 14px !important;
+    border: 3px double #315d45 !important;
+    box-shadow: none !important;
     overflow: visible !important;
-    zoom: 0.82;
+    zoom: 1 !important;
+    color: #111 !important;
+    background: #fff !important;
     break-inside: avoid !important;
     page-break-inside: avoid !important;
   }
   #print-report .report-school-heading {
-    gap: 10px !important;
-    padding: 4px 0 7px !important;
-    margin-bottom: 8px !important;
+    gap: 14px !important;
+    padding: 8px 0 12px !important;
+    margin-bottom: 12px !important;
   }
   #print-report .report-school-logo {
-    width: 58px !important;
-    height: 58px !important;
+    width: 76px !important;
+    height: 76px !important;
+    object-fit: contain !important;
   }
   #print-report .report-school-heading h2 {
-    font-size: 17px !important;
-    margin: 0 !important;
+    font-size: 22px !important;
+    margin: 0 0 4px !important;
   }
   #print-report .report-school-heading p,
   #print-report .report-school-heading .report-school-address,
   #print-report .report-school-heading .report-school-phones {
-    font-size: 9px !important;
-    line-height: 1.2 !important;
-    margin-top: 3px !important;
+    font-size: 10px !important;
+    line-height: 1.35 !important;
+    margin: 3px 0 !important;
   }
-  #print-report .report-student-meta,
-  #print-report .report-summary,
-  #print-report .report-remarks,
-  #print-report .report-signatures {
+  #print-report .report-student-meta {
+    gap: 8px 16px !important;
+    padding: 10px 0 !important;
+    font-size: 10px !important;
+    line-height: 1.35 !important;
+  }
+  #print-report .table-wrap { overflow: visible !important; }
+  #print-report table {
+    width: 100% !important;
+    white-space: normal !important;
+    border-collapse: collapse !important;
+  }
+  #print-report th, #print-report td {
+    color: #111 !important;
+    border: 1px solid #bbb !important;
+    padding: 6px 7px !important;
     font-size: 9px !important;
     line-height: 1.25 !important;
   }
-  #print-report .report-student-meta {
-    gap: 4px 10px !important;
-    padding: 6px 0 !important;
-  }
-  #print-report th,
-  #print-report td {
-    padding: 3px 5px !important;
-    font-size: 8px !important;
-    line-height: 1.2 !important;
-  }
+  #print-report th { background: #eee !important; }
   #print-report .report-summary {
-    padding: 5px 0 !important;
-    gap: 5px !important;
+    padding: 9px 0 !important;
+    gap: 10px !important;
+    font-size: 10px !important;
   }
   #print-report .report-remarks {
-    padding: 5px 0 !important;
+    padding: 8px 0 !important;
+    font-size: 10px !important;
+    line-height: 1.35 !important;
   }
-  #print-report .report-remarks p {
-    margin: 3px 0 !important;
-  }
+  #print-report .report-remarks p { margin: 4px 0 !important; }
   #print-report .report-signatures {
-    margin-top: 12px !important;
-    gap: 12px !important;
+    margin-top: 30px !important;
+    gap: 18px !important;
+    font-size: 10px !important;
   }
 }
