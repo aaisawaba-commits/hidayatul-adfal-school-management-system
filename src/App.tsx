@@ -284,8 +284,14 @@ function App() {
         updatePending();
       }).finally(() => setSyncingOffline(false));
     };
+    const resumeSyncWhenVisible = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine) syncWhenOnline();
+    };
     window.addEventListener('online', syncWhenOnline);
     window.addEventListener('offline', updateConnection);
+    window.addEventListener('focus', resumeSyncWhenVisible);
+    window.addEventListener('pageshow', resumeSyncWhenVisible);
+    document.addEventListener('visibilitychange', resumeSyncWhenVisible);
     window.addEventListener('school-offline-sync-progress', updatePending);
     updateConnection();
     updatePending();
@@ -293,6 +299,9 @@ function App() {
     return () => {
       window.removeEventListener('online', syncWhenOnline);
       window.removeEventListener('offline', updateConnection);
+      window.removeEventListener('focus', resumeSyncWhenVisible);
+      window.removeEventListener('pageshow', resumeSyncWhenVisible);
+      document.removeEventListener('visibilitychange', resumeSyncWhenVisible);
       window.removeEventListener('school-offline-sync-progress', updatePending);
     };
   }, [user?.userId]);
