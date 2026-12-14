@@ -2,11 +2,27 @@ const CACHE_NAME = 'hidayatul-adfal-app-shell-v1';
 const APP_ROOT = '/hidayatul-adfal-school-management-system/';
 
 self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => cache.addAll([APP_ROOT, APP_ROOT + 'index.html']))
-      .then(() => self.skipWaiting())
-  );
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const response = await fetch(APP_ROOT);
+    if (!response.ok) throw new Error('The school app shell could not be cached.');
+    const html = await response.clone().text();
+    await cache.put(APP_ROOT, response);
+    await cache.put(APP_ROOT + 'index.html', new Response(html, {
+      headers: { 'Content-Type': 'text/html; charset=utf-8' },
+    }));
+    const assetPaths = [...html.matchAll(/(?:src|href)=["']([^"']*\/assets\/[^"']+)["']/g)]
+      .map(match => new URL(match[1], self.location.origin).href);
+    await Promise.all(assetPaths.map(async assetUrl => {
+      try {
+        const asset = await fetch(assetUrl);
+        if (asset.ok) await cache.put(assetUrl, asset);
+      } catch {
+        // A failed optional asset must not prevent the app shell from installing.
+      }
+    }));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', event => {
@@ -32,7 +48,7 @@ self.addEventListener('fetch', event => {
           caches.open(CACHE_NAME).then(cache => cache.put(APP_ROOT + 'index.html', copy));
         }
         return response;
-      }).catch(async () => (await caches.match(APP_ROOT + 'index.html')) || (await caches.match(APP_ROOT)))
+      }).catch(async () => (await caches.match(APP_ROOT + 'index.html')) || (await caches.match(APP_ROOT))
     );
     return;
   }
