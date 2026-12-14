@@ -1899,7 +1899,7 @@ if (passwordRecovery) {
           </div>
         )}
         {tab === 'school-fees' && [...accountantRoles, ...globalSchoolManagers, ...sectionLeadershipRoles].includes(role || '') && (
-          <SchoolFees classOptions={classList.length ? classList : classes} />
+          <SchoolFees classOptions={classList.length ? classList : classes} role={role || ''} />
         )}
         {tab === 'overview' && (
           <section className="page-content">
