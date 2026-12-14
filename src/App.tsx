@@ -409,6 +409,7 @@ function App() {
   const [backupBusy, setBackupBusy] = useState(false);
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [backupReport, setBackupReport] = useState<any>(null);
+  const [restorePreview, setRestorePreview] = useState<any>(null);
   const [localBackupHistory, setLocalBackupHistory] = useState<any[]>([]);
   const [autoBackupStatus, setAutoBackupStatus] = useState('Waiting for Owner sign-in.');
   const [cloudBackupStatus, setCloudBackupStatus] = useState('Waiting for Owner sign-in.');
@@ -661,55 +662,73 @@ function App() {
       flash('School backup downloaded successfully.');
     } catch (err) { fail(err); } finally { setBackupBusy(false); }
   };
-  const restoreLatestLocalBackup = async () => {
-    if (!user?.userId) return;
+  const prepareBackupRestore = async (backup: any, sourceLabel: string) => {
+    setRestoreBusy(true);
     setErrorText('');
     setBackupReport(null);
+    try {
+      const { data } = await api.post('/api/backup/preview', { backup });
+      setRestorePreview({ ...data, backup, sourceLabel });
+    } catch (error) {
+      fail(error);
+    } finally {
+      setRestoreBusy(false);
+    }
+  };
+
+  const restoreLatestLocalBackup = async () => {
+    if (!user?.userId) return;
     try {
       const backup = await getLatestLocalBackup(user.userId);
       if (!backup?.payload) {
         flash('No saved automatic backup was found on this device.');
         return;
       }
-      const preview = Object.entries(backup.payload.tables || {}).map(([name, rows]:any) => name + ': ' + (Array.isArray(rows) ? rows.length : 0) + ' record(s)').join('\\n');
-      if (!window.confirm('Restore the latest local backup from ' + new Date(backup.createdAt).toLocaleString() + '?\\n\\n' + preview + '\\n\\nOnly missing records will be added. Existing records will not be overwritten or deleted.')) return;
-      setRestoreBusy(true);
-      const { data } = await api.post('/api/backup/restore', { backup: backup.payload });
-      setBackupReport({ title: 'Local backup restore finished', message: 'Added ' + data.inserted + ' record(s); skipped ' + data.skipped + ' record(s). Existing records were not overwritten or deleted.', tables: data.tables || [] });
-      await loadCore(role);
-      flash('Local backup restore finished. Added ' + data.inserted + ' record(s).');
+      await prepareBackupRestore(backup.payload, 'Latest device backup · ' + new Date(backup.createdAt).toLocaleString());
     } catch (error) {
       fail(error);
-    } finally {
-      setRestoreBusy(false);
     }
   };
+
   const restoreLatestCloudBackup = async () => {
     if (!user?.userId) return;
-    setErrorText('');
-    setBackupReport(null);
+    setCloudRestoreBusy(true);
     try {
       const latest = cloudBackupHistory[0];
       if (!latest) {
         flash('No cloud backup was found for this School Owner.');
         return;
       }
-      const previewBackup = await downloadCloudBackup(user.userId, latest.path);
-      const preview = Object.entries(previewBackup.tables || {}).map(([name, rows]:any) => name + ': ' + (Array.isArray(rows) ? rows.length : 0) + ' record(s)').join('\\n');
-      if (!window.confirm('Restore the latest private cloud backup from ' + new Date(latest.createdAt).toLocaleString() + '?\\n\\n' + preview + '\\n\\nOnly missing records will be added. Existing records will not be overwritten or deleted.')) return;
-      setCloudRestoreBusy(true);
-      setRestoreBusy(true);
-      const { data } = await api.post('/api/backup/restore', { backup: previewBackup });
-      setBackupReport({ title: 'Cloud backup restore finished', message: 'Added ' + data.inserted + ' record(s); skipped ' + data.skipped + ' record(s). Existing records were not overwritten or deleted.', tables: data.tables || [] });
-      await loadCore(role);
-      flash('Cloud backup restore finished. Added ' + data.inserted + ' record(s).');
+      const backup = await downloadCloudBackup(user.userId, latest.path);
+      await prepareBackupRestore(backup, 'Latest private cloud backup · ' + new Date(latest.createdAt).toLocaleString());
     } catch (error) {
       fail(error);
     } finally {
       setCloudRestoreBusy(false);
+    }
+  };
+
+  const confirmBackupRestore = async () => {
+    if (!restorePreview?.backup) return;
+    setRestoreBusy(true);
+    setErrorText('');
+    try {
+      const { data } = await api.post('/api/backup/restore', { backup: restorePreview.backup });
+      setRestorePreview(null);
+      setBackupReport({
+        title: 'Restore finished',
+        message: 'Added ' + data.inserted + ' record(s); skipped ' + data.skipped + ' record(s). Existing records were not overwritten or deleted.',
+        tables: (data.tables || []).map((item: any) => ({ name: item.name, count: item.count, skipped: item.skipped })),
+      });
+      await loadCore(role);
+      flash('Backup restore finished. Added ' + data.inserted + ' record(s).');
+    } catch (error) {
+      fail(error);
+    } finally {
       setRestoreBusy(false);
     }
   };
+
   const downloadSessionArchive = async () => {
     if (!archiveSession || !archiveFromDate || !archiveToDate || archiveFromDate > archiveToDate) {
       fail(new Error('Choose the academic session and a valid attendance date range first.'));
@@ -743,19 +762,15 @@ function App() {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    setErrorText('');
-    setBackupReport(null);
     try {
       const parsed = JSON.parse(await file.text());
-      if (parsed?.format !== 'hidayatul-adfal-school-backup' || ![1, 2, 3].includes(Number(parsed?.version)) || !parsed?.tables || typeof parsed.tables !== 'object' || Array.isArray(parsed.tables)) throw new Error('This file is not a supported Hidayatul Adfal backup (version 1, 2 or 3).');
-      const preview = Object.entries(parsed.tables).map(([name, rows]:any) => name + ': ' + (Array.isArray(rows) ? rows.length : 0) + ' record(s)').join('\\n');
-      if (!window.confirm('Restore records from ' + file.name + '?\\n\\n' + preview + '\\n\\nOnly missing records will be added. Existing records will not be overwritten or deleted.')) return;
-      setRestoreBusy(true);
-      const { data } = await api.post('/api/backup/restore', { backup: parsed });
-      setBackupReport({ title: 'Restore finished', message: 'Added ' + data.inserted + ' record(s); skipped ' + data.skipped + ' record(s). Review the table details below.', tables: data.tables || [] });
-      await loadCore(role);
-      flash('Backup restore finished. Added ' + data.inserted + ' record(s).');
-    } catch (err) { fail(err); } finally { setRestoreBusy(false); }
+      if (parsed?.format !== 'hidayatul-adfal-school-backup' || ![1, 2, 3].includes(Number(parsed?.version)) || !parsed?.tables || typeof parsed.tables !== 'object' || Array.isArray(parsed.tables)) {
+        throw new Error('This file is not a supported Hidayatul Adfal backup (version 1, 2 or 3).');
+      }
+      await prepareBackupRestore(parsed, file.name);
+    } catch (err) {
+      fail(err);
+    }
   };
 
   const checkSupabaseConnection = async () => {
