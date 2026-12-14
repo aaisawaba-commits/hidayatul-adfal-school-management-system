@@ -40,10 +40,10 @@ const withStore = async <T,>(storeName: string, mode: IDBTransactionMode, run: (
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(storeName, mode);
     const request = run(transaction.objectStore(storeName));
-    let result: T;
+    let result: T | undefined;
     request.onsuccess = () => { result = request.result; };
     request.onerror = () => reject(request.error || new Error('Offline storage request failed.'));
-    transaction.oncomplete = () => { db.close(); resolve(result); };
+    transaction.oncomplete = () => { db.close(); resolve(result as T); };
     transaction.onerror = () => { db.close(); reject(transaction.error || new Error('Offline storage transaction failed.')); };
     transaction.onabort = () => { db.close(); reject(transaction.error || new Error('Offline storage transaction was aborted.')); };
   });
