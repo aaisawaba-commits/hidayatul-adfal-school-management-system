@@ -2016,7 +2016,7 @@ if (passwordRecovery) {
               title={!isOnline ? 'Ka kunna internet kafin sync' : pendingOfflineWrites === 0 ? 'Babu bayanan da suke jiran sync' : 'Tura bayanan da aka ajiye offline zuwa server'}
             >
               <RotateCcw size={15} className={syncingOffline ? 'sync-spinning' : ''} />
-              {syncingOffline ? 'Ana sync...' : 'Sync yanzu'}
+              {syncingOffline ? 'Ana sync...' : 'Sync Now'}
               {pendingOfflineWrites > 0 ? <span>{pendingOfflineWrites}</span> : null}
             </button>
             <div
