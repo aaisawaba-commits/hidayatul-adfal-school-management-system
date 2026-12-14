@@ -261,6 +261,7 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [pendingOfflineWrites, setPendingOfflineWrites] = useState(0);
+  const [pendingOfflineBreakdown, setPendingOfflineBreakdown] = useState('');
   const [offlineStoragePersistent, setOfflineStoragePersistent] = useState<boolean | null>(null);
   const [syncingOffline, setSyncingOffline] = useState(false);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
@@ -273,7 +274,23 @@ function App() {
         setPendingOfflineWrites(0);
         return;
       }
-      countOfflineWrites(user.userId).then(setPendingOfflineWrites).catch(() => setPendingOfflineWrites(0));
+      listOfflineWrites(user.userId).then(writes => {
+        setPendingOfflineWrites(writes.length);
+        const labels: Record<string, string> = {
+          '/api/students': 'Students',
+          '/api/results': 'Results',
+          '/api/attendance': 'Attendance',
+        };
+        const counts = writes.reduce((summary, write) => {
+          const label = labels[write.path] || 'Other';
+          summary[label] = (summary[label] || 0) + 1;
+          return summary;
+        }, {} as Record<string, number>);
+        setPendingOfflineBreakdown(Object.entries(counts).map(([label, count]) => label + ': ' + count).join(' · '));
+      }).catch(() => {
+        setPendingOfflineWrites(0);
+        setPendingOfflineBreakdown('');
+      });
     };
     const syncWhenOnline = () => {
       updateConnection();
@@ -2206,7 +2223,7 @@ if (passwordRecovery) {
               className={`sync-status-chip ${!isOnline ? 'is-offline' : syncingOffline ? 'is-syncing' : pendingOfflineWrites > 0 ? 'has-pending' : 'is-synced'}`}
               role="status"
               aria-live="polite"
-              title={!isOnline ? 'Ka kunna internet domin aika bayanan da suke jiran Sync' : syncingOffline ? 'Ana aika bayanai zuwa server' : pendingOfflineWrites > 0 ? 'Akwai bayanan da ba su kai server ba tukuna' : 'Babu bayanan da suke jiran Sync'}
+              title={!isOnline ? 'Ka kunna internet domin aika bayanan da suke jiran Sync' : syncingOffline ? 'Ana aika bayanai zuwa server' : pendingOfflineWrites > 0 ? 'Akwai bayanan da ba su kai server ba tukuna: ' + pendingOfflineBreakdown : 'Babu bayanan da suke jiran Sync'}
             >
               <span className={`connection-dot ${!isOnline ? 'offline' : 'online'}`} />
               {!isOnline
@@ -2217,6 +2234,7 @@ if (passwordRecovery) {
                     ? pendingOfflineWrites + ' bayanai suna jiran Sync'
                     : 'All data synced'}
             </div>
+            {pendingOfflineWrites > 0 && <div className="date-chip" title="Adadin bayanan da suke jiran Sync bisa rukuni">{pendingOfflineBreakdown}</div>}
             {offlineStoragePersistent === true && <div className="date-chip" title="The browser has agreed to protect this app's local offline data from automatic storage cleanup"><ShieldCheck size={14} /> Data protected</div>}
             {offlineStoragePersistent === false && <div className="date-chip" title="The browser may clear locally saved offline data when device storage is low. Sync pending records regularly and keep a separate backup." style={{ color: '#b45309' }}><AlertTriangle size={14} /> Offline backup advised</div>}
             <div className="date-chip">
