@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, supabase, syncOfflineWrites } from './supabase';
-import { countOfflineWrites, listOfflineWrites, requestPersistentOfflineStorage } from './offlineStore';
+import { countOfflineWrites, listOfflineWrites, requestPersistentOfflineStorage, restoreOfflineWrites } from './offlineStore';
 import {
   Activity,
   ArrowDownRight,
@@ -455,6 +455,28 @@ function App() {
       URL.revokeObjectURL(url);
       flash('An sauke backup na bayanan da suke jiran Sync. Ajiye shi a wuri mai tsaro.');
     } catch (err) { fail(err); }
+  };
+  const restoreOfflineSafetyBackup = () => {
+    if (!user?.userId) return;
+    const picker = document.createElement('input');
+    picker.type = 'file';
+    picker.accept = 'application/json,.json';
+    picker.onchange = async () => {
+      const file = picker.files?.[0];
+      if (!file) return;
+      try {
+        const backup = JSON.parse(await file.text());
+        if (backup?.format !== 'hidayatul-adfal-pending-offline-backup' || backup?.version !== 1 || !Array.isArray(backup.pendingWrites)) {
+          throw new Error('Wannan ba backup din offline na Hidayatul Adfal ba ne.');
+        }
+        if (!window.confirm('Za a mayar da ' + backup.pendingWrites.length + ' bayanai cikin jerin Sync na wannan account. A ci gaba?')) return;
+        const restored = await restoreOfflineWrites(user.userId, backup.pendingWrites);
+        const remaining = await countOfflineWrites(user.userId);
+        setPendingOfflineWrites(remaining);
+        flash('An mayar da ' + restored + ' bayanai cikin jerin Sync. Ka danna Sync yanzu idan internet yana nan.');
+      } catch (err) { fail(err); }
+    };
+    picker.click();
   };
   const syncNow = async () => {
     if (!user?.userId || !navigator.onLine || syncingOffline) return;
@@ -1977,6 +1999,9 @@ if (passwordRecovery) {
             </div>
           </div>
           <div className="topbar-right">
+            <button type="button" className="sync-now-button" onClick={restoreOfflineSafetyBackup} title="Mayar da bayanan daga backup">
+              <Upload size={15} /> Restore
+            </button>
             {pendingOfflineWrites > 0 && (
               <button type="button" className="sync-now-button" onClick={downloadOfflineSafetyBackup} title="Sauke kwafin bayanan da suke jiran Sync">
                 <Download size={15} /> Backup
