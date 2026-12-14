@@ -288,13 +288,10 @@ function App() {
       const detail = (event as CustomEvent<{ localId: string; student?: Student }>).detail;
       if (!detail?.localId || !detail.student) return;
       setStudents(previous => {
-        const hadLocal = previous.some(student => student.id === detail.localId);
-        const withoutLocal = previous.filter(student => student.id !== detail.localId && student.id !== detail.student?.id);
-        return hadLocal ? [detail.student as Student, ...withoutLocal] : withoutLocal.map(student =>
-          student.id === detail.student?.id ? detail.student as Student : student
-        );
+        const index = previous.findIndex(student => student.id === detail.localId || student.id === detail.student?.id);
+        if (index < 0) return previous;
+        return previous.map((student, rowIndex) => rowIndex === index ? detail.student as Student : student);
       });
-      flash('An aika bayanan sabon ɗalibi zuwa server cikin nasara.');
     };
     window.addEventListener('school-student-synced', handleStudentSynced);
     return () => window.removeEventListener('school-student-synced', handleStudentSynced);
