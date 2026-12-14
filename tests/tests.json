@@ -106,16 +106,17 @@
     "viewport": "desktop",
     "covers": [
       "owner-only backup navigation and permission check",
-      "version 2 JSON export of all classes, active and archived students, assignments, all attendance, results and messages",
-      "paginated export with stable ordering",
-      "staff directory reference export without authentication credentials",
-      "version 1 backup backward compatibility",
+      "version 3 backup of classes, active and archived students, assignments, class promotion history, attendance, results and staff messages",
+      "school fee configurations, assessed student accounts, payments and fee audit history",
+      "parent-child links, parent notifications and parent email settings",
+      "paginated export with stable ordering through a private service-role Edge Function",
+      "staff and parent directory reference export without authentication credentials",
+      "version 1 and version 2 backup backward compatibility",
       "backup validation before any restore writes",
-      "backup restore adds missing records only",
-      "existing records are not overwritten or deleted",
-      "restore reports inserted and skipped records and reference-only staff profiles"
+      "backup restore adds missing records only and skips duplicates or records whose linked account is absent",
+      "existing records are not overwritten or deleted"
     ],
-    "description": "Verifies an active School Owner can download the complete school-record backup, retain a reference-only staff directory, and safely restore both new version 2 and earlier version 1 backups without replacing existing records.",
+    "description": "Verifies an active School Owner can export the full set of supported school records, retain a reference-only directory, and safely restore version 1, 2 or 3 backups without replacing existing records.",
     "steps": [
       "Sign in as the active School Owner and open Backup & restore",
       "Download the school backup JSON file",
@@ -124,7 +125,7 @@
       "Review the inserted and skipped counts and confirm current records remain available",
       "Sign in as a teacher and confirm Backup & restore is not available"
     ],
-    "expected": "The Owner receives a version 2 JSON backup containing every paginated school data table, archived students and attendance plus a reference-only staff directory; both version 1 and version 2 files are accepted for restore, malformed files are rejected before writes, duplicates are skipped, existing records remain unchanged, and non-Owner staff cannot access the backup page."
+    "expected": "The Owner receives a version 3 JSON backup containing all supported school, attendance, academic, fee and Parent Portal records plus a reference-only profile directory; older version 1 and version 2 files remain restorable, malformed files are rejected before writes, duplicate or unresolved foreign-key records are skipped, existing records remain unchanged, and non-Owner staff cannot access backup actions."
   },
   {
     "name": "Generated student PIN stays visible until explicitly closed",
