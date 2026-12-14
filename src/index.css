@@ -602,6 +602,43 @@ button:disabled {
   margin: 0 auto;
   flex: 1;
 }
+.dashboard-school-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 17px;
+  margin-bottom: 22px;
+  background: #fff;
+  border: 1px solid #e7e9e1;
+  border-radius: 14px;
+}
+.dashboard-school-brand img {
+  display: block;
+  width: 58px;
+  height: 58px;
+  flex: 0 0 58px;
+  padding: 3px;
+  object-fit: contain;
+  border-radius: 11px;
+  background: #fff;
+}
+.dashboard-school-brand strong {
+  display: block;
+  color: #174c3d;
+  font: 800 15px/1.35 Manrope, sans-serif;
+  letter-spacing: .15px;
+}
+.dashboard-school-brand span {
+  display: block;
+  margin-top: 4px;
+  color: #849087;
+  font-size: 11px;
+}
+@media (max-width: 560px) {
+  .dashboard-school-brand { gap: 10px; padding: 10px 12px; }
+  .dashboard-school-brand img { width: 48px; height: 48px; flex-basis: 48px; }
+  .dashboard-school-brand strong { font-size: 12px; }
+}
 .welcome-row,
 .section-intro {
   display: flex;
