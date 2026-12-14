@@ -101,3 +101,22 @@ export const requestPersistentOfflineStorage = async (): Promise<boolean | null>
     return false;
   }
 };
+
+
+export const restoreOfflineWrites = async (userId: string, value: unknown): Promise<number> => {
+  if (!Array.isArray(value)) throw new Error('Backup file din bai dauke da jerin bayanan da suka dace ba.');
+  const valid = value.filter((item): item is OfflineWrite => {
+    if (!item || typeof item !== 'object') return false;
+    const write = item as Partial<OfflineWrite>;
+    return typeof write.id === 'string' && Boolean(write.id) &&
+      (write.method === 'POST' || write.method === 'PUT') &&
+      typeof write.path === 'string' && /^\\/api\\/(students|attendance|results)(\\/[A-Za-z0-9_-]+)?$/.test(write.path) &&
+      Boolean(write.body) && typeof write.body === 'object' && !Array.isArray(write.body) &&
+      Number.isFinite(write.createdAt);
+  });
+  if (valid.length !== value.length) throw new Error('Wasu bayanan backup din ba su da ingantaccen tsari. Ba a shigar da komai ba.');
+  for (const write of valid) {
+    await enqueueOfflineWrite({ ...write, userId });
+  }
+  return valid.length;
+};
