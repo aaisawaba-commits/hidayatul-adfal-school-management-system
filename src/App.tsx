@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api, supabase, syncOfflineWrites } from './supabase';
 import { countOfflineWrites, listOfflineWrites, requestPersistentOfflineStorage, restoreOfflineWrites } from './offlineStore';
 import { getLatestLocalBackup, listLocalBackups, saveLocalBackup } from './backupStore';
+import { downloadCloudBackup, listCloudBackups, saveCloudBackup } from './cloudBackup';
 import {
   Activity,
   ArrowDownRight,
@@ -410,6 +411,9 @@ function App() {
   const [backupReport, setBackupReport] = useState<any>(null);
   const [localBackupHistory, setLocalBackupHistory] = useState<any[]>([]);
   const [autoBackupStatus, setAutoBackupStatus] = useState('Waiting for Owner sign-in.');
+  const [cloudBackupStatus, setCloudBackupStatus] = useState('Waiting for Owner sign-in.');
+  const [cloudBackupHistory, setCloudBackupHistory] = useState<any[]>([]);
+  const [cloudRestoreBusy, setCloudRestoreBusy] = useState(false);
   const [sessionArchiveBusy, setSessionArchiveBusy] = useState(false);
   const [archiveSession, setArchiveSession] = useState('2026/2027');
   const [archiveFromDate, setArchiveFromDate] = useState('');
@@ -436,7 +440,9 @@ function App() {
   useEffect(() => {
     if (!user?.userId || role !== 'owner') {
       setLocalBackupHistory([]);
+      setCloudBackupHistory([]);
       setAutoBackupStatus('Automatic backups are available to the School Owner.');
+      setCloudBackupStatus('Cloud backups are available to the School Owner.');
       return;
     }
     let active = true;
@@ -449,30 +455,69 @@ function App() {
         console.warn('Local backup history could not be loaded:', error);
       }
     };
+    const refreshCloudHistory = async () => {
+      try {
+        const backups = await listCloudBackups(user.userId);
+        if (active) {
+          setCloudBackupHistory(backups);
+          setCloudBackupStatus(backups.length
+            ? 'Cloud backup is connected. Your latest copy is stored privately in Supabase.'
+            : 'Cloud backup is ready. Waiting for the first upload.');
+        }
+      } catch (error) {
+        console.warn('Cloud backup history could not be loaded:', error);
+        if (active) setCloudBackupStatus(error instanceof Error ? error.message : 'Cloud backup is not configured yet.');
+      }
+    };
     const createDailyBackup = async () => {
       if (!navigator.onLine || running || !active) return;
       running = true;
       try {
-        const latest = await getLatestLocalBackup(user.userId);
         const today = new Date().toLocaleDateString();
-        if (latest && new Date(latest.createdAt).toLocaleDateString() === today) {
-          if (active) setAutoBackupStatus('Today’s automatic backup is saved on this device.');
+        const latestLocal = await getLatestLocalBackup(user.userId);
+        const localIsCurrent = Boolean(latestLocal && new Date(latestLocal.createdAt).toLocaleDateString() === today);
+        let cloudIsCurrent = false;
+        let cloudReady = true;
+        try {
+          const cloudBackups = await listCloudBackups(user.userId);
+          cloudIsCurrent = cloudBackups.some(item => new Date(item.createdAt).toLocaleDateString() === today);
+        } catch (cloudError) {
+          cloudReady = false;
+          if (active) setCloudBackupStatus(cloudError instanceof Error ? cloudError.message : 'Cloud backup is not configured yet.');
+        }
+        if (localIsCurrent && active) setAutoBackupStatus('Today’s automatic backup is saved on this device.');
+        if (cloudIsCurrent && active) setCloudBackupStatus('Today’s automatic cloud backup is saved privately in Supabase.');
+        if (localIsCurrent && (cloudIsCurrent || !cloudReady)) {
           await refreshHistory();
+          if (cloudReady) await refreshCloudHistory();
           return;
         }
-        if (active) setAutoBackupStatus('Creating today’s secure local backup…');
+        if (active && !localIsCurrent) setAutoBackupStatus('Creating today’s secure local backup…');
+        if (active && cloudReady && !cloudIsCurrent) setCloudBackupStatus('Preparing today’s private cloud backup…');
         const { data } = await api.get('/api/backup/export');
-        await saveLocalBackup(user.userId, data);
+        if (!localIsCurrent) {
+          await saveLocalBackup(user.userId, data);
+          if (active) setAutoBackupStatus('Today’s automatic backup was saved on this device.');
+        }
+        if (cloudReady && !cloudIsCurrent) {
+          await saveCloudBackup(user.userId, data);
+          if (active) setCloudBackupStatus('Today’s automatic cloud backup was saved privately in Supabase.');
+        }
         await refreshHistory();
-        if (active) setAutoBackupStatus('Today’s automatic backup was saved on this device.');
+        if (cloudReady) await refreshCloudHistory();
       } catch (error) {
-        console.warn('Automatic local backup could not be created:', error);
-        if (active) setAutoBackupStatus('Automatic backup is waiting. Open the app online again to retry.');
+        console.warn('Automatic backup could not be created:', error);
+        if (active) {
+          const message = error instanceof Error ? error.message : 'Please try again.';
+          setCloudBackupStatus('Cloud backup is waiting: ' + message);
+          setAutoBackupStatus('Automatic backup is waiting. Open the app online again to retry.');
+        }
       } finally {
         running = false;
       }
     };
     void refreshHistory();
+    void refreshCloudHistory();
     void createDailyBackup();
     window.addEventListener('online', createDailyBackup);
     return () => {
@@ -628,6 +673,32 @@ function App() {
     } catch (error) {
       fail(error);
     } finally {
+      setRestoreBusy(false);
+    }
+  };
+  const restoreLatestCloudBackup = async () => {
+    if (!user?.userId) return;
+    setErrorText('');
+    setBackupReport(null);
+    try {
+      const latest = cloudBackupHistory[0];
+      if (!latest) {
+        flash('No cloud backup was found for this School Owner.');
+        return;
+      }
+      const previewBackup = await downloadCloudBackup(user.userId, latest.path);
+      const preview = Object.entries(previewBackup.tables || {}).map(([name, rows]:any) => name + ': ' + (Array.isArray(rows) ? rows.length : 0) + ' record(s)').join('\\n');
+      if (!window.confirm('Restore the latest private cloud backup from ' + new Date(latest.createdAt).toLocaleString() + '?\\n\\n' + preview + '\\n\\nOnly missing records will be added. Existing records will not be overwritten or deleted.')) return;
+      setCloudRestoreBusy(true);
+      setRestoreBusy(true);
+      const { data } = await api.post('/api/backup/restore', { backup: previewBackup });
+      setBackupReport({ title: 'Cloud backup restore finished', message: 'Added ' + data.inserted + ' record(s); skipped ' + data.skipped + ' record(s). Existing records were not overwritten or deleted.', tables: data.tables || [] });
+      await loadCore(role);
+      flash('Cloud backup restore finished. Added ' + data.inserted + ' record(s).');
+    } catch (error) {
+      fail(error);
+    } finally {
+      setCloudRestoreBusy(false);
       setRestoreBusy(false);
     }
   };
@@ -3594,6 +3665,16 @@ if (passwordRecovery) {
               <p className="form-hint">Automatic backup runs when the School Owner opens this app with internet access, at most once per day. The latest 7 daily copies are kept in this browser on this device. It cannot run while the app is closed, and it is not a cloud backup.</p>
               <p className="form-hint">Saved copies on this device: {localBackupHistory.length} / 7{localBackupHistory[0] ? ' · Latest: ' + new Date(localBackupHistory[0].createdAt).toLocaleString() : ''}</p>
               <button type="button" className="secondary-btn full-btn" disabled={restoreBusy || backupBusy || localBackupHistory.length === 0} onClick={restoreLatestLocalBackup}>Restore latest device backup <RotateCcw size={16} /></button>
+            </div>
+            <div className="panel backup-card" style={{ marginTop: 18 }}>
+              <div className="backup-icon"><ShieldCheck size={22} /></div>
+              <span className="eyebrow">AUTOMATIC CLOUD BACKUP</span>
+              <h3>Private off-device protection</h3>
+              <p>{cloudBackupStatus}</p>
+              <p className="form-hint">When the School Owner opens the app online, a daily copy is uploaded to a private Supabase Storage bucket. The latest 30 daily copies are retained in the cloud. Only the active School Owner account can access its backups.</p>
+              <p className="form-hint">Saved cloud copies: {cloudBackupHistory.length} / 30{cloudBackupHistory[0] ? ' · Latest: ' + new Date(cloudBackupHistory[0].createdAt).toLocaleString() : ''}</p>
+              <button type="button" className="secondary-btn full-btn" disabled={restoreBusy || backupBusy || cloudRestoreBusy || cloudBackupHistory.length === 0} onClick={restoreLatestCloudBackup}>{cloudRestoreBusy ? 'Restoring cloud backup…' : 'Restore latest cloud backup'} <RotateCcw size={16} /></button>
+              <p className="form-hint">Cloud backup is separate from this device’s local copies. It requires the one-time private Storage setup in Supabase.</p>
             </div>
             <div className="panel backup-card" style={{ marginTop: 18 }}>
               <div className="backup-icon"><Archive size={22} /></div>
