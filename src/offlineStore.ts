@@ -6,6 +6,7 @@ export type OfflineWrite = {
   path: '/api/attendance';
   body: Record<string, unknown>;
   createdAt: number;
+  baseUpdatedAt?: string | null;
 };
 
 const DB_NAME = 'hidayatul-adfal-offline';
@@ -39,10 +40,12 @@ const withStore = async <T,>(storeName: string, mode: IDBTransactionMode, run: (
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(storeName, mode);
     const request = run(transaction.objectStore(storeName));
-    request.onsuccess = () => resolve(request.result);
+    let result: T;
+    request.onsuccess = () => { result = request.result; };
     request.onerror = () => reject(request.error || new Error('Offline storage request failed.'));
-    transaction.oncomplete = () => db.close();
-    transaction.onerror = () => reject(transaction.error || new Error('Offline storage transaction failed.'));
+    transaction.oncomplete = () => { db.close(); resolve(result); };
+    transaction.onerror = () => { db.close(); reject(transaction.error || new Error('Offline storage transaction failed.')); };
+    transaction.onabort = () => { db.close(); reject(transaction.error || new Error('Offline storage transaction was aborted.')); };
   });
 };
 
