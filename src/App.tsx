@@ -275,10 +275,11 @@ function App() {
     const syncWhenOnline = () => {
       updateConnection();
       if (!user?.userId) return;
+      setSyncingOffline(true);
       void syncOfflineWrites().then(updatePending).catch(error => {
         console.warn('Automatic offline sync is waiting for a stable connection:', error);
         updatePending();
-      });
+      }).finally(() => setSyncingOffline(false));
     };
     window.addEventListener('online', syncWhenOnline);
     window.addEventListener('offline', updateConnection);
@@ -2018,9 +2019,20 @@ if (passwordRecovery) {
               {syncingOffline ? 'Ana sync...' : 'Sync yanzu'}
               {pendingOfflineWrites > 0 ? <span>{pendingOfflineWrites}</span> : null}
             </button>
-            <div className="date-chip" title={!isOnline ? 'Internet connection is unavailable' : pendingOfflineWrites ? 'Data is waiting to sync' : 'Connected'}>
-              <span className={`connection-dot ${isOnline ? 'online' : 'offline'}`} />
-              {!isOnline ? 'Offline' : pendingOfflineWrites ? pendingOfflineWrites + ' waiting to sync' : 'Online'}
+            <div
+              className={`sync-status-chip ${!isOnline ? 'is-offline' : syncingOffline ? 'is-syncing' : pendingOfflineWrites > 0 ? 'has-pending' : 'is-synced'}`}
+              role="status"
+              aria-live="polite"
+              title={!isOnline ? 'Ka kunna internet domin aika bayanan da suke jiran Sync' : syncingOffline ? 'Ana aika bayanai zuwa server' : pendingOfflineWrites > 0 ? 'Akwai bayanan da ba su kai server ba tukuna' : 'Babu bayanan da suke jiran Sync'}
+            >
+              <span className={`connection-dot ${!isOnline ? 'offline' : 'online'}`} />
+              {!isOnline
+                ? 'Babu internet'
+                : syncingOffline
+                  ? 'Ana aika bayanai...'
+                  : pendingOfflineWrites > 0
+                    ? pendingOfflineWrites + ' bayanai suna jiran Sync'
+                    : 'An daidaita bayanai'}
             </div>
             {offlineStoragePersistent === true && <div className="date-chip" title="Browser storage persistence is enabled"><ShieldCheck size={14} /> Data protected</div>}
             <div className="date-chip">
