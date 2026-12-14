@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { enqueueOfflineWrite, listOfflineWrites, readOfflineCache, removeOfflineWrite, writeOfflineCache, type OfflineWrite } from './offlineStore';
 
 const SUPABASE_URL = 'https://kpendnweidrocsnrgjyg.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_KhLZTwN8RIqtxBvJaLjybw_57_12Ggb';
@@ -82,7 +83,7 @@ const mapAssignment = (row: AnyRow) => ({
   kind: row.kind || 'class',
 });
 
-const api = {
+const onlineApi = {
   async get(path: string, config?: { params?: Record<string, any> }): Promise<ApiResponse> {
     if (path === '/api/settings/parent-email-parents') {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
@@ -1057,4 +1058,136 @@ if (path === '/api/team/invite') {
   },
 };
 
-export { api };
+const isNetworkFailure = (error: unknown): boolean => {
+  const message = String((error as Error)?.message || error || '');
+  return typeof navigator !== 'undefined' &&
+    (!navigator.onLine || error instanceof TypeError || /failed to fetch|network|load failed|offline/i.test(message));
+};
+
+const offlineCachePaths = new Set(['/api/students', '/api/classes', '/api/attendance', '/api/results']);
+
+const currentOfflineUserId = async (): Promise<string | null> => {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user?.id || null;
+};
+
+const offlineCacheKey = (userId: string, path: string, config?: { params?: Record<string, any> }) =>
+  userId + ':' + path + ':' + JSON.stringify(config?.params || {});
+
+export const syncOfflineWrites = async (): Promise<void> => {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+  const userId = await currentOfflineUserId();
+  if (!userId) return;
+  const writes = await listOfflineWrites(userId);
+  for (const write of writes.sort((a, b) => a.createdAt - b.createdAt)) {
+    if (!navigator.onLine) break;
+    try {
+      const remoteSheet = await onlineApi.get('/api/attendance', {
+        params: { date: write.body.date, className: write.body.className },
+      });
+      if ((remoteSheet.data?.updatedAt || null) !== (write.baseUpdatedAt || null)) {
+        throw new Error('Attendance was changed on the server after this device went offline. Review the sheet before syncing.');
+      }
+      await onlineApi.put(write.path, write.body);
+      await removeOfflineWrite(write.id);
+      window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
+    } catch (error) {
+      console.warn('Offline school data is still waiting to sync:', error);
+      break;
+    }
+  }
+  window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
+};
+
+export const api = {
+  async get(path: string, config?: { params?: Record<string, any> }): Promise<ApiResponse> {
+    const userId = await currentOfflineUserId();
+    const cacheable = offlineCachePaths.has(path) && Boolean(userId);
+    try {
+      const result = await onlineApi.get(path, config);
+      if (cacheable && userId) {
+        await writeOfflineCache({
+          key: offlineCacheKey(userId, path, config),
+          userId,
+          value: result,
+          savedAt: Date.now(),
+        });
+      }
+      return result;
+    } catch (error) {
+      if (cacheable && userId && isNetworkFailure(error)) {
+        const cached = await readOfflineCache<ApiResponse>(offlineCacheKey(userId, path, config));
+        if (cached) return cached;
+      }
+      throw error;
+    }
+  },
+
+  post: onlineApi.post.bind(onlineApi),
+
+  async put(path: string, body: AnyRow = {}): Promise<ApiResponse> {
+    if (path === '/api/attendance' && typeof navigator !== 'undefined' && !navigator.onLine) {
+      const userId = await currentOfflineUserId();
+      if (!userId) throw new Error('Sign in while connected to the internet before saving attendance offline.');
+      const write: OfflineWrite = {
+        id: 'attendance:' + userId + ':' + String(body.date) + ':' + String(body.className),
+        userId,
+        method: 'PUT' as const,
+        path: '/api/attendance' as const,
+        body,
+        createdAt: Date.now(),
+      };
+      const config = { params: { date: body.date, className: body.className } };
+      const key = offlineCacheKey(userId, '/api/attendance', config);
+      const cached = await readOfflineCache<ApiResponse>(key);
+      write.baseUpdatedAt = cached?.data?.updatedAt || null;
+      await enqueueOfflineWrite(write);
+      window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
+      if (cached?.data) {
+        await writeOfflineCache({
+          key,
+          userId,
+          value: { data: { ...cached.data, entries: body.entries || [] } },
+          savedAt: Date.now(),
+        });
+      }
+      return { data: { ok: true, queued: true } };
+    }
+    try {
+      return await onlineApi.put(path, body);
+    } catch (error) {
+      if (path !== '/api/attendance' || !isNetworkFailure(error)) throw error;
+      const userId = await currentOfflineUserId();
+      if (!userId) throw error;
+      const config = { params: { date: body.date, className: body.className } };
+      const key = offlineCacheKey(userId, '/api/attendance', config);
+      const cached = await readOfflineCache<ApiResponse>(key);
+      await enqueueOfflineWrite({
+        id: 'attendance:' + userId + ':' + String(body.date) + ':' + String(body.className),
+        userId,
+        method: 'PUT',
+        path: '/api/attendance',
+        body,
+        createdAt: Date.now(),
+        baseUpdatedAt: cached?.data?.updatedAt || null,
+      });
+      window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
+      if (cached?.data) {
+        await writeOfflineCache({
+          key,
+          userId,
+          value: { data: { ...cached.data, entries: body.entries || [] } },
+          savedAt: Date.now(),
+        });
+      }
+      return { data: { ok: true, queued: true } };
+    }
+  },
+
+  delete: onlineApi.delete.bind(onlineApi),
+};
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => { void syncOfflineWrites(); });
+  window.addEventListener('load', () => { if (navigator.onLine) void syncOfflineWrites(); });
+}

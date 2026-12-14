@@ -1,0 +1,10 @@
+{
+  "name": "Hidayatul Adfal School Management System",
+  "short_name": "Hidayatul Adfal",
+  "description": "Hidayatul Adfal School Management System",
+  "start_url": "/hidayatul-adfal-school-management-system/",
+  "scope": "/hidayatul-adfal-school-management-system/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#166534"
+}
