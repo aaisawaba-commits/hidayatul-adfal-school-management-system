@@ -996,6 +996,8 @@ const offlineCachePaths = new Set([
   '/api/attendance/history',
   '/api/attendance/student-history',
   '/api/students/class-history',
+  // Staff can view their permitted class/subject assignments offline; cache remains user-scoped.
+  '/api/assignments',
 ]);
 
 const currentOfflineUserId = async (): Promise<string | null> => {
