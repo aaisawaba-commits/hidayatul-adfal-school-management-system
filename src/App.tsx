@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, supabase, syncOfflineWrites } from './supabase';
-import { countOfflineWrites } from './offlineStore';
+import { countOfflineWrites, listOfflineWrites, requestPersistentOfflineStorage } from './offlineStore';
 import {
   Activity,
   ArrowDownRight,
@@ -258,10 +258,12 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [pendingOfflineWrites, setPendingOfflineWrites] = useState(0);
+  const [offlineStoragePersistent, setOfflineStoragePersistent] = useState<boolean | null>(null);
   const [syncingOffline, setSyncingOffline] = useState(false);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [errorText, setErrorText] = useState('');
   useEffect(() => {
+    if (user?.userId) requestPersistentOfflineStorage().then(setOfflineStoragePersistent);
     const updateConnection = () => setIsOnline(navigator.onLine);
     const updatePending = () => {
       if (!user?.userId) {
@@ -430,6 +432,29 @@ function App() {
   const flash = (message: string) => {
     setNotice(message);
     window.setTimeout(() => setNotice(''), 3200);
+  };
+  const downloadOfflineSafetyBackup = async () => {
+    if (!user?.userId) return;
+    try {
+      const writes = await listOfflineWrites(user.userId);
+      if (!writes.length) { flash('Babu bayanan offline da suke jiran a yi musu backup.'); return; }
+      const backup = {
+        format: 'hidayatul-adfal-pending-offline-backup',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        pendingWrites: writes,
+      };
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'hidayatul-adfal-offline-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      flash('An sauke backup na bayanan da suke jiran Sync. Ajiye shi a wuri mai tsaro.');
+    } catch (err) { fail(err); }
   };
   const syncNow = async () => {
     if (!user?.userId || !navigator.onLine || syncingOffline) return;
@@ -1952,6 +1977,11 @@ if (passwordRecovery) {
             </div>
           </div>
           <div className="topbar-right">
+            {pendingOfflineWrites > 0 && (
+              <button type="button" className="sync-now-button" onClick={downloadOfflineSafetyBackup} title="Sauke kwafin bayanan da suke jiran Sync">
+                <Download size={15} /> Backup
+              </button>
+            )}
             <button
               type="button"
               className="sync-now-button"
@@ -1967,6 +1997,7 @@ if (passwordRecovery) {
               <span className={`connection-dot ${isOnline ? 'online' : 'offline'}`} />
               {!isOnline ? 'Offline' : pendingOfflineWrites ? pendingOfflineWrites + ' waiting to sync' : 'Online'}
             </div>
+            {offlineStoragePersistent === true && <div className="date-chip" title="Browser storage persistence is enabled"><ShieldCheck size={14} /> Data protected</div>}
             <div className="date-chip">
               <Clock3 size={15} />
               {new Date().toLocaleDateString('en-GB', {
