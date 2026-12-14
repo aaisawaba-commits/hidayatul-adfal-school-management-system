@@ -1082,13 +1082,16 @@ export const syncOfflineWrites = async (): Promise<void> => {
   for (const write of writes.sort((a, b) => a.createdAt - b.createdAt)) {
     if (!navigator.onLine) break;
     try {
-      const remoteSheet = await onlineApi.get('/api/attendance', {
-        params: { date: write.body.date, className: write.body.className },
-      });
-      if ((remoteSheet.data?.updatedAt || null) !== (write.baseUpdatedAt || null)) {
-        throw new Error('Attendance was changed on the server after this device went offline. Review the sheet before syncing.');
+      if (write.path === '/api/attendance') {
+        const remoteSheet = await onlineApi.get('/api/attendance', {
+          params: { date: write.body.date, className: write.body.className },
+        });
+        if ((remoteSheet.data?.updatedAt || null) !== (write.baseUpdatedAt || null)) {
+          throw new Error('Attendance was changed on the server after this device went offline. Review the sheet before syncing.');
+        }
       }
-      await onlineApi.put(write.path, write.body);
+      if (write.method === 'POST') await onlineApi.post(write.path, write.body);
+      else await onlineApi.put(write.path, write.body);
       await removeOfflineWrite(write.id);
       window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
     } catch (error) {
@@ -1123,7 +1126,53 @@ export const api = {
     }
   },
 
-  post: onlineApi.post.bind(onlineApi),
+  async post(path: string, body: AnyRow = {}): Promise<ApiResponse> {
+    if (path === '/api/results' && typeof navigator !== 'undefined' && !navigator.onLine) {
+      const userId = await currentOfflineUserId();
+      if (!userId) throw new Error('Sign in while connected to the internet before saving marks offline.');
+      const studentId = String(body.studentId || '');
+      const subject = String(body.subject || '').trim().toLowerCase();
+      const session = String(body.session || '');
+      const term = String(body.term || '1st Term');
+      if (!studentId || !subject || !session || !body.className) {
+        throw new Error('Choose a student, class, subject and academic session before saving offline.');
+      }
+      const stableKey = [userId, studentId, String(body.className), subject, session, term].join(':');
+      await enqueueOfflineWrite({
+        id: 'result:' + stableKey,
+        userId,
+        method: 'POST',
+        path: '/api/results',
+        body,
+        createdAt: Date.now(),
+      });
+      window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
+      return { data: { ok: true, queued: true } };
+    }
+    try {
+      return await onlineApi.post(path, body);
+    } catch (error) {
+      if (path !== '/api/results' || !isNetworkFailure(error)) throw error;
+      const userId = await currentOfflineUserId();
+      if (!userId) throw error;
+      const studentId = String(body.studentId || '');
+      const subject = String(body.subject || '').trim().toLowerCase();
+      const session = String(body.session || '');
+      const term = String(body.term || '1st Term');
+      if (!studentId || !subject || !session || !body.className) throw error;
+      const stableKey = [userId, studentId, String(body.className), subject, session, term].join(':');
+      await enqueueOfflineWrite({
+        id: 'result:' + stableKey,
+        userId,
+        method: 'POST',
+        path: '/api/results',
+        body,
+        createdAt: Date.now(),
+      });
+      window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
+      return { data: { ok: true, queued: true } };
+    }
+  },
 
   async put(path: string, body: AnyRow = {}): Promise<ApiResponse> {
     if (path === '/api/attendance' && typeof navigator !== 'undefined' && !navigator.onLine) {

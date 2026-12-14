@@ -2,8 +2,8 @@ type CacheRecord = { key: string; userId: string; value: unknown; savedAt: numbe
 export type OfflineWrite = {
   id: string;
   userId: string;
-  method: 'PUT';
-  path: '/api/attendance';
+  method: 'PUT' | 'POST';
+  path: string;
   body: Record<string, unknown>;
   createdAt: number;
   baseUpdatedAt?: string | null;

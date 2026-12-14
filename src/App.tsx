@@ -1188,7 +1188,9 @@ if (passwordRecovery) {
         setResultForm({ studentId: '', subject: '', session: '2026/2027', term: '1st Term', ca1: '0', ca2: '0', exam: '0' });
       } else {
         const { data } = await api.post('/api/results', payload);
-        if (data.updated) {
+        if (data?.queued) {
+          flash('An adana wannan score a wayarka. Zai tafi server da zarar internet ya dawo.');
+        } else if (data.updated) {
           setResults(prev => [data.result, ...prev.filter(item => item.id !== data.result.id)]);
           flash('This subject already existed. Its marks have been updated; no duplicate was created.');
         } else {

@@ -8,6 +8,7 @@ on:
       - feature/student-fee-accordion-selection
       - feature/section-accountants-receipt-branding
       - feature/offline-first-foundation
+      - feature/offline-results-sync
       - feature/parent-improvements-fee-reports-contact-numbers
     paths:
       - "src/**"
