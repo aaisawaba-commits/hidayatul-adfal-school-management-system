@@ -10,6 +10,7 @@ on:
       - feature/offline-first-foundation
       - feature/offline-results-sync
       - feature/parent-improvements-fee-reports-contact-numbers
+      - feature/complete-school-cloud-backups
     paths:
       - "src/**"
       - "public/**"
