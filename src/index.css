@@ -2682,3 +2682,14 @@ tbody tr:last-child td {
   .report-verification { margin-top: 5px; padding-top: 4px; }
   .report-verification img { width: 58px; height: 58px; }
 }
+
+.connection-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  background: #16a34a;
+}
+.connection-dot.offline { background: #dc2626; }
+.connection-dot.online { background: #16a34a; }
