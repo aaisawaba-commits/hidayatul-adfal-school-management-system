@@ -289,7 +289,7 @@ function App() {
       if (!detail?.localId || !detail.student) return;
       setStudents(previous => {
         const index = previous.findIndex(student => student.id === detail.localId || student.id === detail.student?.id);
-        if (index < 0) return previous;
+        if (index < 0) return [detail.student as Student, ...previous];
         return previous.map((student, rowIndex) => rowIndex === index ? detail.student as Student : student);
       });
     };
