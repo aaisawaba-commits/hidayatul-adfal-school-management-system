@@ -1082,11 +1082,13 @@ export const syncOfflineWrites = async (): Promise<void> => {
   for (const write of writes.sort((a, b) => a.createdAt - b.createdAt)) {
     if (!navigator.onLine) break;
     try {
-      const remoteSheet = await onlineApi.get('/api/attendance', {
-        params: { date: write.body.date, className: write.body.className },
-      });
-      if ((remoteSheet.data?.updatedAt || null) !== (write.baseUpdatedAt || null)) {
-        throw new Error('Attendance was changed on the server after this device went offline. Review the sheet before syncing.');
+      if (write.path === '/api/attendance') {
+        const remoteSheet = await onlineApi.get('/api/attendance', {
+          params: { date: write.body.date, className: write.body.className },
+        });
+        if ((remoteSheet.data?.updatedAt || null) !== (write.baseUpdatedAt || null)) {
+          throw new Error('Attendance was changed on the server after this device went offline. Review the sheet before syncing.');
+        }
       }
       if (write.method === 'POST') await onlineApi.post(write.path, write.body);
       else await onlineApi.put(write.path, write.body);
