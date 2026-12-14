@@ -739,7 +739,7 @@ function App() {
     setBackupReport(null);
     try {
       const parsed = JSON.parse(await file.text());
-      if (parsed?.format !== 'hidayatul-adfal-school-backup' || ![1, 2].includes(Number(parsed?.version)) || !parsed?.tables || typeof parsed.tables !== 'object' || Array.isArray(parsed.tables)) throw new Error('This file is not a supported Hidayatul Adfal backup (version 1 or 2).');
+      if (parsed?.format !== 'hidayatul-adfal-school-backup' || ![1, 2, 3].includes(Number(parsed?.version)) || !parsed?.tables || typeof parsed.tables !== 'object' || Array.isArray(parsed.tables)) throw new Error('This file is not a supported Hidayatul Adfal backup (version 1, 2 or 3).');
       const preview = Object.entries(parsed.tables).map(([name, rows]:any) => name + ': ' + (Array.isArray(rows) ? rows.length : 0) + ' record(s)').join('\\n');
       if (!window.confirm('Restore records from ' + file.name + '?\\n\\n' + preview + '\\n\\nOnly missing records will be added. Existing records will not be overwritten or deleted.')) return;
       setRestoreBusy(true);

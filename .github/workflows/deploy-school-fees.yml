@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "supabase/functions/school-fees/**"
+      - "supabase/functions/school-backups/**"
       - "supabase/functions/verify-report/**"
       - "supabase/config.toml"
       - ".github/workflows/deploy-school-fees.yml"
@@ -38,4 +39,5 @@ jobs:
             exit 1
           fi
           supabase functions deploy school-fees --project-ref kpendnweidrocsnrgjyg --yes
+          supabase functions deploy school-backups --project-ref kpendnweidrocsnrgjyg --yes
           supabase functions deploy verify-report --project-ref kpendnweidrocsnrgjyg --yes
