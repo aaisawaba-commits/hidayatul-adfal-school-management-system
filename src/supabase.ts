@@ -1090,8 +1090,37 @@ export const syncOfflineWrites = async (): Promise<void> => {
           throw new Error('Attendance was changed on the server after this device went offline. Review the sheet before syncing.');
         }
       }
-      if (write.method === 'POST') await onlineApi.post(write.path, write.body);
-      else await onlineApi.put(write.path, write.body);
+      if (write.method === 'POST') {
+        const synced = await onlineApi.post(write.path, write.body);
+        if (write.path === '/api/students') {
+          const userIdForCache = write.userId;
+          const cacheKey = offlineCacheKey(userIdForCache, '/api/students');
+          const cached = await readOfflineCache<ApiResponse>(cacheKey);
+          const localId = String(write.body.localId || '');
+          if (cached?.data?.items) {
+            await writeOfflineCache({
+              key: cacheKey, userId: userIdForCache,
+              value: { data: { ...cached.data, items: cached.data.items.filter((item: AnyRow) => item.id !== localId) } },
+              savedAt: Date.now(),
+            });
+          }
+          window.dispatchEvent(new CustomEvent('school-student-synced', { detail: { localId, student: synced.data?.student } }));
+        }
+      } else {
+        const synced = await onlineApi.put(write.path, write.body);
+        if (write.path.startsWith('/api/students/')) {
+          const cacheKey = offlineCacheKey(write.userId, '/api/students');
+          const cached = await readOfflineCache<ApiResponse>(cacheKey);
+          if (cached?.data?.items && synced.data?.student) {
+            await writeOfflineCache({
+              key: cacheKey, userId: write.userId,
+              value: { data: { ...cached.data, items: cached.data.items.map((item: AnyRow) => item.id === synced.data.student.id ? synced.data.student : item) } },
+              savedAt: Date.now(),
+            });
+          }
+          window.dispatchEvent(new CustomEvent('school-student-synced', { detail: { localId: String(write.body._offlineLocalId || ''), student: synced.data?.student } }));
+        }
+      }
       await removeOfflineWrite(write.id);
       window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
     } catch (error) {
@@ -1127,6 +1156,27 @@ export const api = {
   },
 
   async post(path: string, body: AnyRow = {}): Promise<ApiResponse> {
+    if (path === '/api/students' && typeof navigator !== 'undefined' && !navigator.onLine) {
+      const userId = await currentOfflineUserId();
+      if (!userId) throw new Error('Sign in while connected to the internet before registering students offline.');
+      const localId = 'offline-student-' + crypto.randomUUID();
+      const student = {
+        id: localId, admissionNo: 'PENDING SYNC', fullName: String(body.fullName || '').trim(),
+        className: String(body.className || '').trim(), gender: String(body.gender || 'Male'),
+        guardian: String(body.guardian || ''), phone: String(body.phone || ''),
+        dateOfBirth: String(body.dateOfBirth || ''), homeAddress: String(body.homeAddress || ''),
+        archivedAt: null,
+      };
+      const queuedBody = { ...body, localId };
+      await enqueueOfflineWrite({ id: 'student-register:' + localId, userId, method: 'POST', path, body: queuedBody, createdAt: Date.now() });
+      const cacheKey = offlineCacheKey(userId, '/api/students');
+      const cached = await readOfflineCache<ApiResponse>(cacheKey);
+      if (cached?.data?.items) {
+        await writeOfflineCache({ key: cacheKey, userId, value: { data: { ...cached.data, items: [student, ...cached.data.items] } }, savedAt: Date.now() });
+      }
+      window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
+      return { data: { student, queued: true } };
+    }
     if (path === '/api/results' && typeof navigator !== 'undefined' && !navigator.onLine) {
       const userId = await currentOfflineUserId();
       if (!userId) throw new Error('Sign in while connected to the internet before saving marks offline.');
@@ -1152,6 +1202,26 @@ export const api = {
     try {
       return await onlineApi.post(path, body);
     } catch (error) {
+      if (path === '/api/students' && isNetworkFailure(error)) {
+        const userId = await currentOfflineUserId();
+        if (!userId) throw error;
+        const localId = 'offline-student-' + crypto.randomUUID();
+        const student = {
+          id: localId, admissionNo: 'PENDING SYNC', fullName: String(body.fullName || '').trim(),
+          className: String(body.className || '').trim(), gender: String(body.gender || 'Male'),
+          guardian: String(body.guardian || ''), phone: String(body.phone || ''),
+          dateOfBirth: String(body.dateOfBirth || ''), homeAddress: String(body.homeAddress || ''),
+          archivedAt: null,
+        };
+        await enqueueOfflineWrite({ id: 'student-register:' + localId, userId, method: 'POST', path, body: { ...body, localId }, createdAt: Date.now() });
+        const cacheKey = offlineCacheKey(userId, '/api/students');
+        const cached = await readOfflineCache<ApiResponse>(cacheKey);
+        if (cached?.data?.items) {
+          await writeOfflineCache({ key: cacheKey, userId, value: { data: { ...cached.data, items: [student, ...cached.data.items] } }, savedAt: Date.now() });
+        }
+        window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
+        return { data: { student, queued: true } };
+      }
       if (path !== '/api/results' || !isNetworkFailure(error)) throw error;
       const userId = await currentOfflineUserId();
       if (!userId) throw error;
@@ -1175,6 +1245,36 @@ export const api = {
   },
 
   async put(path: string, body: AnyRow = {}): Promise<ApiResponse> {
+    const studentPathMatch = path.match(/^\/api\/students\/([^/]+)$/);
+    if (studentPathMatch && typeof navigator !== 'undefined' && !navigator.onLine) {
+      const userId = await currentOfflineUserId();
+      if (!userId) throw new Error('Sign in while connected to the internet before editing students offline.');
+      const studentId = decodeURIComponent(studentPathMatch[1]);
+      const cached = await readOfflineCache<ApiResponse>(offlineCacheKey(userId, '/api/students'));
+      const existing = cached?.data?.items?.find((item: AnyRow) => item.id === studentId);
+      if (!existing) throw new Error('This student is not available in the offline cache. Open the student list while online first.');
+      if (studentId.startsWith('offline-student-')) {
+        const queued = await listOfflineWrites(userId);
+        const registration = queued.find(write => write.path === '/api/students' && write.body.localId === studentId);
+        if (!registration) throw new Error('This new student is waiting to sync. Try again after internet returns.');
+        await enqueueOfflineWrite({ ...registration, body: { ...registration.body, ...body } });
+      } else {
+        await enqueueOfflineWrite({
+          id: 'student-edit:' + userId + ':' + studentId, userId, method: 'PUT', path,
+          body: { ...body, _offlineLocalId: studentId }, createdAt: Date.now(),
+        });
+      }
+      const updatedStudent = { ...existing, ...body };
+      if (cached?.data?.items) {
+        await writeOfflineCache({
+          key: offlineCacheKey(userId, '/api/students'), userId,
+          value: { data: { ...cached.data, items: cached.data.items.map((item: AnyRow) => item.id === studentId ? updatedStudent : item) } },
+          savedAt: Date.now(),
+        });
+      }
+      window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
+      return { data: { student: updatedStudent, queued: true } };
+    }
     if (path === '/api/attendance' && typeof navigator !== 'undefined' && !navigator.onLine) {
       const userId = await currentOfflineUserId();
       if (!userId) throw new Error('Sign in while connected to the internet before saving attendance offline.');
@@ -1205,6 +1305,35 @@ export const api = {
     try {
       return await onlineApi.put(path, body);
     } catch (error) {
+      if (studentPathMatch && isNetworkFailure(error)) {
+        const userId = await currentOfflineUserId();
+        if (!userId) throw error;
+        const studentId = decodeURIComponent(studentPathMatch[1]);
+        const cached = await readOfflineCache<ApiResponse>(offlineCacheKey(userId, '/api/students'));
+        const existing = cached?.data?.items?.find((item: AnyRow) => item.id === studentId);
+        if (!existing) throw new Error('This student is not available in the offline cache. Open the student list while online first.');
+        if (studentId.startsWith('offline-student-')) {
+          const queued = await listOfflineWrites(userId);
+          const registration = queued.find(write => write.path === '/api/students' && write.body.localId === studentId);
+          if (!registration) throw error;
+          await enqueueOfflineWrite({ ...registration, body: { ...registration.body, ...body } });
+        } else {
+          await enqueueOfflineWrite({
+            id: 'student-edit:' + userId + ':' + studentId, userId, method: 'PUT', path,
+            body: { ...body, _offlineLocalId: studentId }, createdAt: Date.now(),
+          });
+        }
+        const updatedStudent = { ...existing, ...body };
+        if (cached?.data?.items) {
+          await writeOfflineCache({
+            key: offlineCacheKey(userId, '/api/students'), userId,
+            value: { data: { ...cached.data, items: cached.data.items.map((item: AnyRow) => item.id === studentId ? updatedStudent : item) } },
+            savedAt: Date.now(),
+          });
+        }
+        window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
+        return { data: { student: updatedStudent, queued: true } };
+      }
       if (path !== '/api/attendance' || !isNetworkFailure(error)) throw error;
       const userId = await currentOfflineUserId();
       if (!userId) throw error;
