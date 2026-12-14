@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, supabase, syncOfflineWrites } from './supabase';
 import { countOfflineWrites, listOfflineWrites, requestPersistentOfflineStorage, restoreOfflineWrites } from './offlineStore';
+import { getLatestLocalBackup, listLocalBackups, saveLocalBackup } from './backupStore';
 import {
   Activity,
   ArrowDownRight,
@@ -407,6 +408,8 @@ function App() {
   const [backupBusy, setBackupBusy] = useState(false);
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [backupReport, setBackupReport] = useState<any>(null);
+  const [localBackupHistory, setLocalBackupHistory] = useState<any[]>([]);
+  const [autoBackupStatus, setAutoBackupStatus] = useState('Waiting for Owner sign-in.');
   const [sessionArchiveBusy, setSessionArchiveBusy] = useState(false);
   const [archiveSession, setArchiveSession] = useState('2026/2027');
   const [archiveFromDate, setArchiveFromDate] = useState('');
@@ -429,6 +432,54 @@ function App() {
   const [inviteMessage, setInviteMessage] = useState('');
   const [inviteLink, setInviteLink] = useState('');
   const inviteCode = new URLSearchParams(window.location.search).get('invite_code') || new URLSearchParams(window.location.hash.split('?')[1] || '').get('invite_code') || '';
+
+  useEffect(() => {
+    if (!user?.userId || role !== 'owner') {
+      setLocalBackupHistory([]);
+      setAutoBackupStatus('Automatic backups are available to the School Owner.');
+      return;
+    }
+    let active = true;
+    let running = false;
+    const refreshHistory = async () => {
+      try {
+        const backups = await listLocalBackups(user.userId);
+        if (active) setLocalBackupHistory(backups);
+      } catch (error) {
+        console.warn('Local backup history could not be loaded:', error);
+      }
+    };
+    const createDailyBackup = async () => {
+      if (!navigator.onLine || running || !active) return;
+      running = true;
+      try {
+        const latest = await getLatestLocalBackup(user.userId);
+        const today = new Date().toLocaleDateString();
+        if (latest && new Date(latest.createdAt).toLocaleDateString() === today) {
+          if (active) setAutoBackupStatus('Today’s automatic backup is saved on this device.');
+          await refreshHistory();
+          return;
+        }
+        if (active) setAutoBackupStatus('Creating today’s secure local backup…');
+        const { data } = await api.get('/api/backup/export');
+        await saveLocalBackup(user.userId, data);
+        await refreshHistory();
+        if (active) setAutoBackupStatus('Today’s automatic backup was saved on this device.');
+      } catch (error) {
+        console.warn('Automatic local backup could not be created:', error);
+        if (active) setAutoBackupStatus('Automatic backup is waiting. Open the app online again to retry.');
+      } finally {
+        running = false;
+      }
+    };
+    void refreshHistory();
+    void createDailyBackup();
+    window.addEventListener('online', createDailyBackup);
+    return () => {
+      active = false;
+      window.removeEventListener('online', createDailyBackup);
+    };
+  }, [user?.userId, role]);
 
   const flash = (message: string) => {
     setNotice(message);
@@ -539,6 +590,11 @@ function App() {
     setBackupReport(null);
     try {
       const { data } = await api.get('/api/backup/export');
+      if (user?.userId) {
+        await saveLocalBackup(user.userId, data);
+        setLocalBackupHistory(await listLocalBackups(user.userId));
+        setAutoBackupStatus('Your latest backup is saved on this device.');
+      }
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -551,6 +607,29 @@ function App() {
       setBackupReport({ title: 'Backup prepared successfully', message: 'Your version ' + data.version + ' backup has been downloaded. It includes a staff directory reference (' + (data.staffDirectory?.length || 0) + ' staff record(s)); login accounts and passwords are not included. Store the file securely.', tables: Object.entries(data.tables || {}).map(([name, rows]:any) => ({ name, count: rows.length })) });
       flash('School backup downloaded successfully.');
     } catch (err) { fail(err); } finally { setBackupBusy(false); }
+  };
+  const restoreLatestLocalBackup = async () => {
+    if (!user?.userId) return;
+    setErrorText('');
+    setBackupReport(null);
+    try {
+      const backup = await getLatestLocalBackup(user.userId);
+      if (!backup?.payload) {
+        flash('No saved automatic backup was found on this device.');
+        return;
+      }
+      const preview = Object.entries(backup.payload.tables || {}).map(([name, rows]:any) => name + ': ' + (Array.isArray(rows) ? rows.length : 0) + ' record(s)').join('\\n');
+      if (!window.confirm('Restore the latest local backup from ' + new Date(backup.createdAt).toLocaleString() + '?\\n\\n' + preview + '\\n\\nOnly missing records will be added. Existing records will not be overwritten or deleted.')) return;
+      setRestoreBusy(true);
+      const { data } = await api.post('/api/backup/restore', { backup: backup.payload });
+      setBackupReport({ title: 'Local backup restore finished', message: 'Added ' + data.inserted + ' record(s); skipped ' + data.skipped + ' record(s). Existing records were not overwritten or deleted.', tables: data.tables || [] });
+      await loadCore(role);
+      flash('Local backup restore finished. Added ' + data.inserted + ' record(s).');
+    } catch (error) {
+      fail(error);
+    } finally {
+      setRestoreBusy(false);
+    }
   };
   const downloadSessionArchive = async () => {
     if (!archiveSession || !archiveFromDate || !archiveToDate || archiveFromDate > archiveToDate) {
@@ -3506,6 +3585,15 @@ if (passwordRecovery) {
             <div className="backup-grid">
               <div className="panel backup-card"><div className="backup-icon"><DownloadCloud size={22} /></div><span className="eyebrow">CREATE A BACKUP</span><h3>Download school backup</h3><p>Save students (including archived records), attendance, results, classes, teacher assignments and staff messages as one JSON file.</p><button type="button" className="primary-btn full-btn" disabled={backupBusy || restoreBusy || sessionArchiveBusy} onClick={downloadSchoolBackup}>{backupBusy ? 'Preparing backup…' : 'Download backup file'} <Download size={16} /></button></div>
               <div className="panel backup-card"><div className="backup-icon restore"><Upload size={22} /></div><span className="eyebrow">RESTORE A BACKUP</span><h3>Import backup file</h3><p>Choose a backup created by this app. Restore adds missing records only; it will not overwrite existing records or delete anything.</p><label className="backup-file-label"><span>Select backup JSON file</span><input type="file" accept=".json,application/json" disabled={restoreBusy || backupBusy || sessionArchiveBusy} onChange={restoreSchoolBackup} /></label></div>
+            </div>
+            <div className="panel backup-card" style={{ marginTop: 18 }}>
+              <div className="backup-icon"><ShieldCheck size={22} /></div>
+              <span className="eyebrow">AUTOMATIC DEVICE BACKUP</span>
+              <h3>Daily backup protection</h3>
+              <p>{autoBackupStatus}</p>
+              <p className="form-hint">Automatic backup runs when the School Owner opens this app with internet access, at most once per day. The latest 7 daily copies are kept in this browser on this device. It cannot run while the app is closed, and it is not a cloud backup.</p>
+              <p className="form-hint">Saved copies on this device: {localBackupHistory.length} / 7{localBackupHistory[0] ? ' · Latest: ' + new Date(localBackupHistory[0].createdAt).toLocaleString() : ''}</p>
+              <button type="button" className="secondary-btn full-btn" disabled={restoreBusy || backupBusy || localBackupHistory.length === 0} onClick={restoreLatestLocalBackup}>Restore latest device backup <RotateCcw size={16} /></button>
             </div>
             <div className="panel backup-card" style={{ marginTop: 18 }}>
               <div className="backup-icon"><Archive size={22} /></div>
