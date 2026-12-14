@@ -270,16 +270,23 @@ function App() {
       }
       countOfflineWrites(user.userId).then(setPendingOfflineWrites).catch(() => setPendingOfflineWrites(0));
     };
-    window.addEventListener('online', updateConnection);
+    const syncWhenOnline = () => {
+      updateConnection();
+      if (!user?.userId) return;
+      void syncOfflineWrites().then(updatePending).catch(error => {
+        console.warn('Automatic offline sync is waiting for a stable connection:', error);
+        updatePending();
+      });
+    };
+    window.addEventListener('online', syncWhenOnline);
     window.addEventListener('offline', updateConnection);
-    window.addEventListener('online', updatePending);
     window.addEventListener('school-offline-sync-progress', updatePending);
     updateConnection();
     updatePending();
+    if (navigator.onLine && user?.userId) syncWhenOnline();
     return () => {
-      window.removeEventListener('online', updateConnection);
+      window.removeEventListener('online', syncWhenOnline);
       window.removeEventListener('offline', updateConnection);
-      window.removeEventListener('online', updatePending);
       window.removeEventListener('school-offline-sync-progress', updatePending);
     };
   }, [user?.userId]);
