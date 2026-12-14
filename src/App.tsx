@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, supabase } from './supabase';
+import { countOfflineWrites } from './offlineStore';
 import {
   Activity,
   ArrowDownRight,
@@ -256,7 +257,32 @@ function App() {
   const [deletePreviewReady, setDeletePreviewReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [pendingOfflineWrites, setPendingOfflineWrites] = useState(0);
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [errorText, setErrorText] = useState('');
+  useEffect(() => {
+    const updateConnection = () => setIsOnline(navigator.onLine);
+    const updatePending = () => {
+      if (!user?.userId) {
+        setPendingOfflineWrites(0);
+        return;
+      }
+      countOfflineWrites(user.userId).then(setPendingOfflineWrites).catch(() => setPendingOfflineWrites(0));
+    };
+    window.addEventListener('online', updateConnection);
+    window.addEventListener('offline', updateConnection);
+    window.addEventListener('online', updatePending);
+    window.addEventListener('school-offline-sync-progress', updatePending);
+    updateConnection();
+    updatePending();
+    return () => {
+      window.removeEventListener('online', updateConnection);
+      window.removeEventListener('offline', updateConnection);
+      window.removeEventListener('online', updatePending);
+      window.removeEventListener('school-offline-sync-progress', updatePending);
+    };
+  }, [user?.userId]);
+
   const [query, setQuery] = useState('');
   const [studentForm, setStudentForm] = useState({
     fullName: '',
@@ -1887,6 +1913,10 @@ if (passwordRecovery) {
             </div>
           </div>
           <div className="topbar-right">
+            <div className="date-chip" title={!isOnline ? 'Internet connection is unavailable' : pendingOfflineWrites ? 'Attendance is waiting to sync' : 'Connected'}>
+              <span className={`connection-dot ${isOnline ? 'online' : 'offline'}`} />
+              {!isOnline ? 'Offline' : pendingOfflineWrites ? pendingOfflineWrites + ' waiting to sync' : 'Online'}
+            </div>
             <div className="date-chip">
               <Clock3 size={15} />
               {new Date().toLocaleDateString('en-GB', {
