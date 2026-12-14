@@ -474,32 +474,37 @@ function App() {
       running = true;
       try {
         const today = new Date().toLocaleDateString();
-        const [latestLocal, cloudBackups] = await Promise.all([
-          getLatestLocalBackup(user.userId),
-          listCloudBackups(user.userId),
-        ]);
+        const latestLocal = await getLatestLocalBackup(user.userId);
         const localIsCurrent = Boolean(latestLocal && new Date(latestLocal.createdAt).toLocaleDateString() === today);
-        const cloudIsCurrent = cloudBackups.some(item => new Date(item.createdAt).toLocaleDateString() === today);
+        let cloudIsCurrent = false;
+        let cloudReady = true;
+        try {
+          const cloudBackups = await listCloudBackups(user.userId);
+          cloudIsCurrent = cloudBackups.some(item => new Date(item.createdAt).toLocaleDateString() === today);
+        } catch (cloudError) {
+          cloudReady = false;
+          if (active) setCloudBackupStatus(cloudError instanceof Error ? cloudError.message : 'Cloud backup is not configured yet.');
+        }
         if (localIsCurrent && active) setAutoBackupStatus('Today’s automatic backup is saved on this device.');
         if (cloudIsCurrent && active) setCloudBackupStatus('Today’s automatic cloud backup is saved privately in Supabase.');
-        if (localIsCurrent && cloudIsCurrent) {
+        if (localIsCurrent && (cloudIsCurrent || !cloudReady)) {
           await refreshHistory();
-          await refreshCloudHistory();
+          if (cloudReady) await refreshCloudHistory();
           return;
         }
         if (active && !localIsCurrent) setAutoBackupStatus('Creating today’s secure local backup…');
-        if (active && !cloudIsCurrent) setCloudBackupStatus('Preparing today’s private cloud backup…');
+        if (active && cloudReady && !cloudIsCurrent) setCloudBackupStatus('Preparing today’s private cloud backup…');
         const { data } = await api.get('/api/backup/export');
         if (!localIsCurrent) {
           await saveLocalBackup(user.userId, data);
           if (active) setAutoBackupStatus('Today’s automatic backup was saved on this device.');
         }
-        if (!cloudIsCurrent) {
+        if (cloudReady && !cloudIsCurrent) {
           await saveCloudBackup(user.userId, data);
           if (active) setCloudBackupStatus('Today’s automatic cloud backup was saved privately in Supabase.');
         }
         await refreshHistory();
-        await refreshCloudHistory();
+        if (cloudReady) await refreshCloudHistory();
       } catch (error) {
         console.warn('Automatic backup could not be created:', error);
         if (active) {
