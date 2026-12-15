@@ -70,6 +70,7 @@ type Student = {
   dateOfBirth: string;
   homeAddress: string;
   archivedAt: string | null;
+  createdAt?: string;
 };
 type Entry = {
   studentId: string;
@@ -1098,6 +1099,21 @@ if (passwordRecovery) {
       classCounts,
     };
   }, [students, archivedStudents, classList, role]);
+  const studentRegistrationTrend = useMemo(() => {
+    const allStudents = [...students, ...archivedStudents];
+    const byYear = new Map<string, { total: number; active: number; archived: number }>();
+    allStudents.forEach(student => {
+      const date = student.createdAt ? new Date(student.createdAt) : null;
+      if (!date || Number.isNaN(date.getTime())) return;
+      const year = String(date.getFullYear());
+      const current = byYear.get(year) || { total: 0, active: 0, archived: 0 };
+      current.total += 1;
+      if (student.archivedAt) current.archived += 1;
+      else current.active += 1;
+      byYear.set(year, current);
+    });
+    return [...byYear.entries()].sort((a, b) => Number(a[0]) - Number(b[0])).map(([year, counts]) => ({ year, ...counts }));
+  }, [students, archivedStudents]);
   const filteredStudents = useMemo(
     () =>
       (showArchivedStudents ? archivedStudents : students).filter(s =>
@@ -2759,6 +2775,10 @@ if (passwordRecovery) {
                 <p>Keep every learner’s details accurate and up to date. Archived records remain محفوظ for future reference.</p>
               </div>
               <span className="count-pill">{showArchivedStudents ? archivedStudents.length + ' ARCHIVED' : students.length + ' ACTIVE STUDENTS'}</span>
+            </div>
+            <div className="panel" style={{padding:16,marginBottom:16}}>
+              <div className="panel-heading"><div><span className="eyebrow">REGISTRATION HISTORY</span><h3>Student registrations by year</h3><p>Based on each student's original registration date.</p></div><ChartNoAxesCombined size={20}/></div>
+              {studentRegistrationTrend.length ? <div className="table-wrap"><table><thead><tr><th>YEAR</th><th>TOTAL REGISTERED</th><th>ACTIVE</th><th>ARCHIVED</th></tr></thead><tbody>{studentRegistrationTrend.map(item=><tr key={item.year}><td>{item.year}</td><td><b>{item.total}</b></td><td>{item.active}</td><td>{item.archived}</td></tr>)}</tbody></table></div> : <p className="form-hint">Registration dates are not available for the loaded student records.</p>}
             </div>
             <div className="student-summary-grid" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:10,marginBottom:16}}>
               <div className="panel" style={{padding:14}}><span className="eyebrow">ACTIVE STUDENTS</span><h3 style={{margin:'6px 0 0',fontSize:26}}>{studentSummary.active}</h3></div>

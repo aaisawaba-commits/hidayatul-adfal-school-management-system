@@ -57,6 +57,7 @@ const mapStudent = (row: AnyRow) => ({
   dateOfBirth: row.date_of_birth || '',
   homeAddress: row.home_address || '',
   archivedAt: row.archived_at || null,
+  createdAt: row.created_at || '',
 });
 
 const mapResult = (row: AnyRow) => ({
