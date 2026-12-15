@@ -1080,6 +1080,24 @@ if (passwordRecovery) {
       setAttendance([]);
     }
   }, [students, attendanceDate, attendanceClass, user, role, assignments]);
+  const studentSummary = useMemo(() => {
+    const canSeeClass = (student: Student) =>
+      !admissionOfficerRoles.includes(role || '') ||
+      admissionSectionForClassName(student.className) === admissionSectionForRole(role);
+    const active = students.filter(canSeeClass);
+    const archived = archivedStudents.filter(canSeeClass);
+    const classCounts = (classList.length ? classList : classes)
+      .filter(className => !admissionOfficerRoles.includes(role || '') || admissionSectionForClassName(className) === admissionSectionForRole(role))
+      .map(className => ({ className, count: active.filter(student => student.className === className).length }))
+      .filter(item => item.count > 0);
+    return {
+      active: active.length,
+      archived: archived.length,
+      male: active.filter(student => String(student.gender || '').toLowerCase() === 'male').length,
+      female: active.filter(student => String(student.gender || '').toLowerCase() === 'female').length,
+      classCounts,
+    };
+  }, [students, archivedStudents, classList, role]);
   const filteredStudents = useMemo(
     () =>
       (showArchivedStudents ? archivedStudents : students).filter(s =>
@@ -2741,6 +2759,18 @@ if (passwordRecovery) {
                 <p>Keep every learner’s details accurate and up to date. Archived records remain محفوظ for future reference.</p>
               </div>
               <span className="count-pill">{showArchivedStudents ? archivedStudents.length + ' ARCHIVED' : students.length + ' ACTIVE STUDENTS'}</span>
+            </div>
+            <div className="student-summary-grid" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:10,marginBottom:16}}>
+              <div className="panel" style={{padding:14}}><span className="eyebrow">ACTIVE STUDENTS</span><h3 style={{margin:'6px 0 0',fontSize:26}}>{studentSummary.active}</h3></div>
+              <div className="panel" style={{padding:14}}><span className="eyebrow">ARCHIVED STUDENTS</span><h3 style={{margin:'6px 0 0',fontSize:26}}>{studentSummary.archived}</h3></div>
+              <div className="panel" style={{padding:14}}><span className="eyebrow">MALE STUDENTS</span><h3 style={{margin:'6px 0 0',fontSize:26}}>{studentSummary.male}</h3></div>
+              <div className="panel" style={{padding:14}}><span className="eyebrow">FEMALE STUDENTS</span><h3 style={{margin:'6px 0 0',fontSize:26}}>{studentSummary.female}</h3></div>
+            </div>
+            <div className="panel" style={{padding:16,marginBottom:18}}>
+              <div className="panel-heading"><div><span className="eyebrow">CLASS DISTRIBUTION</span><h3>Active students by class</h3></div><GraduationCap size={20}/></div>
+              {studentSummary.classCounts.length ? <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(120px,1fr))',gap:10}}>
+                {studentSummary.classCounts.map(item => <div key={item.className} style={{display:'flex',justifyContent:'space-between',gap:8,padding:'10px 12px',border:'1px solid var(--border-color, #e5e7eb)',borderRadius:10}}><span>{item.className}</span><b>{item.count}</b></div>)}
+              </div> : <p className="form-hint">No active students are registered yet.</p>}
             </div>
             {isManagementRole(role) && (
               <div className="panel promotion-panel">
