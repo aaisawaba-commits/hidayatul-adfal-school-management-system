@@ -13,6 +13,7 @@ on:
       - feature/public-signup-account-approvals-parent-links
       - feature/resend-correct-staff-invitations
       - feature/staff-activity-audit-log
+      - feature/audit-filters-pagination-details
       - feature/complete-school-cloud-backups
       - fix/refresh-backup-v3-on-existing-day
       - fix/cloud-backup-updated-timestamp-and-description
