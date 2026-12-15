@@ -154,7 +154,7 @@ Deno.serve(async (req) => {
         });
         if (inviteSendError) {
           await admin.from("school_staff_invites").delete().eq("id", invite.id);
-          return reply({ error: "The request is approved, but the invitation email could not be sent. Check the school email service and try again." }, 502);
+          return reply({ error: "The invitation email could not be sent. The request remains pending; check the school email service and try again." }, 502);
         }
       } else {
         const temporaryPassword = crypto.randomUUID() + "Aa1!";
