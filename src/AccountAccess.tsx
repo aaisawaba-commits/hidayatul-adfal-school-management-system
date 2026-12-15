@@ -71,6 +71,8 @@ const roleOptionsFor = (request: any, actorRole: string) => {
 
 export function AccountApprovals({ role }: { role: string }) {
   const [requests, setRequests] = useState<any[]>([]);
+  const [approvedStaff, setApprovedStaff] = useState<any[]>([]);
+  const [emailDrafts, setEmailDrafts] = useState<Record<string, string>>({});
   const [assigned, setAssigned] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState('');
   const [loading, setLoading] = useState(false);
@@ -79,8 +81,17 @@ export function AccountApprovals({ role }: { role: string }) {
   const load = async () => {
     setLoading(true); setError('');
     try {
-      const data = await invokeAccountRequests({ action: 'list-requests' });
+      const [data, approvedData] = await Promise.all([
+        invokeAccountRequests({ action: 'list-requests' }),
+        invokeAccountRequests({ action: 'list-approved-staff' }),
+      ]);
       setRequests(data.requests || []);
+      setApprovedStaff(approvedData.requests || []);
+      setEmailDrafts(previous => {
+        const next = { ...previous };
+        for (const request of approvedData.requests || []) if (!next[request.id]) next[request.id] = request.email;
+        return next;
+      });
       setAssigned(previous => {
         const next = { ...previous };
         for (const request of data.requests || []) {
@@ -101,6 +112,16 @@ export function AccountApprovals({ role }: { role: string }) {
     } catch (err) { setError(err instanceof Error ? err.message : 'The request could not be reviewed.'); }
     finally { setBusyId(''); }
   };
+  const resendInvitation = async (request: any) => {
+    const email = (emailDrafts[request.id] || '').trim().toLowerCase();
+    setBusyId(request.id); setError(''); setNotice('');
+    try {
+      await invokeAccountRequests({ action: 'resend-staff-invite', requestId: request.id, email });
+      setNotice('Invitation sent to ' + email + '. The previous unaccepted invitation has been replaced.');
+      await load();
+    } catch (err) { setError(err instanceof Error ? err.message : 'The invitation could not be resent.'); }
+    finally { setBusyId(''); }
+  };
   return (
     <section className="page-content">
       <div className="section-intro"><div><span className="eyebrow">ACCESS CONTROL</span><h2>Account Requests</h2><p>Review new Staff and Parent applications before granting access to school records.</p></div><span className="count-pill">{requests.length} PENDING</span></div>
@@ -115,13 +136,28 @@ export function AccountApprovals({ role }: { role: string }) {
               <b>{request.full_name}</b><span>{request.email}</span>
               <small>{request.requested_type === 'staff' ? 'Staff' : 'Parent'} · {sectionLabel(request.requested_section)} · {new Date(request.created_at).toLocaleString('en-GB')}</small>
             </div>
-            {request.requested_type === 'staff' && <Field label="Assign staff role"><select value={assigned[request.id] || options[0]?.value || 'teacher'} onChange={e => setAssigned(v => ({ ...v, [request.id]: e.target.value }))}>{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></Field>}
+            {request.requested_type === 'staff' && <Field label="Assign staff role"><select value={assigned[request.id] || options[0]?.value || 'teacher'} onChange={e => setAssigned(v => ({ ...v, [request.id]: e.target.value }))}>{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</Field>}
             <div className="account-request-actions">
               <button type="button" className="primary-btn" disabled={busyId === request.id || (request.requested_type === 'staff' && !options.length)} onClick={() => void review(request, 'approve')}>{busyId === request.id ? 'Please wait…' : 'Approve'}</button>
               <button type="button" className="quiet-btn" disabled={busyId === request.id} onClick={() => void review(request, 'reject')}>Reject</button>
             </div>
           </article>;
         })}
+        <div className="approved-invitations">
+          <div className="panel-heading"><div><span className="eyebrow">STAFF INVITATIONS</span><h3>Approved Staff Accounts</h3><p>Correct a mistyped email and send a replacement invitation. This is available only until the invitation is accepted.</p></div></div>
+          {approvedStaff.length === 0 ? <p className="form-hint">There are no approved Staff invitations for your section.</p> : approvedStaff.map(request => (
+            <article className="account-request-row" key={request.id}>
+              <div className="account-request-details">
+                <b>{request.full_name}</b>
+                <small>{sectionLabel(request.requested_section)} · {request.assigned_role || 'Staff'} · {request.invited_at ? 'Invited ' + new Date(request.invited_at).toLocaleString('en-GB') : 'Invitation status unavailable'}</small>
+              </div>
+              <Field label="Correct email address"><input type="email" required value={emailDrafts[request.id] || request.email} onChange={e => setEmailDrafts(v => ({ ...v, [request.id]: e.target.value }))} /></Field>
+              <div className="account-request-actions">
+                <button type="button" className="primary-btn" disabled={busyId === request.id || !(emailDrafts[request.id] || '').trim() || (emailDrafts[request.id] || '').trim().toLowerCase() === request.email.toLowerCase()} onClick={() => void resendInvitation(request)}>{busyId === request.id ? 'Sending…' : 'Correct Email & Resend'}</button>
+              </div>
+            </article>
+          ))}
+        </div>
       </div>
     </section>
   );
