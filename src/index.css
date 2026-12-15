@@ -2906,3 +2906,30 @@ tbody tr:last-child td {
     gap: 10px;
   }
 }
+
+
+/* Public account requests, approval review and parent-child link management */
+.account-request-card .eyebrow{display:block;margin:0 0 7px;text-align:center}
+.account-request-card form{display:grid;gap:13px;margin-top:20px}
+.account-request-card .quiet-btn{display:inline-flex;margin:14px auto 0}
+.account-approval-panel,.parent-link-manager{margin-top:18px}
+.account-request-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(180px,.8fr) auto;align-items:end;gap:14px;padding:16px 0;border-top:1px solid var(--line)}
+.account-request-details{display:grid;gap:5px;min-width:0}
+.account-request-details b{color:var(--ink);font-size:14px}
+.account-request-details span,.account-request-details small{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.account-request-actions{display:flex;gap:8px;align-items:center}
+.account-request-actions button{white-space:nowrap}
+.parent-link-manager{display:grid;gap:14px}
+.parent-link-list{display:grid;gap:8px;max-height:520px;overflow:auto}
+.parent-link-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface,#fff)}
+.parent-link-row>div{display:grid;gap:4px;min-width:0}
+.parent-link-row b{color:var(--ink);font-size:13px;overflow-wrap:anywhere}
+.parent-link-row small{color:var(--muted);font-size:11px}
+.parent-link-row button{flex:none}
+@media(max-width:760px){
+ .account-request-row{grid-template-columns:minmax(0,1fr);align-items:stretch}
+ .account-request-actions{display:grid;grid-template-columns:1fr 1fr}
+ .account-request-actions button{justify-content:center}
+ .parent-link-row{align-items:flex-start}
+ .parent-link-row button{font-size:11px;padding-inline:10px}
+}
