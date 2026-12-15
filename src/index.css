@@ -2826,6 +2826,13 @@ tbody tr:last-child td {
   background: #fff1f1;
   color: #a52c2c;
 }
+.sync-status-chip.is-offline {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .35px;
+  border-width: 2px;
+  box-shadow: 0 0 0 2px rgba(165, 44, 44, .08);
+}
 .sync-status-chip.is-syncing {
   border-color: #c9d9f5;
   background: #f1f6ff;
