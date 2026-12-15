@@ -221,12 +221,20 @@ Deno.serve(async (req) => {
         if (inviteError || !invite) return reply({ error: "The staff invitation could not be prepared. Please try again." }, 500);
         const appUrl = (Deno.env.get("APP_URL") || "https://aaisawaba-commits.github.io/hidayatul-adfal-school-management-system/").replace(/\/$/, "");
         const redirectTo = appUrl + "/?invite_code=" + encodeURIComponent(inviteCode);
-        const { error: inviteSendError } = await admin.auth.admin.inviteUserByEmail(request.email, {
+        const { data: inviteSent, error: inviteSendError } = await admin.auth.admin.inviteUserByEmail(request.email, {
           data: { full_name: request.full_name, invite_code: inviteCode }, redirectTo,
         });
-        if (inviteSendError) {
+        if (inviteSendError || !inviteSent?.user) {
           await admin.from("school_staff_invites").delete().eq("id", invite.id);
           return reply({ error: "The invitation email could not be sent. The request remains pending; check the school email service and try again." }, 502);
+        }
+        const { error: trackedInviteError } = await admin.from("school_account_requests").update({
+          invited_user_id: inviteSent.user.id, invited_at: new Date().toISOString(),
+        }).eq("id", requestId).eq("status", "pending");
+        if (trackedInviteError) {
+          await admin.auth.admin.deleteUser(inviteSent.user.id);
+          await admin.from("school_staff_invites").delete().eq("id", invite.id);
+          throw trackedInviteError;
         }
       } else {
         const temporaryPassword = crypto.randomUUID() + "Aa1!";
