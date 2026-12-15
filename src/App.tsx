@@ -2777,8 +2777,32 @@ if (passwordRecovery) {
               <span className="count-pill">{showArchivedStudents ? archivedStudents.length + ' ARCHIVED' : students.length + ' ACTIVE STUDENTS'}</span>
             </div>
             <div className="panel" style={{padding:16,marginBottom:16}}>
-              <div className="panel-heading"><div><span className="eyebrow">REGISTRATION HISTORY</span><h3>Student registrations by year</h3><p>Based on each student's original registration date.</p></div><ChartNoAxesCombined size={20}/></div>
-              {studentRegistrationTrend.length ? <div className="table-wrap"><table><thead><tr><th>YEAR</th><th>TOTAL REGISTERED</th><th>ACTIVE</th><th>ARCHIVED</th></tr></thead><tbody>{studentRegistrationTrend.map(item=><tr key={item.year}><td>{item.year}</td><td><b>{item.total}</b></td><td>{item.active}</td><td>{item.archived}</td></tr>)}</tbody></table></div> : <p className="form-hint">Registration dates are not available for the loaded student records.</p>}
+              <div className="panel-heading"><div><span className="eyebrow">STUDENT GROWTH</span><h3>Student registration growth</h3><p>Year-by-year total registrations, based on each student's original registration date.</p></div><ChartNoAxesCombined size={20}/></div>
+              {studentRegistrationTrend.length ? <>
+                <div style={{width:'100%',overflowX:'auto',margin:'8px 0 18px'}}>
+                  <svg viewBox="0 0 680 250" role="img" aria-label="Line chart showing total student registrations by calendar year" style={{display:'block',width:'100%',minWidth:Math.max(320,studentRegistrationTrend.length*72),height:'auto'}}>
+                    {Array.from({length:5},(_,i)=>{
+                      const maxValue=Math.max(1,...studentRegistrationTrend.map(item=>item.total));
+                      const y=190-i*42;
+                      const value=Math.round(maxValue*i/4);
+                      return <g key={i}><line x1="48" y1={y} x2="650" y2={y} stroke="var(--border-color, #e5e7eb)" strokeDasharray="4 5"/><text x="38" y={y+4} textAnchor="end" fontSize="11" fill="currentColor">{value}</text></g>;
+                    })}
+                    <polyline fill="none" stroke="var(--accent-color, #2563eb)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" points={studentRegistrationTrend.map((item,i)=>{
+                      const maxValue=Math.max(1,...studentRegistrationTrend.map(row=>row.total));
+                      const x=58+(studentRegistrationTrend.length===1?0:i*580/(studentRegistrationTrend.length-1));
+                      const y=190-(item.total/maxValue)*168;
+                      return x+','+y;
+                    }).join(' ')}/>
+                    {studentRegistrationTrend.map((item,i)=>{
+                      const maxValue=Math.max(1,...studentRegistrationTrend.map(row=>row.total));
+                      const x=58+(studentRegistrationTrend.length===1?0:i*580/(studentRegistrationTrend.length-1));
+                      const y=190-(item.total/maxValue)*168;
+                      return <g key={item.year}><circle cx={x} cy={y} r="5.5" fill="var(--accent-color, #2563eb)" stroke="var(--panel-bg, #fff)" strokeWidth="2"/><text x={x} y={y-12} textAnchor="middle" fontSize="12" fontWeight="700" fill="currentColor">{item.total}</text><text x={x} y="216" textAnchor="middle" fontSize="11" fill="currentColor">{item.year}</text></g>;
+                    })}
+                  </svg>
+                </div>
+                <div className="table-wrap"><table><thead><tr><th>YEAR</th><th>TOTAL REGISTERED</th><th>ACTIVE</th><th>ARCHIVED</th></tr></thead><tbody>{studentRegistrationTrend.map(item=><tr key={item.year}><td>{item.year}</td><td><b>{item.total}</b></td><td>{item.active}</td><td>{item.archived}</td></tr>)}</tbody></table></div>
+              </> : <p className="form-hint">Registration dates are not available for the loaded student records.</p>}
             </div>
             <div className="student-summary-grid" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:10,marginBottom:16}}>
               <div className="panel" style={{padding:14}}><span className="eyebrow">ACTIVE STUDENTS</span><h3 style={{margin:'6px 0 0',fontSize:26}}>{studentSummary.active}</h3></div>
