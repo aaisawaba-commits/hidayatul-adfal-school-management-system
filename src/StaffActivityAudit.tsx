@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, RefreshCw, Search } from 'lucide-react';
 import { supabase } from './supabase';
 import { exportRowsCsv, printRowsPdf, type ExportColumn } from './exportUtils';
@@ -122,7 +122,7 @@ export default function StaffActivityAudit() {
         </div>
         <div className="table-wrap" style={{marginTop:14}}>
           <table><thead><tr><th>Date & Time</th><th>Staff Name</th><th>Action</th><th>Record</th><th>Class</th><th>Details</th><th>More</th></tr></thead>
-            <tbody>{pageRows.map(row => <><tr key={row.id}>
+            <tbody>{pageRows.map(row => <Fragment key={row.id}><tr>
               <td>{dateTime(row.created_at)}</td>
               <td>{row.actor_name}</td><td>{label(row.action)}</td><td>{label(row.entity_type)}</td><td>{row.class_name || '—'}</td>
               <td>{[row.details?.subject,row.details?.session,row.details?.term,(row.details?.changed_fields || []).join(', ')].filter(Boolean).join(' · ') || 'Record change'}</td>
