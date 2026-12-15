@@ -1401,7 +1401,7 @@ export const api = {
 
         if (!existing && !previous?.baseSnapshot) throw new Error('Open this result while online before editing it offline so its original marks can be protected.');
 
-        const baseSnapshot = previous?.baseSnapshot || { ca1: existing.ca1, ca2: existing.ca2, exam: existing.exam };
+        const baseSnapshot = previous?.baseSnapshot || { ca1: existing?.ca1, ca2: existing?.ca2, exam: existing?.exam };
 
         await enqueueOfflineWrite({
 
