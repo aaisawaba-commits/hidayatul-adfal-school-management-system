@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Clock3, Link2, Mail, RefreshCw, ShieldCheck, UserPlus, Users, XCircle } from 'lucide-react';
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { CheckCircle2, Link2, RefreshCw, ShieldCheck } from 'lucide-react';
 import { supabase } from './supabase';
 
 type RequestForm = { fullName: string; email: string; requestedType: 'staff' | 'parent'; requestedSection: 'primary' | 'junior' | 'senior' | 'all' };
@@ -23,7 +23,7 @@ export function PublicAccountSignup() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const submit = async (event: React.FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault(); setBusy(true); setMessage(''); setError('');
     try {
       const result = await invokeAccountRequests({ action: 'submit-request', ...form }, true);
@@ -181,6 +181,6 @@ export function ParentLinkManager({ role }: { role: string }) {
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="field"><span>{label}</span>{children}</label>;
 }
