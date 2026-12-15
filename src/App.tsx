@@ -1722,7 +1722,7 @@ if (passwordRecovery) {
     setErrorText('');
     try {
       const { data, error } = await supabase.rpc('school_get_score_deletion_history', {
-        p_search: deleteHistorySearch.trim() || null,
+        p_search: null,
         p_class_name: null,
         p_subject: null,
         p_session: null,
@@ -1730,7 +1730,12 @@ if (passwordRecovery) {
         p_limit: 500,
       });
       if (error) throw error;
-      setDeleteHistory(data || []);
+      const query = deleteHistorySearch.trim().toLowerCase();
+      const rows = data || [];
+      setDeleteHistory(query ? rows.filter((row: Record<string, unknown>) =>
+        ['student_name', 'admission_no', 'subject', 'deleted_by_name', 'deleted_role', 'class_name', 'session', 'term']
+          .some((key) => String(row[key] ?? '').toLowerCase().includes(query))
+      ) : rows);
     } catch (err) { fail(err); } finally { setDeleteHistoryLoading(false); }
   };
 
@@ -3615,7 +3620,7 @@ if (passwordRecovery) {
             </div>}
             <div className="panel table-panel">
               <div className="panel-heading"><div><span className="eyebrow">AUDIT LOG</span><h3>Deletion history</h3><p>Review all deleted score records across classes, sessions and terms.</p></div><button type="button" className="primary-btn" onClick={loadScoreDeletionHistory} disabled={deleteHistoryLoading}>{deleteHistoryLoading?'Loading…':'Load history'} <RotateCcw size={15}/></button></div>
-              <Field label="Search student / admission number"><input value={deleteHistorySearch} onChange={e=>setDeleteHistorySearch(e.target.value)} placeholder="Enter student name or admission number"/></Field>
+              <Field label="Search student, admission number, subject or deleted by"><input value={deleteHistorySearch} onChange={e=>setDeleteHistorySearch(e.target.value)} placeholder="Search by student, admission number, subject or staff name"/></Field>
               <button type="button" className="quiet-btn" onClick={loadScoreDeletionHistory} disabled={deleteHistoryLoading}>Search history</button>
               {deleteHistory.length>0&&<div className="table-wrap"><table><thead><tr><th>Date</th><th>Student</th><th>Admission No.</th><th>Class</th><th>Subject</th><th>Session</th><th>Term</th><th>Total</th><th>Deleted By</th><th>Role</th><th>Published</th></tr></thead><tbody>{deleteHistory.map((r,i)=><tr key={r.id||i}><td>{r.deleted_at?new Date(r.deleted_at).toLocaleString():'—'}</td><td>{r.student_name}</td><td>{r.admission_no}</td><td>{r.class_name}</td><td>{r.subject}</td><td>{r.session}</td><td>{r.term}</td><td>{r.total}</td><td>{r.deleted_by_name}</td><td>{r.deleted_role}</td><td>{r.published?'YES':'NO'}</td></tr>)}</tbody></table></div>}
               {deleteHistory.length===0&&!deleteHistoryLoading&&<p className="form-hint">Select Load History to view all deletion records.</p>}
