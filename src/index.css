@@ -2872,22 +2872,37 @@ tbody tr:last-child td {
 .parent-child-card .report-controls {
   width: 100%;
   max-width: 100%;
+  padding: 6px 10px 8px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 .parent-child-card .report-controls .field {
   min-width: 0;
   width: 100%;
+  margin: 0;
+  gap: 8px;
+}
+.parent-child-card .report-controls .field > span {
+  display: block;
+  padding-inline: 2px;
+  line-height: 1.45;
 }
 .parent-child-card .report-controls .field input {
   display: block;
   width: 100%;
   max-width: 100%;
   min-width: 0;
+  min-height: 42px;
+  padding: 0 14px;
+  line-height: normal;
+}
+.parent-child-card .report-controls .field input[type="date"] {
+  padding-inline: 14px;
 }
 @media (max-width: 640px) {
   .parent-child-card .report-controls {
+    padding-inline: 8px;
     grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
+    gap: 10px;
   }
 }
