@@ -103,7 +103,7 @@ begin
     end if;
   end loop;
 
-  v_details := jsonb_strip_nulls(jsonb_build_object(
+  v_details := jsonb_build_object(
     'changed_fields', to_jsonb(v_changed),
     'old_values', v_old_values,
     'new_values', v_new_values,
