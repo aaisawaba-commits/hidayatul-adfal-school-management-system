@@ -28,3 +28,7 @@ In Supabase Dashboard → Authentication → URL Configuration, add the GitHub P
 Historical attendance import from AppDeploy is a one-time legacy operation and is not included in this static build. Complete any remaining historical attendance import in the original AppDeploy application before switching. Keep the original deployment available until the GitHub Pages version has been tested.
 
 This repository upload does not modify Supabase tables or school records.
+
+
+## Student insights
+The application includes a separate Student Statistics section for enrollment totals, gender distribution, class distribution, and registration trends. The Student Register workspace can be expanded or collapsed independently.
