@@ -2239,7 +2239,7 @@ if (passwordRecovery) {
             >
               <span className={`connection-dot ${!isOnline ? 'offline' : 'online'}`} />
               {!isOnline
-                ? 'Babu internet'
+                ? 'OFFLINE MODE'
                 : syncingOffline
                   ? 'Ana aika bayanai...'
                   : pendingOfflineWrites > 0
