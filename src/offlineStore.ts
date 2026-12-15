@@ -49,6 +49,13 @@ const withStore = async <T,>(storeName: string, mode: IDBTransactionMode, run: (
   });
 };
 
+export type OfflineCacheSummary = { count: number; latestSavedAt: number | null };
+
+export const getOfflineCacheSummary = async (userId: string): Promise<OfflineCacheSummary> => {
+  const records = await withStore<CacheRecord[]>(CACHE_STORE, 'readonly', store => store.index('userId').getAll(userId));
+  return { count: records.length, latestSavedAt: records.reduce((latest, record) => Math.max(latest, record.savedAt || 0), 0) || null };
+};
+
 export const readOfflineCache = async <T,>(key: string): Promise<T | null> => {
   const record = await withStore<CacheRecord | undefined>(CACHE_STORE, 'readonly', store => store.get(key));
   return record ? record.value as T : null;
@@ -56,6 +63,7 @@ export const readOfflineCache = async <T,>(key: string): Promise<T | null> => {
 
 export const writeOfflineCache = async (record: CacheRecord): Promise<void> => {
   await withStore(CACHE_STORE, 'readwrite', store => store.put(record));
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('school-offline-cache-updated', { detail: { userId: record.userId } }));
 };
 
 export const enqueueOfflineWrite = async (write: OfflineWrite): Promise<void> => {
