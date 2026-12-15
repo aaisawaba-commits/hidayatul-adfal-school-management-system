@@ -22,6 +22,7 @@ import {
   Search,
   ShieldCheck,
   Users,
+  PieChart,
   X,
   ChartNoAxesCombined,
   UserPlus,
@@ -145,6 +146,7 @@ const nav = [
   { id: 'profile', label: 'My Profile', icon: UserPlus },
   { id: 'school-fees', label: 'School Fees', icon: FileSpreadsheet },
   { id: 'students', label: 'Students', icon: Users },
+  { id: 'student-statistics', label: 'Student Statistics', icon: PieChart },
   { id: 'parent-accounts', label: 'Parent Accounts', icon: UserPlus },
   { id: 'parent-portal-home', label: 'My Children', icon: Users },
   { id: 'attendance', label: 'Attendance', icon: CalendarCheck },
@@ -244,6 +246,7 @@ function App() {
   const [students, setStudents] = useState<Student[]>([]);
   const [archivedStudents, setArchivedStudents] = useState<Student[]>([]);
   const [showArchivedStudents, setShowArchivedStudents] = useState(false);
+  const [studentRegisterExpanded, setStudentRegisterExpanded] = useState(true);
   const [studentRegisterClass, setStudentRegisterClass] = useState('');
   const [promotionSourceClass, setPromotionSourceClass] = useState('');
   const [promotionTargetClass, setPromotionTargetClass] = useState('');
@@ -2273,13 +2276,14 @@ if (passwordRecovery) {
               (accountantRoles.includes(role || '') ? ['profile', 'school-fees'].includes(n.id) : true) &&
               (role === 'parent'
                 ? n.id === 'parent-portal-home'
-                : (!admissionOfficerRoles.includes(role || '') || n.id === 'students' || n.id === 'parent-accounts')) &&
+                : (!admissionOfficerRoles.includes(role || '') || n.id === 'students' || n.id === 'student-statistics' || n.id === 'parent-accounts')) &&
               (n.id !== 'parent-portal-home' || role === 'parent') &&
               (n.id !== 'overview' || !accountantRoles.includes(role || '')) &&
               (n.id !== 'school-fees' || [...accountantRoles, ...globalSchoolManagers, ...sectionLeadershipRoles].includes(role || '')) &&
               (n.id !== 'parent-accounts' || isManagementRole(role) || admissionOfficerRoles.includes(role || '')) &&
               (n.id !== 'team' || isManagementRole(role)) &&
               (n.id !== 'students' || isManagementRole(role) || examOfficerRoles.includes(role || '') || admissionOfficerRoles.includes(role || '') || role === 'teacher') &&
+              (n.id !== 'student-statistics' || isManagementRole(role) || examOfficerRoles.includes(role || '') || admissionOfficerRoles.includes(role || '') || role === 'teacher') &&
               (n.id !== 'classes' || isManagementRole(role)) &&
               (n.id !== 'exam' || isManagementRole(role) || examOfficerRoles.includes(role || '')) &&
               (n.id !== 'student-portal' || isManagementRole(role) || examOfficerRoles.includes(role || '') || admissionOfficerRoles.includes(role || '')) &&
@@ -2766,15 +2770,48 @@ if (passwordRecovery) {
             ))}
           </section>
         )}
-        {tab === 'students' && (
+        {tab === 'student-statistics' && (
           <section className="page-content">
             <div className="section-intro">
               <div>
-                <span className="eyebrow">ADMISSIONS & RECORDS</span>
-                <h2>Student register</h2>
-                <p>Keep every learner’s details accurate and up to date. Archived records remain محفوظ for future reference.</p>
+                <span className="eyebrow">SCHOOL INSIGHTS</span>
+                <h2>Student Statistics</h2>
+                <p>Review student numbers, gender balance, class distribution and registration growth without crowding the Student Register.</p>
               </div>
-              <span className="count-pill">{showArchivedStudents ? archivedStudents.length + ' ARCHIVED' : students.length + ' ACTIVE STUDENTS'}</span>
+              <span className="count-pill">{studentSummary.active} ACTIVE STUDENTS</span>
+            </div>
+            <div className="stats-grid">
+              <Stat icon={<Users />} label="Active students" value={String(studentSummary.active)} note="Currently enrolled" tone="green" />
+              <Stat icon={<Archive />} label="Archived students" value={String(studentSummary.archived)} note="Kept for reference" tone="gold" />
+              <Stat icon={<Users />} label="Male students" value={String(studentSummary.male)} note="Active student records" tone="blue" />
+              <Stat icon={<Users />} label="Female students" value={String(studentSummary.female)} note="Active student records" tone="rose" />
+            </div>
+            <div className="panel" style={{padding:16,marginBottom:16}}>
+              <div className="panel-heading"><div><span className="eyebrow">GENDER DISTRIBUTION</span><h3>Male and female students</h3><p>Based on active student records currently available to your account.</p></div><PieChart size={20}/></div>
+              {studentSummary.active ? (() => {
+                const malePercent = Math.round(studentSummary.male / studentSummary.active * 100);
+                const femalePercent = Math.round(studentSummary.female / studentSummary.active * 100);
+                return <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(190px,1fr))',gap:20,alignItems:'center'}}>
+                  <div style={{display:'flex',justifyContent:'center',padding:12}}>
+                    <div role="img" aria-label={malePercent + ' percent male and ' + femalePercent + ' percent female'} style={{width:190,height:190,borderRadius:'50%',background:'conic-gradient(#2563eb 0 ' + malePercent + '%, #d97706 ' + malePercent + '% 100%)',display:'grid',placeItems:'center'}}>
+                      <div style={{width:112,height:112,borderRadius:'50%',background:'var(--panel-bg, #fff)',display:'grid',placeItems:'center',alignContent:'center'}}>
+                        <strong style={{fontSize:28,lineHeight:1.1}}>{studentSummary.active}</strong><small>Students</small>
+                      </div>
+                    </div>
+                  </div>
+                  <div style={{display:'grid',gap:16}}>
+                    <div><div style={{display:'flex',justifyContent:'space-between',gap:12,marginBottom:7}}><span><span style={{display:'inline-block',width:10,height:10,borderRadius:3,background:'#2563eb',marginRight:8}}/>Male</span><b>{studentSummary.male} · {malePercent}%</b></div><div className="bar-track"><div style={{width:malePercent+'%',background:'#2563eb'}}/></div></div>
+                    <div><div style={{display:'flex',justifyContent:'space-between',gap:12,marginBottom:7}}><span><span style={{display:'inline-block',width:10,height:10,borderRadius:3,background:'#d97706',marginRight:8}}/>Female</span><b>{studentSummary.female} · {femalePercent}%</b></div><div className="bar-track"><div style={{width:femalePercent+'%',background:'#d97706'}}/></div></div>
+                    <p className="form-hint">Percentages are calculated from active students with Male or Female records. Any unrecorded gender values remain included in the total.</p>
+                  </div>
+                </div>;
+              })() : <p className="form-hint">No active student records are available yet.</p>}
+            </div>
+            <div className="panel" style={{padding:16,marginBottom:16}}>
+              <div className="panel-heading"><div><span className="eyebrow">CLASS DISTRIBUTION</span><h3>Active students by class</h3></div><GraduationCap size={20}/></div>
+              {studentSummary.classCounts.length ? <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:10}}>
+                {studentSummary.classCounts.map(item => <div key={item.className} style={{display:'flex',justifyContent:'space-between',gap:8,padding:'10px 12px',border:'1px solid var(--border-color, #e5e7eb)',borderRadius:10}}><span>{item.className}</span><b>{item.count}</b></div>)}
+              </div> : <p className="form-hint">No active students are registered yet.</p>}
             </div>
             <div className="panel" style={{padding:16,marginBottom:16}}>
               <div className="panel-heading"><div><span className="eyebrow">STUDENT GROWTH</span><h3>Student registration growth</h3><p>Year-by-year total registrations, based on each student's original registration date.</p></div><ChartNoAxesCombined size={20}/></div>
@@ -2804,17 +2841,17 @@ if (passwordRecovery) {
                 <div className="table-wrap"><table><thead><tr><th>YEAR</th><th>TOTAL REGISTERED</th><th>ACTIVE</th><th>ARCHIVED</th></tr></thead><tbody>{studentRegistrationTrend.map(item=><tr key={item.year}><td>{item.year}</td><td><b>{item.total}</b></td><td>{item.active}</td><td>{item.archived}</td></tr>)}</tbody></table></div>
               </> : <p className="form-hint">Registration dates are not available for the loaded student records.</p>}
             </div>
-            <div className="student-summary-grid" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))',gap:10,marginBottom:16}}>
-              <div className="panel" style={{padding:14}}><span className="eyebrow">ACTIVE STUDENTS</span><h3 style={{margin:'6px 0 0',fontSize:26}}>{studentSummary.active}</h3></div>
-              <div className="panel" style={{padding:14}}><span className="eyebrow">ARCHIVED STUDENTS</span><h3 style={{margin:'6px 0 0',fontSize:26}}>{studentSummary.archived}</h3></div>
-              <div className="panel" style={{padding:14}}><span className="eyebrow">MALE STUDENTS</span><h3 style={{margin:'6px 0 0',fontSize:26}}>{studentSummary.male}</h3></div>
-              <div className="panel" style={{padding:14}}><span className="eyebrow">FEMALE STUDENTS</span><h3 style={{margin:'6px 0 0',fontSize:26}}>{studentSummary.female}</h3></div>
-            </div>
-            <div className="panel" style={{padding:16,marginBottom:18}}>
-              <div className="panel-heading"><div><span className="eyebrow">CLASS DISTRIBUTION</span><h3>Active students by class</h3></div><GraduationCap size={20}/></div>
-              {studentSummary.classCounts.length ? <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(120px,1fr))',gap:10}}>
-                {studentSummary.classCounts.map(item => <div key={item.className} style={{display:'flex',justifyContent:'space-between',gap:8,padding:'10px 12px',border:'1px solid var(--border-color, #e5e7eb)',borderRadius:10}}><span>{item.className}</span><b>{item.count}</b></div>)}
-              </div> : <p className="form-hint">No active students are registered yet.</p>}
+          </section>
+        )}
+        {tab === 'students' && (
+          <section className="page-content">
+            <div className="section-intro">
+              <div>
+                <span className="eyebrow">ADMISSIONS & RECORDS</span>
+                <h2>Student register</h2>
+                <p>Keep every learner’s details accurate and up to date. Archived records remain محفوظ for future reference.</p>
+              </div>
+              <span className="count-pill">{showArchivedStudents ? archivedStudents.length + ' ARCHIVED' : students.length + ' ACTIVE STUDENTS'}</span>
             </div>
             {isManagementRole(role) && (
               <div className="panel promotion-panel">
@@ -2906,7 +2943,11 @@ if (passwordRecovery) {
                 )}
               </div>
             )}
-            <div className="students-layout">
+            <div className="panel" style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap',padding:14,marginBottom:14}}>
+              <div><span className="eyebrow">OFFICIAL STUDENT RECORDS</span><h3 style={{margin:'4px 0 0'}}>Student Register</h3><p className="form-hint" style={{margin:'4px 0 0'}}>Expand when you need to register, search or manage student records.</p></div>
+              <button type="button" className="secondary-btn" aria-expanded={studentRegisterExpanded} onClick={() => setStudentRegisterExpanded(value => !value)}><ChevronDown size={16} style={{transform:studentRegisterExpanded?'rotate(180deg)':'rotate(0deg)',transition:'transform .2s'}} /> {studentRegisterExpanded ? 'Collapse Register' : 'Expand Register'}</button>
+            </div>
+            {studentRegisterExpanded && <div className="students-layout">
               <form className="panel form-panel" onSubmit={editingStudentId ? saveStudentEdit : saveStudent}>
                 <div className="panel-heading">
                   <div>
@@ -3089,7 +3130,7 @@ if (passwordRecovery) {
                   </table>
                 </div>
               </div>
-            </div>
+            </div>}
             {profileStudent && (
               <div className="student-profile-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setProfileStudent(null); }}>
                 <section className="student-profile-modal" role="dialog" aria-modal="true" aria-label="Student profile">
