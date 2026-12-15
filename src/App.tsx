@@ -422,6 +422,7 @@ function App() {
   >([]);
   const [parentForm, setParentForm] = useState({ fullName: '', email: '', studentIds: [] as string[] });
   const [parentDashboard, setParentDashboard] = useState<any[]>([]);
+  const [parentAttendanceRanges, setParentAttendanceRanges] = useState<Record<string, { from: string; to: string }>>({});
   const [parentNotifications, setParentNotifications] = useState<any[]>([]);
   const [parentTestBusy, setParentTestBusy] = useState(false);
   const [parentReportSession, setParentReportSession] = useState('2026/2027');
@@ -2768,15 +2769,38 @@ if (passwordRecovery) {
                   ) : <p className="form-hint">No published results are available for this student in the selected session and term.</p>;
                 })()}
                 <h4>Attendance history</h4>
-                {child.attendance?.length ? (
-                  <div className="parent-record-row"><span>{child.attendance.length} attendance record(s)</span><b>{child.attendance.filter((row: any) => row.status === 'Present').length} Present · {child.attendance.filter((row: any) => row.status === 'Absent').length} Absent · {child.attendance.filter((row: any) => row.status === 'Late').length} Late</b></div>
-                ) : <p className="form-hint">No attendance records are available yet.</p>}
-                {child.attendance?.map((row: any, index: number) => (
-                  <div className="parent-record-row" key={child.id + '-' + index}>
-                    <span>{new Date(row.date + 'T00:00:00').toLocaleDateString('en-GB')}</span>
-                    <b>{row.status}</b>
-                  </div>
-                ))}
+                {(() => {
+                  const range = parentAttendanceRanges[child.id] || { from: '', to: '' };
+                  const records = (child.attendance || []).filter((row: any) =>
+                    (!range.from || row.date >= range.from) && (!range.to || row.date <= range.to)
+                  );
+                  return (
+                    <>
+                      <div className="report-controls">
+                        <Field label="From date (optional)">
+                          <input type="date" value={range.from} onChange={e => setParentAttendanceRanges(prev => ({ ...prev, [child.id]: { ...range, from: e.target.value } }))} />
+                        </Field>
+                        <Field label="To date (optional)">
+                          <input type="date" value={range.to} onChange={e => setParentAttendanceRanges(prev => ({ ...prev, [child.id]: { ...range, to: e.target.value } }))} />
+                        </Field>
+                      </div>
+                      {records.length ? (
+                        <>
+                          <div className="parent-record-row">
+                            <span>{records.length} attendance record(s) in this date range</span>
+                            <b>{records.filter((row: any) => row.status === 'Present').length} Present · {records.filter((row: any) => row.status === 'Absent').length} Absent · {records.filter((row: any) => row.status === 'Late').length} Late</b>
+                          </div>
+                          {records.map((row: any, index: number) => (
+                            <div className="parent-record-row" key={child.id + '-' + row.date + '-' + index}>
+                              <span>{new Date(row.date + 'T00:00:00').toLocaleDateString('en-GB')}</span>
+                              <b>{row.status}</b>
+                            </div>
+                          ))}
+                        </>
+                      ) : <p className="form-hint">No attendance records are available in the selected date range.</p>}
+                    </>
+                  );
+                })()}
                 <ParentFeeLedger
                   fees={child.fees || []}
                   studentName={child.fullName}
