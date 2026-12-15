@@ -44,6 +44,7 @@ import { Copy } from 'lucide-react';
 import SchoolFees from './SchoolFees';
 import ParentFeeLedger from './ParentFeeLedger';
 import { AccountApprovals, ParentLinkManager, PublicAccountSignup } from './AccountAccess';
+import StaffActivityAudit from './StaffActivityAudit';
 
 
 function ReportVerificationQr({ studentId, session, term }: { studentId: string; session: string; term: string }) {
@@ -154,6 +155,7 @@ const nav = [
   { id: 'attendance', label: 'Attendance', icon: CalendarCheck },
   { id: 'results', label: 'Results & scores', icon: ChartNoAxesCombined },
   { id: 'team', label: 'Staff & teachers', icon: ShieldCheck },
+  { id: 'activity-audit', label: 'Staff Activity Audit', icon: Activity },
   { id: 'classes', label: 'Classes & assignments', icon: School },
   { id: 'exam', label: 'Exam officer', icon: ClipboardList },
   { id: 'score-deletion', label: 'Score deletion & history', icon: Trash2 },
@@ -2309,6 +2311,7 @@ if (passwordRecovery) {
               (n.id !== 'parent-accounts' || isManagementRole(role) || admissionOfficerRoles.includes(role || '')) &&
               (n.id !== 'account-requests' || isManagementRole(role)) &&
               (n.id !== 'team' || isManagementRole(role)) &&
+              (n.id !== 'activity-audit' || role === 'owner') &&
               (n.id !== 'students' || isManagementRole(role) || examOfficerRoles.includes(role || '') || admissionOfficerRoles.includes(role || '') || role === 'teacher') &&
               (n.id !== 'student-statistics' || isManagementRole(role) || examOfficerRoles.includes(role || '') || admissionOfficerRoles.includes(role || '') || role === 'teacher') &&
               (n.id !== 'classes' || isManagementRole(role)) &&
@@ -2454,6 +2457,7 @@ if (passwordRecovery) {
         {tab === 'school-fees' && [...accountantRoles, ...globalSchoolManagers, ...sectionLeadershipRoles].includes(role || '') && (
           <SchoolFees classOptions={classList.length ? classList : classes} role={role || ''} />
         )}
+        {tab === 'activity-audit' && role === 'owner' && <StaffActivityAudit />}
         {tab === 'overview' && (
           <section className="page-content">
             <div className="dashboard-school-brand">
