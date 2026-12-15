@@ -1,4 +1,4 @@
-name: Build check (no deployment)
+name: Build check (no deployment) # validates audit improvements
 
 on:
   push:
