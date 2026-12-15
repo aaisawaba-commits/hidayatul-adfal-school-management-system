@@ -1015,6 +1015,28 @@ const offlineCacheKey = (userId: string, path: string, config?: { params?: Recor
 // Prevent automatic, manual, and cross-tab sync attempts from processing the same queue at once.
 let offlineSyncInFlight: Promise<void> | null = null;
 
+const assertOfflineEditUnchanged = async (write: OfflineWrite): Promise<void> => {
+  if (!write.baseSnapshot) return;
+  if (write.path.startsWith('/api/students/')) {
+    const remote = await onlineApi.get('/api/students');
+    const id = decodeURIComponent(write.path.split('/').pop() || '');
+    const current = remote.data?.items?.find((item: AnyRow) => String(item.id) === id);
+    if (!current) throw new Error('This student is no longer available on the server. The offline edit remains queued for review.');
+    const fields = ['fullName', 'className', 'gender', 'guardian', 'phone', 'dateOfBirth', 'homeAddress'];
+    if (fields.some(field => JSON.stringify(current[field] ?? null) !== JSON.stringify(write.baseSnapshot?.[field] ?? null))) {
+      throw new Error('This student was changed on the server after this device went offline. The offline edit remains queued. Review the latest student record before trying again.');
+    }
+  } else if (write.path.startsWith('/api/results/')) {
+    const remote = await onlineApi.get('/api/results');
+    const id = decodeURIComponent(write.path.split('/').pop() || '');
+    const current = remote.data?.items?.find((item: AnyRow) => String(item.id) === id);
+    if (!current) throw new Error('This result is no longer available on the server. The offline marks edit remains queued for review.');
+    if (['ca1', 'ca2', 'exam'].some(field => Number(current[field] || 0) !== Number(write.baseSnapshot?.[field] || 0))) {
+      throw new Error('These marks were changed on the server after this device went offline. The offline edit remains queued. Review the latest marks before trying again.');
+    }
+  }
+};
+
 const runOfflineSyncQueue = async (): Promise<void> => {
   if (typeof navigator !== 'undefined' && !navigator.onLine) return;
   const userId = await currentOfflineUserId();
@@ -1023,6 +1045,7 @@ const runOfflineSyncQueue = async (): Promise<void> => {
   for (const write of writes.sort((a, b) => a.createdAt - b.createdAt)) {
     if (!navigator.onLine) break;
     try {
+      if (write.method === 'PUT' && (write.path.startsWith('/api/students/') || write.path.startsWith('/api/results/'))) await assertOfflineEditUnchanged(write);
       if (write.path === '/api/attendance') {
         const remoteSheet = await onlineApi.get('/api/attendance', {
           params: { date: write.body.date, className: write.body.className },
@@ -1258,9 +1281,26 @@ export const api = {
         if (!registration) throw new Error('This new student is waiting to sync. Try again after internet returns.');
         await enqueueOfflineWrite({ ...registration, body: { ...registration.body, ...body } });
       } else {
+        const queued = await listOfflineWrites(userId);
+
+        const previous = queued.find(write => write.id === 'student-edit:' + userId + ':' + studentId);
+
+        const baseSnapshot = previous?.baseSnapshot || {
+
+          fullName: existing.fullName, className: existing.className, gender: existing.gender,
+
+          guardian: existing.guardian, phone: existing.phone, dateOfBirth: existing.dateOfBirth,
+
+          homeAddress: existing.homeAddress,
+
+        };
+
         await enqueueOfflineWrite({
+
           id: 'student-edit:' + userId + ':' + studentId, userId, method: 'PUT', path,
-          body: { ...body, _offlineLocalId: studentId }, createdAt: Date.now(),
+
+          body: { ...body, _offlineLocalId: studentId }, createdAt: previous?.createdAt || Date.now(), baseSnapshot,
+
         });
       }
       const updatedStudent = { ...existing, ...body };
@@ -1286,10 +1326,22 @@ export const api = {
         throw new Error('Enter valid marks: CA1 and CA2 must be 0–20, Exam must be 0–60.');
       }
       const updatedResult = { ...(existing || {}), ...body, id: resultId, ca1, ca2, exam, total: ca1 + ca2 + exam };
+      const queued = await listOfflineWrites(userId);
+
+      const previous = queued.find(write => write.id === 'result-edit:' + userId + ':' + resultId);
+
+      if (!existing && !previous?.baseSnapshot) throw new Error('Open this result while online before editing it offline so its original marks can be protected.');
+
+      const baseSnapshot = previous?.baseSnapshot || { ca1: existing?.ca1, ca2: existing?.ca2, exam: existing?.exam };
+
       await enqueueOfflineWrite({
+
         id: 'result-edit:' + userId + ':' + resultId,
+
         userId, method: 'PUT', path, body: { ca1, ca2, exam },
-        createdAt: Date.now(),
+
+        createdAt: previous?.createdAt || Date.now(), baseSnapshot,
+
       });
       if (cached?.data?.items) {
         if (cached?.data?.items) {
@@ -1343,10 +1395,22 @@ export const api = {
         const ca1 = Number(body.ca1), ca2 = Number(body.ca2), exam = Number(body.exam);
         if (![ca1, ca2, exam].every(Number.isFinite) || ca1 < 0 || ca1 > 20 || ca2 < 0 || ca2 > 20 || exam < 0 || exam > 60) throw error;
         const updatedResult = { ...(existing || {}), ...body, id: resultId, ca1, ca2, exam, total: ca1 + ca2 + exam };
+        const queued = await listOfflineWrites(userId);
+
+        const previous = queued.find(write => write.id === 'result-edit:' + userId + ':' + resultId);
+
+        if (!existing && !previous?.baseSnapshot) throw new Error('Open this result while online before editing it offline so its original marks can be protected.');
+
+        const baseSnapshot = previous?.baseSnapshot || { ca1: existing?.ca1, ca2: existing?.ca2, exam: existing?.exam };
+
         await enqueueOfflineWrite({
+
           id: 'result-edit:' + userId + ':' + resultId,
+
           userId, method: 'PUT', path, body: { ca1, ca2, exam },
-          createdAt: Date.now(),
+
+          createdAt: previous?.createdAt || Date.now(), baseSnapshot,
+
         });
         await writeOfflineCache({
           key: offlineCacheKey(userId, '/api/results'), userId,
@@ -1369,9 +1433,26 @@ export const api = {
           if (!registration) throw error;
           await enqueueOfflineWrite({ ...registration, body: { ...registration.body, ...body } });
         } else {
+          const queued = await listOfflineWrites(userId);
+
+          const previous = queued.find(write => write.id === 'student-edit:' + userId + ':' + studentId);
+
+          const baseSnapshot = previous?.baseSnapshot || {
+
+            fullName: existing.fullName, className: existing.className, gender: existing.gender,
+
+            guardian: existing.guardian, phone: existing.phone, dateOfBirth: existing.dateOfBirth,
+
+            homeAddress: existing.homeAddress,
+
+          };
+
           await enqueueOfflineWrite({
+
             id: 'student-edit:' + userId + ':' + studentId, userId, method: 'PUT', path,
-            body: { ...body, _offlineLocalId: studentId }, createdAt: Date.now(),
+
+            body: { ...body, _offlineLocalId: studentId }, createdAt: previous?.createdAt || Date.now(), baseSnapshot,
+
           });
         }
         const updatedStudent = { ...existing, ...body };

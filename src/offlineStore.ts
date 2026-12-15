@@ -7,6 +7,7 @@ export type OfflineWrite = {
   body: Record<string, unknown>;
   createdAt: number;
   baseUpdatedAt?: string | null;
+  baseSnapshot?: Record<string, unknown>;
 };
 
 const DB_NAME = 'hidayatul-adfal-offline';
