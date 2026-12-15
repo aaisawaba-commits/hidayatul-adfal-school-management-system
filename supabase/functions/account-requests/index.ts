@@ -91,6 +91,78 @@ Deno.serve(async (req) => {
     };
     const requestId = clean(body.requestId, 80);
 
+    if (action === "list-approved-staff") {
+      if (!canApprove) return reply({ error: "Only authorized school management can manage staff invitations." }, 403);
+      let query = admin.from("school_account_requests")
+        .select("id,full_name,email,requested_section,assigned_role,invited_at,created_at")
+        .eq("status", "approved").eq("requested_type", "staff")
+        .order("reviewed_at", { ascending: false });
+      if (!isGlobal) query = query.eq("requested_section", actorSection);
+      const { data, error } = await query;
+      if (error) throw error;
+      return reply({ requests: data || [] });
+    }
+
+    if (action === "resend-staff-invite") {
+      if (!canApprove || !requestId) return reply({ error: "You do not have permission to manage this invitation." }, 403);
+      const correctedEmail = clean(body.email, 200).toLowerCase();
+      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(correctedEmail)) {
+        return reply({ error: "Enter a valid email address." }, 400);
+      }
+      const { data: request, error: requestError } = await admin.from("school_account_requests")
+        .select("id,full_name,email,requested_type,requested_section,status,assigned_role,invited_user_id")
+        .eq("id", requestId).eq("status", "approved").maybeSingle();
+      if (requestError) throw requestError;
+      if (!request || request.requested_type !== "staff") return reply({ error: "Approved Staff request not found." }, 404);
+      if (!ensureRequestScope(request.requested_section)) return reply({ error: "You can manage invitations only for your authorized school section." }, 403);
+      if (correctedEmail === String(request.email).toLowerCase()) {
+        return reply({ error: "Enter a corrected email address that is different from the original." }, 400);
+      }
+      const { data: existingProfile, error: profileError } = await admin.from("profiles")
+        .select("id").ilike("email", correctedEmail).maybeSingle();
+      if (profileError) throw profileError;
+      if (existingProfile) return reply({ error: "This email already belongs to an active school account." }, 409);
+      const { data: oldAuthUser, error: oldUserError } = request.invited_user_id
+        ? await admin.auth.admin.getUserById(request.invited_user_id)
+        : { data: { user: null }, error: null } as any;
+      if (oldUserError && !String(oldUserError.message || "").toLowerCase().includes("not found")) throw oldUserError;
+      if (oldAuthUser?.user && (oldAuthUser.user.email_confirmed_at || !oldAuthUser.user.user_metadata?.invite_code)) {
+        return reply({ error: "This invitation has already been activated. Update the staff account email through the staff profile instead." }, 409);
+      }
+      const inviteCode = crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "");
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(inviteCode));
+      const tokenHash = Array.from(new Uint8Array(digest)).map(v => v.toString(16).padStart(2, "0")).join("");
+      const { data: invite, error: inviteError } = await admin.from("school_staff_invites").insert({
+        email: correctedEmail, role: request.assigned_role, token_hash: tokenHash, created_by: authData.user.id,
+      }).select("id").single();
+      if (inviteError || !invite) return reply({ error: "The corrected invitation could not be prepared. Please try again." }, 500);
+      const appUrl = (Deno.env.get("APP_URL") || "https://aaisawaba-commits.github.io/hidayatul-adfal-school-management-system/").replace(/\\/$/, "");
+      const redirectTo = appUrl + "/?invite_code=" + encodeURIComponent(inviteCode);
+      const { data: sent, error: sendError } = await admin.auth.admin.inviteUserByEmail(correctedEmail, {
+        data: { full_name: request.full_name, invite_code: inviteCode }, redirectTo,
+      });
+      if (sendError || !sent?.user) {
+        await admin.from("school_staff_invites").delete().eq("id", invite.id);
+        const msg = String(sendError?.message || "");
+        if (/already registered|already exists|user already/i.test(msg)) {
+          return reply({ error: "This email already has a Supabase account. Ask the staff member to sign in or use password recovery." }, 409);
+        }
+        return reply({ error: "The new invitation email could not be sent. The original invitation remains unchanged. Check the email service and try again." }, 502);
+      }
+      const { error: updateError } = await admin.from("school_account_requests").update({
+        email: correctedEmail, invited_user_id: sent.user.id, invited_at: new Date().toISOString(),
+      }).eq("id", requestId).eq("status", "approved");
+      if (updateError) {
+        await admin.auth.admin.deleteUser(sent.user.id);
+        await admin.from("school_staff_invites").delete().eq("id", invite.id);
+        throw updateError;
+      }
+      if (oldAuthUser?.user?.id && oldAuthUser.user.id !== sent.user.id) {
+        await admin.auth.admin.deleteUser(oldAuthUser.user.id);
+      }
+      return reply({ resent: true, email: correctedEmail });
+    }
+
     if (action === "list-requests") {
       if (!canApprove) return reply({ error: "Only authorized school management can review account requests." }, 403);
       let query = admin.from("school_account_requests")
