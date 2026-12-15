@@ -3361,6 +3361,10 @@ if (passwordRecovery) {
                   <input type="date" value={attendanceHistoryTo} onChange={e => setAttendanceHistoryTo(e.target.value)} />
                 </Field>
               </div>
+              <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:12}}>
+                <button type="button" className="quiet-btn" onClick={() => { try { const rows=attendanceHistory.flatMap(record=>(record.entries||[]).map(entry=>({...entry,date:record.date,className:record.className}))); const cols=[{label:'Date',value:r=>r.date},{label:'Class',value:r=>r.className},{label:'Student',value:r=>r.fullName},{label:'Admission No.',value:r=>r.admissionNo},{label:'Status',value:r=>r.status}]; exportRowsCsv('Attendance History','attendance-history',rows,cols); flash('Attendance history exported.'); } catch(err) { fail(err); } }} disabled={!attendanceHistory.length || attendanceHistoryLoading}>Export Excel</button>
+                <button type="button" className="quiet-btn" onClick={() => { try { const rows=attendanceHistory.flatMap(record=>(record.entries||[]).map(entry=>({...entry,date:record.date,className:record.className}))); const cols=[{label:'Date',value:r=>r.date},{label:'Class',value:r=>r.className},{label:'Student',value:r=>r.fullName},{label:'Admission No.',value:r=>r.admissionNo},{label:'Status',value:r=>r.status}]; printRowsPdf('Attendance History',rows,cols,'Class filter: '+attendanceHistoryClass+' · '+(attendanceHistoryFrom||'Start')+' to '+(attendanceHistoryTo||'Present')); } catch(err) { fail(err); } }} disabled={!attendanceHistory.length || attendanceHistoryLoading}>Print / Save PDF</button>
+              </div>
               {attendanceHistoryLoading ? (
                 <div className="history-empty">Loading previous attendance…</div>
               ) : attendanceHistory.length === 0 ? (
