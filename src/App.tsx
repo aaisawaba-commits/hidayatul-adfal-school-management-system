@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, supabase, syncOfflineWrites } from './supabase';
+import { exportRowsCsv, printRowsPdf } from './exportUtils';
 import { countOfflineWrites, getOfflineCacheSummary, listOfflineWrites, requestPersistentOfflineStorage, restoreOfflineWrites } from './offlineStore';
 import { getLatestLocalBackup, listLocalBackups, saveLocalBackup } from './backupStore';
 import { downloadCloudBackup, listCloudBackups, saveCloudBackup } from './cloudBackup';
@@ -2915,6 +2916,10 @@ if (passwordRecovery) {
                       <button type="button" className={showArchivedStudents ? 'secondary-btn' : 'edit-btn'} onClick={() => setShowArchivedStudents(true)}><Archive size={14} /> Archive ({archivedStudents.length})</button>
                     </div>
                   </div>
+                  <div style={{display:'flex',gap:8,flexWrap:'wrap',alignItems:'center'}}>
+                    <button type="button" className="quiet-btn" onClick={() => { try { const cols=[{label:'Student',value:r=>r.fullName},{label:'Admission No.',value:r=>r.admissionNo},{label:'Class',value:r=>r.className},{label:'Gender',value:r=>r.gender},{label:'Guardian',value:r=>r.guardian},{label:'Phone',value:r=>r.phone},{label:'Date of Birth',value:r=>r.dateOfBirth},{label:'Home Address',value:r=>r.homeAddress},{label:'Status',value:r=>r.archivedAt?'Archived':'Active'}]; exportRowsCsv(showArchivedStudents?'Archived Students':'Student Register',showArchivedStudents?'archived-students':'student-register',filteredStudents,cols); flash('Student records exported.'); } catch(err) { fail(err); } }} disabled={!filteredStudents.length}>Export Excel</button>
+                    <button type="button" className="quiet-btn" onClick={() => { try { const cols=[{label:'Student',value:r=>r.fullName},{label:'Admission No.',value:r=>r.admissionNo},{label:'Class',value:r=>r.className},{label:'Gender',value:r=>r.gender},{label:'Guardian',value:r=>r.guardian},{label:'Phone',value:r=>r.phone},{label:'Date of Birth',value:r=>r.dateOfBirth},{label:'Home Address',value:r=>r.homeAddress},{label:'Status',value:r=>r.archivedAt?'Archived':'Active'}]; printRowsPdf(showArchivedStudents?'Archived Students':'Student Register',filteredStudents,cols,query?'Search: '+query:'All matching records'); } catch(err) { fail(err); } }} disabled={!filteredStudents.length}>Print / Save PDF</button>
+                  </div>
                   <div className="search-box">
                     <Search size={15} />
                     <input
@@ -3107,6 +3112,11 @@ if (passwordRecovery) {
                     · {attendance.length} learners
                   </p>
                 </div>
+                <div style={{display:'flex',gap:8,flexWrap:'wrap',alignItems:'center'}}>
+<div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+                  <button type="button" className="quiet-btn" onClick={() => { try { exportRowsCsv('Attendance Register', 'attendance-register', attendance, [{label:'Date',value:() => attendanceDate},{label:'Class',value:() => attendanceClass},{label:'Student',value:r=>r.fullName},{label:'Admission No.',value:r=>r.admissionNo},{label:'Status',value:r=>r.status}]); flash('Attendance register exported.'); } catch(err) { fail(err); } }} disabled={!attendance.length}>Export Excel</button>
+                  <button type="button" className="quiet-btn" onClick={() => { try { printRowsPdf('Attendance Register', attendance, [{label:'Date',value:() => attendanceDate},{label:'Class',value:() => attendanceClass},{label:'Student',value:r=>r.fullName},{label:'Admission No.',value:r=>r.admissionNo},{label:'Status',value:r=>r.status}], attendanceDate + ' · ' + attendanceClass); } catch(err) { fail(err); } }} disabled={!attendance.length}>Print / Save PDF</button>
+                </div>
                 <button
                   className="primary-btn"
                   onClick={saveAttendance}
@@ -3114,6 +3124,7 @@ if (passwordRecovery) {
                 >
                   {busy ? 'Saving…' : 'Save attendance'} <Check size={16} />
                 </button>
+                </div>
               </div>
               <div className="attendance-stepper">
                 <div className="attendance-stepper-top">
@@ -3553,6 +3564,10 @@ if (passwordRecovery) {
                     <button type="button" className={scoreListSize === 'compact' ? 'quiet-btn active-size' : 'quiet-btn'} onClick={() => setScoreListSize('compact')}>Compact</button>
                     <button type="button" className={scoreListSize === 'normal' ? 'quiet-btn active-size' : 'quiet-btn'} onClick={() => setScoreListSize('normal')}>Medium</button>
                     <button type="button" className={scoreListSize === 'full' ? 'quiet-btn active-size' : 'quiet-btn'} onClick={() => setScoreListSize('full')}>Expand All</button>
+                  </div>
+                  <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+                    <button type="button" className="quiet-btn" onClick={() => { try { const cols=[{label:'Student',value:r=>r.studentName},{label:'Admission No.',value:r=>students.find(st=>st.id===r.studentId)?.admissionNo || ''},{label:'Class',value:r=>r.className},{label:'Subject',value:r=>r.subject},{label:'Session',value:r=>r.session},{label:'Term',value:r=>r.term || '1st Term'},{label:'CA1',value:r=>r.ca1},{label:'CA2',value:r=>r.ca2},{label:'Exam',value:r=>r.exam},{label:'Total',value:r=>r.total}]; exportRowsCsv('Results and Scores','results-scores',results,cols); flash('Results exported.'); } catch(err) { fail(err); } }} disabled={!results.length}>Export Excel</button>
+                    <button type="button" className="quiet-btn" onClick={() => { try { const cols=[{label:'Student',value:r=>r.studentName},{label:'Admission No.',value:r=>students.find(st=>st.id===r.studentId)?.admissionNo || ''},{label:'Class',value:r=>r.className},{label:'Subject',value:r=>r.subject},{label:'Session',value:r=>r.session},{label:'Term',value:r=>r.term || '1st Term'},{label:'CA1',value:r=>r.ca1},{label:'CA2',value:r=>r.ca2},{label:'Exam',value:r=>r.exam},{label:'Total',value:r=>r.total}]; printRowsPdf('Results and Scores',results,cols,results.length+' score records'); } catch(err) { fail(err); } }} disabled={!results.length}>Print / Save PDF</button>
                   </div>
                   <span className="count-pill">{results.length} SCORES</span>
                 </div>
