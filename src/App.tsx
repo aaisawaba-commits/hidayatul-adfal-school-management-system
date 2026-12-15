@@ -1344,12 +1344,24 @@ if (passwordRecovery) {
       setBusy(false);
     }
   };
+  const getStudentPayload = () => ({
+    ...studentForm,
+    fullName: studentForm.fullName.trim().replace(/\\s+/g, ' '),
+    guardian: studentForm.guardian.trim().replace(/\\s+/g, ' '),
+    phone: studentForm.phone.trim(),
+    homeAddress: studentForm.homeAddress.trim(),
+  });
   const saveStudent = async (e: React.FormEvent) => {
     e.preventDefault();
+    const studentPayload = getStudentPayload();
+    if (!studentPayload.fullName) {
+      setErrorText('Enter the student’s full name before saving.');
+      return;
+    }
     setBusy(true);
     setErrorText('');
     try {
-      const { data } = await api.post('/api/students', studentForm);
+      const { data } = await api.post('/api/students', studentPayload);
       setStudents(prev => [data.student, ...prev]);
       setStudentForm({
         fullName: '',
@@ -1416,10 +1428,15 @@ if (passwordRecovery) {
   const saveStudentEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingStudentId) return;
+    const studentPayload = getStudentPayload();
+    if (!studentPayload.fullName) {
+      setErrorText('Enter the student’s full name before saving.');
+      return;
+    }
     setBusy(true);
     setErrorText('');
     try {
-      const { data } = await api.put('/api/students/' + encodeURIComponent(editingStudentId), studentForm);
+      const { data } = await api.put('/api/students/' + encodeURIComponent(editingStudentId), studentPayload);
       setStudents(prev => prev.map(s => s.id === editingStudentId ? data.student : s));
       setEditingStudentId(null);
       setStudentForm({ fullName: '', className: defaultStudentClass, gender: 'Male', guardian: '', phone: '', dateOfBirth: '', homeAddress: '' });
@@ -2967,6 +2984,7 @@ if (passwordRecovery) {
                 <Field label="Student full name">
                   <input
                     required
+                    maxLength={120}
                     value={studentForm.fullName}
                     onChange={e =>
                       setStudentForm({
@@ -3010,6 +3028,7 @@ if (passwordRecovery) {
                 </div>
                 <Field label="Parent / guardian">
                   <input
+                    maxLength={120}
                     value={studentForm.guardian}
                     onChange={e =>
                       setStudentForm({
@@ -3026,6 +3045,10 @@ if (passwordRecovery) {
                   </Field>
                   <Field label="Guardian phone">
                     <input
+                      type="tel"
+                      inputMode="tel"
+                      maxLength={30}
+                      autoComplete="tel"
                       value={studentForm.phone}
                       onChange={e => setStudentForm({ ...studentForm, phone: e.target.value })}
                       placeholder="080…"
