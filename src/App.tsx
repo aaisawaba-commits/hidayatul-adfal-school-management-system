@@ -243,6 +243,7 @@ function App() {
   const [students, setStudents] = useState<Student[]>([]);
   const [archivedStudents, setArchivedStudents] = useState<Student[]>([]);
   const [showArchivedStudents, setShowArchivedStudents] = useState(false);
+  const [studentRegisterClass, setStudentRegisterClass] = useState('');
   const [promotionSourceClass, setPromotionSourceClass] = useState('');
   const [promotionTargetClass, setPromotionTargetClass] = useState('');
   const [promotionSelectedIds, setPromotionSelectedIds] = useState<string[]>([]);
@@ -1083,11 +1084,12 @@ if (passwordRecovery) {
     () =>
       (showArchivedStudents ? archivedStudents : students).filter(s =>
         (!admissionOfficerRoles.includes(role || '') || admissionSectionForClassName(s.className) === admissionSectionForRole(role)) &&
+        (!studentRegisterClass || s.className === studentRegisterClass) &&
         (s.fullName + ' ' + s.admissionNo + ' ' + s.className)
           .toLowerCase()
           .includes(query.toLowerCase())
       ),
-    [students, archivedStudents, showArchivedStudents, query, role]
+    [students, archivedStudents, showArchivedStudents, query, role, studentRegisterClass]
   );
   const attendanceClasses = role === 'teacher'
     ? [...new Set(assignments.filter(a => a.className && a.kind === 'class').map(a => String(a.className).trim()).filter(Boolean))]
@@ -2933,7 +2935,7 @@ if (passwordRecovery) {
                   </div>
                   <div style={{display:'flex',gap:8,flexWrap:'wrap',alignItems:'center'}}>
                     <button type="button" className="quiet-btn" onClick={() => { try { const cols: ExportColumn[] = [{label:'Student',value:r=>r.fullName},{label:'Admission No.',value:r=>r.admissionNo},{label:'Class',value:r=>r.className},{label:'Gender',value:r=>r.gender},{label:'Guardian',value:r=>r.guardian},{label:'Phone',value:r=>r.phone},{label:'Date of Birth',value:r=>r.dateOfBirth},{label:'Home Address',value:r=>r.homeAddress},{label:'Status',value:r=>r.archivedAt?'Archived':'Active'}]; exportRowsCsv(showArchivedStudents?'Archived Students':'Student Register',showArchivedStudents?'archived-students':'student-register',filteredStudents,cols); flash('Student records exported.'); } catch(err) { fail(err); } }} disabled={!filteredStudents.length}>Export Excel</button>
-                    <button type="button" className="quiet-btn" onClick={() => { try { const cols: ExportColumn[] = [{label:'Student',value:r=>r.fullName},{label:'Admission No.',value:r=>r.admissionNo},{label:'Class',value:r=>r.className},{label:'Gender',value:r=>r.gender},{label:'Guardian',value:r=>r.guardian},{label:'Phone',value:r=>r.phone},{label:'Date of Birth',value:r=>r.dateOfBirth},{label:'Home Address',value:r=>r.homeAddress},{label:'Status',value:r=>r.archivedAt?'Archived':'Active'}]; printRowsPdf(showArchivedStudents?'Archived Students':'Student Register',filteredStudents,cols,query?'Search: '+query:'All matching records'); } catch(err) { fail(err); } }} disabled={!filteredStudents.length}>Print / Save PDF</button>
+                    <button type="button" className="quiet-btn" onClick={() => { try { const cols: ExportColumn[] = [{label:'Student',value:r=>r.fullName},{label:'Admission No.',value:r=>r.admissionNo},{label:'Class',value:r=>r.className},{label:'Gender',value:r=>r.gender},{label:'Guardian',value:r=>r.guardian},{label:'Phone',value:r=>r.phone},{label:'Date of Birth',value:r=>r.dateOfBirth},{label:'Home Address',value:r=>r.homeAddress},{label:'Status',value:r=>r.archivedAt?'Archived':'Active'}]; const criteria = [studentRegisterClass ? 'Class: '+studentRegisterClass : '', query ? 'Search: '+query : ''].filter(Boolean).join(' · ') || 'All matching records'; printRowsPdf(showArchivedStudents?'Archived Students':'Student Register',filteredStudents,cols,criteria); } catch(err) { fail(err); } }} disabled={!filteredStudents.length}>Print / Save PDF</button>
                   </div>
                   <div className="search-box">
                     <Search size={15} />
@@ -2942,6 +2944,14 @@ if (passwordRecovery) {
                       onChange={e => setQuery(e.target.value)}
                       placeholder={showArchivedStudents ? 'Search archived students' : 'Search active students'}
                     />
+                  </div>
+                  <div className="student-register-filters" style={{display:'flex',gap:8,flexWrap:'wrap',alignItems:'center',marginTop:10}}>
+                    <select aria-label="Filter students by class" value={studentRegisterClass} onChange={event => setStudentRegisterClass(event.target.value)}>
+                      <option value="">All classes</option>
+                      {studentClassOptions.map(className => <option key={className} value={className}>{className}</option>)}
+                    </select>
+                    {(query || studentRegisterClass) && <button type="button" className="quiet-btn" onClick={() => { setQuery(''); setStudentRegisterClass(''); }}>Clear filters</button>}
+                    <span className="form-hint">Showing {filteredStudents.length} of {(showArchivedStudents ? archivedStudents : students).filter(s => !admissionOfficerRoles.includes(role || '') || admissionSectionForClassName(s.className) === admissionSectionForRole(role)).length} {showArchivedStudents ? 'archived' : 'active'} students</span>
                   </div>
                 </div>
                 <div className="table-wrap">
