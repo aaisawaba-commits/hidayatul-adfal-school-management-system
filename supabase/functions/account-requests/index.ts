@@ -106,7 +106,7 @@ Deno.serve(async (req) => {
     if (action === "resend-staff-invite") {
       if (!canApprove || !requestId) return reply({ error: "You do not have permission to manage this invitation." }, 403);
       const correctedEmail = clean(body.email, 200).toLowerCase();
-      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(correctedEmail)) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correctedEmail)) {
         return reply({ error: "Enter a valid email address." }, 400);
       }
       const { data: request, error: requestError } = await admin.from("school_account_requests")
