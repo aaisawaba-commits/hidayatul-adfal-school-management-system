@@ -1945,7 +1945,7 @@ if (passwordRecovery) {
     }).catch(() => undefined);
   }, [inviteCode]);
 
-  if (window.location.hash.startsWith('#/signup')) return <PublicAccountSignup />;
+  if (new URLSearchParams(window.location.search).get('signup') === '1') return <PublicAccountSignup />;
   if (window.location.hash.startsWith('#/join') || Boolean(new URLSearchParams(window.location.search).get('invite_code'))) {
     return (
       <main className="access-page">
@@ -2226,7 +2226,7 @@ if (passwordRecovery) {
                     {busy ? 'Signing in…' : 'Sign in to your workspace'} <ArrowUpRight size={17} />
                   </button>
                 </form>
-                <a href="#/signup" className="forgot-password-link">Request an account</a>
+                <a href="?signup=1" className="forgot-password-link">Request an account</a>
                 <button type="button" className="forgot-password-link" onClick={() => {
                   setShowForgotPassword(true);
                   setErrorText('');
