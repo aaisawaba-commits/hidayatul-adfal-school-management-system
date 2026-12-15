@@ -250,6 +250,9 @@ function App() {
   const [promotionReview, setPromotionReview] = useState(false);
   const [promotionBusy, setPromotionBusy] = useState(false);
   const [results, setResults] = useState<Result[]>([]);
+  const [resultExportSession, setResultExportSession] = useState('');
+  const [resultExportTerm, setResultExportTerm] = useState('');
+  const [resultExportClass, setResultExportClass] = useState('');
   const [scoreListSize, setScoreListSize] = useState<'compact' | 'normal' | 'full'>('normal');
   const [deleteSelection, setDeleteSelection] = useState({ session: '', term: '', className: '', studentId: '', subject: '' });
   const [deletePreviewRows, setDeletePreviewRows] = useState<any[]>([]);
@@ -1121,6 +1124,11 @@ if (passwordRecovery) {
     Number(resultForm.exam || 0);
   const selectedStudent = students.find(s => s.id === resultForm.studentId);
   const reportStudent = students.find(s => s.id === reportStudentId);
+  const filteredResultRows = results.filter(r =>
+    (!resultExportSession || r.session === resultExportSession) &&
+    (!resultExportTerm || (r.term || '1st Term') === resultExportTerm) &&
+    (!resultExportClass || r.className === resultExportClass)
+  );
   const reportRows = results.filter(r =>
     r.studentId === reportStudentId &&
     r.session === reportSession &&
@@ -3576,11 +3584,32 @@ if (passwordRecovery) {
                     <button type="button" className={scoreListSize === 'normal' ? 'quiet-btn active-size' : 'quiet-btn'} onClick={() => setScoreListSize('normal')}>Medium</button>
                     <button type="button" className={scoreListSize === 'full' ? 'quiet-btn active-size' : 'quiet-btn'} onClick={() => setScoreListSize('full')}>Expand All</button>
                   </div>
-                  <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
-                    <button type="button" className="quiet-btn" onClick={() => { try { const cols: ExportColumn[] = [{label:'Student',value:r=>r.studentName},{label:'Admission No.',value:r=>students.find(st=>st.id===r.studentId)?.admissionNo || ''},{label:'Class',value:r=>r.className},{label:'Subject',value:r=>r.subject},{label:'Session',value:r=>r.session},{label:'Term',value:r=>r.term || '1st Term'},{label:'CA1',value:r=>r.ca1},{label:'CA2',value:r=>r.ca2},{label:'Exam',value:r=>r.exam},{label:'Total',value:r=>r.total}]; exportRowsCsv('Results and Scores','results-scores',results,cols); flash('Results exported.'); } catch(err) { fail(err); } }} disabled={!results.length}>Export Excel</button>
-                    <button type="button" className="quiet-btn" onClick={() => { try { const cols: ExportColumn[] = [{label:'Student',value:r=>r.studentName},{label:'Admission No.',value:r=>students.find(st=>st.id===r.studentId)?.admissionNo || ''},{label:'Class',value:r=>r.className},{label:'Subject',value:r=>r.subject},{label:'Session',value:r=>r.session},{label:'Term',value:r=>r.term || '1st Term'},{label:'CA1',value:r=>r.ca1},{label:'CA2',value:r=>r.ca2},{label:'Exam',value:r=>r.exam},{label:'Total',value:r=>r.total}]; printRowsPdf('Results and Scores',results,cols,results.length+' score records'); } catch(err) { fail(err); } }} disabled={!results.length}>Print / Save PDF</button>
+                  <div style={{display:'flex',gap:8,flexWrap:'wrap',marginBottom:12,alignItems:'end'}}>
+                    <Field label="Academic session">
+                      <select value={resultExportSession} onChange={e => setResultExportSession(e.target.value)}>
+                        <option value="">All sessions</option>
+                        {[...new Set(results.map(r => r.session).filter(Boolean))].sort().map(session => <option key={session} value={session}>{session}</option>)}
+                      </select>
+                    </Field>
+                    <Field label="Term">
+                      <select value={resultExportTerm} onChange={e => setResultExportTerm(e.target.value)}>
+                        <option value="">All terms</option>
+                        {[...new Set(results.map(r => r.term || '1st Term'))].map(term => <option key={term} value={term}>{term}</option>)}
+                      </select>
+                    </Field>
+                    <Field label="Class">
+                      <select value={resultExportClass} onChange={e => setResultExportClass(e.target.value)}>
+                        <option value="">All classes</option>
+                        {[...new Set(results.map(r => r.className).filter(Boolean))].sort().map(className => <option key={className} value={className}>{className}</option>)}
+                      </select>
+                    </Field>
+                    <button type="button" className="quiet-btn" onClick={() => { setResultExportSession(''); setResultExportTerm(''); setResultExportClass(''); }}>Clear filters</button>
                   </div>
-                  <span className="count-pill">{results.length} SCORES</span>
+                  <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+                    <button type="button" className="quiet-btn" onClick={() => { try { const cols: ExportColumn[] = [{label:'Student',value:r=>r.studentName},{label:'Admission No.',value:r=>students.find(st=>st.id===r.studentId)?.admissionNo || ''},{label:'Class',value:r=>r.className},{label:'Subject',value:r=>r.subject},{label:'Session',value:r=>r.session},{label:'Term',value:r=>r.term || '1st Term'},{label:'CA1',value:r=>r.ca1},{label:'CA2',value:r=>r.ca2},{label:'Exam',value:r=>r.exam},{label:'Total',value:r=>r.total}]; exportRowsCsv('Results and Scores','results-scores',filteredResultRows,cols); flash('Filtered results exported.'); } catch(err) { fail(err); } }} disabled={!filteredResultRows.length}>Export Excel</button>
+                    <button type="button" className="quiet-btn" onClick={() => { try { const cols: ExportColumn[] = [{label:'Student',value:r=>r.studentName},{label:'Admission No.',value:r=>students.find(st=>st.id===r.studentId)?.admissionNo || ''},{label:'Class',value:r=>r.className},{label:'Subject',value:r=>r.subject},{label:'Session',value:r=>r.session},{label:'Term',value:r=>r.term || '1st Term'},{label:'CA1',value:r=>r.ca1},{label:'CA2',value:r=>r.ca2},{label:'Exam',value:r=>r.exam},{label:'Total',value:r=>r.total}]; printRowsPdf('Results and Scores',filteredResultRows,cols,filteredResultRows.length+' score records · '+[resultExportSession,resultExportTerm,resultExportClass].filter(Boolean).join(' · ')); } catch(err) { fail(err); } }} disabled={!filteredResultRows.length}>Print / Save PDF</button>
+                  </div>
+                  <span className="count-pill">{filteredResultRows.length} OF {results.length} SCORES</span>
                 </div>
                 <div className={'table-wrap results-table-scroll results-table-scroll-' + scoreListSize}>
                   <table>
@@ -3598,7 +3627,7 @@ if (passwordRecovery) {
                       </tr>
                     </thead>
                     <tbody>
-                      {results.map(r => (
+                      {filteredResultRows.map(r => (
                         <tr key={r.id}>
                           <td>
                             <b>{r.studentName}</b>
@@ -3616,7 +3645,7 @@ if (passwordRecovery) {
                           {([...globalSchoolManagers, ...sectionLeadershipRoles, ...examOfficerRoles].includes(role || '')) && <td><button type="button" className="quiet-btn" onClick={() => { setEditingResultId(r.id); setResultForm({ studentId: r.studentId, subject: r.subject, session: r.session, term: r.term || '1st Term', ca1: String(r.ca1), ca2: String(r.ca2), exam: String(r.exam) }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Edit marks</button></td>}
                         </tr>
                       ))}
-                      {results.length === 0 && (
+                      {filteredResultRows.length === 0 && (
                         <tr>
                           <td colSpan={([...globalSchoolManagers, ...sectionLeadershipRoles, ...examOfficerRoles].includes(role || '')) ? 9 : 8} className="empty-cell">
                             No scores have been recorded yet.
