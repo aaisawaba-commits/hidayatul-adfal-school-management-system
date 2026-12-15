@@ -582,7 +582,7 @@ function App() {
     if (!user?.userId) return;
     try {
       const writes = await listOfflineWrites(user.userId);
-      if (!writes.length) { flash('Babu bayanan offline da suke jiran a yi musu backup.'); return; }
+      if (!writes.length) { flash('There is no pending offline data to back up.'); return; }
       const backup = {
         format: 'hidayatul-adfal-pending-offline-backup',
         version: 1,
@@ -598,7 +598,7 @@ function App() {
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      flash('An sauke backup na bayanan da suke jiran Sync. Ajiye shi a wuri mai tsaro.');
+      flash('The pending offline data backup has been downloaded. Save it in a secure location.');
     } catch (err) { fail(err); }
   };
   const restoreOfflineSafetyBackup = () => {
@@ -612,13 +612,13 @@ function App() {
       try {
         const backup = JSON.parse(await file.text());
         if (backup?.format !== 'hidayatul-adfal-pending-offline-backup' || backup?.version !== 1 || !Array.isArray(backup.pendingWrites)) {
-          throw new Error('Wannan ba backup din offline na Hidayatul Adfal ba ne.');
+          throw new Error('This is not a valid Hidayatul Adfal offline backup.');
         }
-        if (!window.confirm('Za a mayar da ' + backup.pendingWrites.length + ' bayanai cikin jerin Sync na wannan account. A ci gaba?')) return;
+        if (!window.confirm('Restore ' + backup.pendingWrites.length + ' records to this account's sync queue. Continue?')) return;
         const restored = await restoreOfflineWrites(user.userId, backup.pendingWrites);
         const remaining = await countOfflineWrites(user.userId);
         setPendingOfflineWrites(remaining);
-        flash('An mayar da ' + restored + ' bayanai cikin jerin Sync. Ka danna Sync yanzu idan internet yana nan.');
+        flash('Restored ' + restored + ' records to the sync queue. Select Sync Now when you are online.');
       } catch (err) { fail(err); }
     };
     picker.click();
@@ -631,8 +631,8 @@ function App() {
       await syncOfflineWrites();
       const remaining = await countOfflineWrites(user.userId);
       setPendingOfflineWrites(remaining);
-      if (remaining === 0) flash('An aika duk bayanan da aka ajiye offline sun hau server.');
-      else flash('Akwai bayanan da har yanzu suke jiran sync. Duba internet ko rikicin bayanai.');
+      if (remaining === 0) flash('All offline changes have been synced to the server.');
+      else flash('Some changes are still pending. Check your internet connection or review any data conflicts.');
     } catch (err) {
       fail(err);
     } finally {
@@ -756,11 +756,11 @@ function App() {
       setRestorePreview(null);
       setBackupReport({
         title: 'Restore finished',
-        message: 'Added ' + data.inserted + ' record(s); skipped ' + data.skipped + ' record(s). Existing records were not overwritten or deleted.',
+        message: 'Added ' + data.inserted + ' record(s); skipped ' + data.skipped + ' record(s) were deleted. Existing records were not overwritten or deleted.',
         tables: (data.tables || []).map((item: any) => ({ name: item.name, count: item.count, skipped: item.skipped })),
       });
       await loadCore(role);
-      flash('Backup restore finished. Added ' + data.inserted + ' record(s).');
+      flash('Backup restore finished. Added ' + data.inserted + ' record(s) were deleted.');
     } catch (error) {
       fail(error);
     } finally {
@@ -984,7 +984,7 @@ function App() {
       });
       setLegacyAttendanceResult(data);
       await loadAttendanceHistory();
-      flash('Legacy attendance scan completed. Imported ' + Number(data.imported || 0) + ' record(s).');
+      flash('Legacy attendance scan completed. Imported ' + Number(data.imported || 0) + ' record(s) were deleted.');
     } catch (err) {
       fail(err);
     } finally {
@@ -1305,7 +1305,7 @@ if (passwordRecovery) {
         dateOfBirth: '',
         homeAddress: '',
       });
-      flash(data.queued ? 'An ajiye sabon ɗalibi a wannan na’ura. Zai hau server idan internet ya dawo.' : 'Student registered successfully.');
+      flash(data.queued ? 'The new student has been saved on this device. It will sync when your internet connection is restored.' : 'Student registered successfully.');
     } catch (err) {
       fail(err);
     } finally {
@@ -1368,7 +1368,7 @@ if (passwordRecovery) {
       setStudents(prev => prev.map(s => s.id === editingStudentId ? data.student : s));
       setEditingStudentId(null);
       setStudentForm({ fullName: '', className: defaultStudentClass, gender: 'Male', guardian: '', phone: '', dateOfBirth: '', homeAddress: '' });
-      flash(data.queued ? 'An ajiye gyaran bayanan ɗalibi a wannan na’ura. Zai hau server idan internet ya dawo.' : 'Student information updated successfully.');
+      flash(data.queued ? 'Student changes have been saved on this device. They will sync when your internet connection is restored.' : 'Student information updated successfully.');
     } catch (err) {
       fail(err);
     } finally {
@@ -1486,7 +1486,7 @@ if (passwordRecovery) {
       } else {
         const { data } = await api.post('/api/results', payload);
         if (data?.queued) {
-          flash('An adana wannan score a wayarka. Zai tafi server da zarar internet ya dawo.');
+          flash('These marks have been saved on this device. They will sync when your internet connection is restored.');
         } else if (data.updated) {
           setResults(prev => [data.result, ...prev.filter(item => item.id !== data.result.id)]);
           flash('This subject already existed. Its marks have been updated; no duplicate was created.');
@@ -1675,7 +1675,7 @@ if (passwordRecovery) {
   const previewScoreDeletion = async () => {
     const { session, term, className, studentId, subject } = deleteSelection;
     if (!session || !term || !className || !studentId || !subject) {
-      fail(new Error('Ka zaɓi session, term, class, student da subject kafin preview.'));
+      fail(new Error('Select a session, term, class, student, and subject before previewing.'));
       return;
     }
     setDeleteBusy(true);
@@ -1690,13 +1690,13 @@ if (passwordRecovery) {
       if (error) throw error;
       setDeletePreviewRows(data || []);
       setDeletePreviewReady(true);
-      if (!data?.length) flash('Ba a sami score record da ya dace da wannan zaɓin ba.');
+      if (!data?.length) flash('No score records match the selected criteria.');
     } catch (err) { fail(err); } finally { setDeleteBusy(false); }
   };
 
   const deleteSelectedScores = async () => {
     if (deleteConfirmWord.trim() !== 'DELETE' || !deletePreviewRows.length) return;
-    if (!window.confirm('Ka tabbatar kana son goge ' + deletePreviewRows.length + ' matching score record(s) har abada?')) return;
+    if (!window.confirm('Are you sure you want to permanently delete ' + deletePreviewRows.length + ' matching score record(s)?')) return;
     setDeleteBusy(true);
     setErrorText('');
     try {
@@ -1713,7 +1713,7 @@ if (passwordRecovery) {
       setDeletePreviewReady(false);
       setDeleteConfirmWord('');
       await loadCore();
-      flash('An kammala gogewa. Database ta tabbatar an goge ' + deleted + ' record(s).');
+      flash('Deletion completed. The database confirmed that ' + deleted + ' record(s) were deleted.');
     } catch (err) { fail(err); } finally { setDeleteBusy(false); }
   };
 
@@ -2212,11 +2212,11 @@ if (passwordRecovery) {
             </div>
           </div>
           <div className="topbar-right">
-            <button type="button" className="sync-now-button" onClick={restoreOfflineSafetyBackup} title="Mayar da bayanan daga backup">
+            <button type="button" className="sync-now-button" onClick={restoreOfflineSafetyBackup} title="Restore data from backup">
               <Upload size={15} /> Restore
             </button>
             {pendingOfflineWrites > 0 && (
-              <button type="button" className="sync-now-button" onClick={downloadOfflineSafetyBackup} title="Sauke kwafin bayanan da suke jiran Sync">
+              <button type="button" className="sync-now-button" onClick={downloadOfflineSafetyBackup} title="Download pending changes backup">
                 <Download size={15} /> Backup
               </button>
             )}
@@ -2225,29 +2225,29 @@ if (passwordRecovery) {
               className="sync-now-button"
               onClick={syncNow}
               disabled={!isOnline || pendingOfflineWrites === 0 || syncingOffline}
-              title={!isOnline ? 'Ka kunna internet kafin sync' : pendingOfflineWrites === 0 ? 'Babu bayanan da suke jiran sync' : 'Tura bayanan da aka ajiye offline zuwa server'}
+              title={!isOnline ? 'Connect to the internet before syncing' : pendingOfflineWrites === 0 ? 'There are no pending changes to sync' : 'Sync offline changes to the server'}
             >
               <RotateCcw size={15} className={syncingOffline ? 'sync-spinning' : ''} />
-              {syncingOffline ? 'Ana sync...' : 'Sync Now'}
+              {syncingOffline ? 'Syncing...' : 'Sync Now'}
               {pendingOfflineWrites > 0 ? <span>{pendingOfflineWrites}</span> : null}
             </button>
             <div
               className={`sync-status-chip ${!isOnline ? 'is-offline' : syncingOffline ? 'is-syncing' : pendingOfflineWrites > 0 ? 'has-pending' : 'is-synced'}`}
               role="status"
               aria-live="polite"
-              title={!isOnline ? 'Ka kunna internet domin aika bayanan da suke jiran Sync' : syncingOffline ? 'Ana aika bayanai zuwa server' : pendingOfflineWrites > 0 ? 'Akwai bayanan da ba su kai server ba tukuna: ' + pendingOfflineBreakdown : 'Babu bayanan da suke jiran Sync'}
+              title={!isOnline ? 'Connect to the internet to sync pending changes' : syncingOffline ? 'Syncing changes to the server' : pendingOfflineWrites > 0 ? 'Changes not yet synced to the server: ' + pendingOfflineBreakdown : 'No changes are pending sync'}
             >
               <span className={`connection-dot ${!isOnline ? 'offline' : 'online'}`} />
               {!isOnline
                 ? 'OFFLINE MODE'
                 : syncingOffline
-                  ? 'Ana aika bayanai...'
+                  ? 'Syncing changes...'
                   : pendingOfflineWrites > 0
-                    ? pendingOfflineWrites + ' bayanai suna jiran Sync'
+                    ? pendingOfflineWrites + ' changes pending sync'
                     : 'All data synced'}
             </div>
-            {pendingOfflineWrites > 0 && <div className="date-chip" title="Adadin bayanan da suke jiran Sync bisa rukuni">{pendingOfflineBreakdown}</div>}
-            {offlineCacheSummary.count > 0 && <div className="date-chip" title={'An adana bayanai ' + offlineCacheSummary.count + ' a wannan na’ura' + (offlineCacheSummary.latestSavedAt ? ' · Sabuntawa ta ƙarshe: ' + new Date(offlineCacheSummary.latestSavedAt).toLocaleString('en-GB') : '')}><Database size={14} /> Offline data saved: {offlineCacheSummary.count}</div>}
+            {pendingOfflineWrites > 0 && <div className="date-chip" title="Pending changes by category">{pendingOfflineBreakdown}</div>}
+            {offlineCacheSummary.count > 0 && <div className="date-chip" title={'Offline data saved: ' + offlineCacheSummary.count + ' on this device' + (offlineCacheSummary.latestSavedAt ? ' · Last updated: ' + new Date(offlineCacheSummary.latestSavedAt).toLocaleString('en-GB') : '')}><Database size={14} /> Offline data saved: {offlineCacheSummary.count}</div>}
             {offlineStoragePersistent === true && <div className="date-chip" title="The browser has agreed to protect this app's local offline data from automatic storage cleanup"><ShieldCheck size={14} /> Data protected</div>}
             {offlineStoragePersistent === false && <div className="date-chip" title="The browser may clear locally saved offline data when device storage is low. Sync pending records regularly and keep a separate backup." style={{ color: '#b45309' }}><AlertTriangle size={14} /> Offline backup advised</div>}
             <div className="date-chip">
@@ -2517,7 +2517,7 @@ if (passwordRecovery) {
               <span className="count-pill">{parentDashboard.length} CHILDREN</span>
             </div>
             <div className="panel form-panel">
-              <div className="panel-heading"><div><span className="eyebrow">REPORT SHEET FILTER</span><h3>Choose academic period</h3><p>Zaɓi session da term domin ganin cikakken sakamakon da makaranta ta wallafa.</p></div><GraduationCap /></div>
+              <div className="panel-heading"><div><span className="eyebrow">REPORT SHEET FILTER</span><h3>Choose academic period</h3><p>Select a session and term to view the complete published school results.</p></div><GraduationCap /></div>
               <div className="report-controls">
                 <Field label="Academic session"><input value={parentReportSession} onChange={e => setParentReportSession(e.target.value)} placeholder="2026/2027" /></Field>
                 <Field label="Term"><select value={parentReportTerm} onChange={e => setParentReportTerm(e.target.value)}><option value="1st Term">1st Term</option><option value="2nd Term">2nd Term</option><option value="3rd Term">3rd Term</option></select></Field>
@@ -3592,33 +3592,33 @@ if (passwordRecovery) {
         {tab === 'score-deletion' && scoreDeletionRoles.includes(role || '') && (
           <section className="page-content">
             <div className="section-intro">
-              <div><span className="eyebrow">CONTROLLED DATA REMOVAL</span><h2>Score deletion & history</h2><p>Zaɓi ɗalibi da subject guda, duba scores ɗin kafin gogewa, sannan ka tabbatar da kalmar DELETE.</p></div>
+              <div><span className="eyebrow">CONTROLLED DATA REMOVAL</span><h2>Score deletion & history</h2><p>Select a student and one subject, review the scores before deletion, then confirm by typing DELETE.</p></div>
               <span className="count-pill">AUTHORIZED ROLES ONLY</span>
             </div>
             <div className="panel form-panel">
-              <div className="panel-heading"><div><span className="eyebrow">STEP 1 · SELECT</span><h3>Zaɓi score records</h3></div><Trash2 /></div>
+              <div className="panel-heading"><div><span className="eyebrow">STEP 1 · SELECT</span><h3>Select score records</h3></div><Trash2 /></div>
               <div className="deletion-grid">
-                <Field label="Academic session"><select value={deleteSelection.session} onChange={e=>{setDeleteSelection({...deleteSelection,session:e.target.value,studentId:'',subject:''});setDeletePreviewRows([]);setDeletePreviewReady(false);}}><option value="">Zaɓi session</option>{[...new Set(results.map(r=>r.session).filter(Boolean))].sort().reverse().map(x=><option key={x} value={x}>{x}</option>)}</select></Field>
-                <Field label="Term"><select value={deleteSelection.term} onChange={e=>{setDeleteSelection({...deleteSelection,term:e.target.value,studentId:'',subject:''});setDeletePreviewRows([]);setDeletePreviewReady(false);}}><option value="">Zaɓi term</option>{[...new Set(results.map(r=>r.term).filter(Boolean))].sort().map(x=><option key={x} value={x}>{x}</option>)}</select></Field>
-                <Field label="Class"><select value={deleteSelection.className} onChange={e=>{setDeleteSelection({...deleteSelection,className:e.target.value,studentId:'',subject:''});setDeletePreviewRows([]);setDeletePreviewReady(false);}}><option value="">Zaɓi class</option>{[...new Set(results.filter(r=>(!deleteSelection.session||r.session===deleteSelection.session)&&(!deleteSelection.term||r.term===deleteSelection.term)).map(r=>r.className).filter(Boolean))].sort().map(x=><option key={x} value={x}>{x}</option>)}</select></Field>
-                <Field label="Student"><select value={deleteSelection.studentId} onChange={e=>{setDeleteSelection({...deleteSelection,studentId:e.target.value,subject:''});setDeletePreviewRows([]);setDeletePreviewReady(false);}} disabled={!deleteSelection.className}><option value="">Zaɓi student</option>{students.filter(s=>s.className===deleteSelection.className).map(s=><option key={s.id} value={s.id}>{s.fullName} · {s.admissionNo}</option>)}</select></Field>
-                <Field label="Subject"><select value={deleteSelection.subject} onChange={e=>{setDeleteSelection({...deleteSelection,subject:e.target.value});setDeletePreviewRows([]);setDeletePreviewReady(false);}} disabled={!deleteSelection.studentId}><option value="">Zaɓi subject</option>{[...new Set(results.filter(r=>r.studentId===deleteSelection.studentId&&r.className===deleteSelection.className&&(!deleteSelection.session||r.session===deleteSelection.session)&&(!deleteSelection.term||r.term===deleteSelection.term)).map(r=>r.subject).filter(Boolean))].sort().map(x=><option key={x} value={x}>{x}</option>)}</select></Field>
+                <Field label="Academic session"><select value={deleteSelection.session} onChange={e=>{setDeleteSelection({...deleteSelection,session:e.target.value,studentId:'',subject:''});setDeletePreviewRows([]);setDeletePreviewReady(false);}}><option value="">Select session</option>{[...new Set(results.map(r=>r.session).filter(Boolean))].sort().reverse().map(x=><option key={x} value={x}>{x}</option>)}</select></Field>
+                <Field label="Term"><select value={deleteSelection.term} onChange={e=>{setDeleteSelection({...deleteSelection,term:e.target.value,studentId:'',subject:''});setDeletePreviewRows([]);setDeletePreviewReady(false);}}><option value="">Select term</option>{[...new Set(results.map(r=>r.term).filter(Boolean))].sort().map(x=><option key={x} value={x}>{x}</option>)}</select></Field>
+                <Field label="Class"><select value={deleteSelection.className} onChange={e=>{setDeleteSelection({...deleteSelection,className:e.target.value,studentId:'',subject:''});setDeletePreviewRows([]);setDeletePreviewReady(false);}}><option value="">Select class</option>{[...new Set(results.filter(r=>(!deleteSelection.session||r.session===deleteSelection.session)&&(!deleteSelection.term||r.term===deleteSelection.term)).map(r=>r.className).filter(Boolean))].sort().map(x=><option key={x} value={x}>{x}</option>)}</select></Field>
+                <Field label="Student"><select value={deleteSelection.studentId} onChange={e=>{setDeleteSelection({...deleteSelection,studentId:e.target.value,subject:''});setDeletePreviewRows([]);setDeletePreviewReady(false);}} disabled={!deleteSelection.className}><option value="">Select student</option>{students.filter(s=>s.className===deleteSelection.className).map(s=><option key={s.id} value={s.id}>{s.fullName} · {s.admissionNo}</option>)}</select></Field>
+                <Field label="Subject"><select value={deleteSelection.subject} onChange={e=>{setDeleteSelection({...deleteSelection,subject:e.target.value});setDeletePreviewRows([]);setDeletePreviewReady(false);}} disabled={!deleteSelection.studentId}><option value="">Select subject</option>{[...new Set(results.filter(r=>r.studentId===deleteSelection.studentId&&r.className===deleteSelection.className&&(!deleteSelection.session||r.session===deleteSelection.session)&&(!deleteSelection.term||r.term===deleteSelection.term)).map(r=>r.subject).filter(Boolean))].sort().map(x=><option key={x} value={x}>{x}</option>)}</select></Field>
               </div>
               <button type="button" className="primary-btn" onClick={previewScoreDeletion} disabled={deleteBusy}>{deleteBusy?'Checking…':'Preview matching scores'} <Search size={16}/></button>
-              <p className="form-hint">Anan amfani da Supabase RPC mai role-check; ba a gogewa ta hanyar browser kai tsaye.</p>
+              <p className="form-hint">This uses a role-checked Supabase RPC. Records are not deleted directly from the browser.</p>
             </div>
             {deletePreviewReady && <div className="panel table-panel">
               <div className="panel-heading"><div><span className="eyebrow">STEP 2 · REVIEW</span><h3>Preview before deletion</h3><p>{deletePreviewRows.length} matching record(s) found.</p></div></div>
-              {deletePreviewRows.some(r=>r.published===true)&&<div className="notice-banner">GARGAƊI: Akwai published result. Gogewa za ta cire wannan subject daga report sheet ɗin ɗalibin.</div>}
+              {deletePreviewRows.some(r=>r.published===true)&&<div className="notice-banner">WARNING: A published result exists. Deleting it will remove this subject from the student's report sheet.</div>}
               {deletePreviewRows.length>0&&<div className="table-wrap"><table><thead><tr><th>Student</th><th>Class</th><th>Subject</th><th>Session</th><th>Term</th><th>CA1</th><th>CA2</th><th>Exam</th><th>Total</th><th>Published</th></tr></thead><tbody>{deletePreviewRows.map(r=><tr key={r.id}><td>{r.student_name}</td><td>{r.class_name}</td><td>{r.subject}</td><td>{r.session}</td><td>{r.term}</td><td>{r.ca1}</td><td>{r.ca2}</td><td>{r.exam}</td><td>{r.total}</td><td>{r.published?'YES':'NO'}</td></tr>)}</tbody></table></div>}
-              {deletePreviewRows.length>0&&<div className="form-panel"><Field label="Rubuta DELETE domin tabbatarwa"><input value={deleteConfirmWord} onChange={e=>setDeleteConfirmWord(e.target.value)} autoComplete="off" placeholder="DELETE"/></Field><button type="button" className="deletion-danger-btn" onClick={deleteSelectedScores} disabled={deleteBusy||deleteConfirmWord.trim()!=='DELETE'}>{deleteBusy?'Deleting…':'Permanently delete selected scores'} <Trash2 size={16}/></button><p className="form-hint">Wannan aiki na dindindin ne. Ana adana cikakken audit history a database.</p></div>}
+              {deletePreviewRows.length>0&&<div className="form-panel"><Field label="Type DELETE to confirm"><input value={deleteConfirmWord} onChange={e=>setDeleteConfirmWord(e.target.value)} autoComplete="off" placeholder="DELETE"/></Field><button type="button" className="deletion-danger-btn" onClick={deleteSelectedScores} disabled={deleteBusy||deleteConfirmWord.trim()!=='DELETE'}>{deleteBusy?'Deleting…':'Permanently delete selected scores'} <Trash2 size={16}/></button><p className="form-hint">This action is permanent. A complete audit history is stored in the database.</p></div>}
             </div>}
             <div className="panel table-panel">
               <div className="panel-heading"><div><span className="eyebrow">AUDIT LOG</span><h3>Deletion history</h3><p>Tarihin scores da aka goge.</p></div><button type="button" className="primary-btn" onClick={loadScoreDeletionHistory} disabled={deleteHistoryLoading}>{deleteHistoryLoading?'Loading…':'Load history'} <RotateCcw size={15}/></button></div>
               <Field label="Search student / admission number"><input value={deleteHistorySearch} onChange={e=>setDeleteHistorySearch(e.target.value)} placeholder="Rubuta sunan ɗalibi ko admission number"/></Field>
               <button type="button" className="quiet-btn" onClick={loadScoreDeletionHistory} disabled={deleteHistoryLoading}>Search history</button>
               {deleteHistory.length>0&&<div className="table-wrap"><table><thead><tr><th>Date</th><th>Student</th><th>Admission No.</th><th>Class</th><th>Subject</th><th>Session</th><th>Term</th><th>Total</th><th>Deleted By</th><th>Role</th><th>Published</th></tr></thead><tbody>{deleteHistory.map((r,i)=><tr key={r.id||i}><td>{r.deleted_at?new Date(r.deleted_at).toLocaleString():'—'}</td><td>{r.student_name}</td><td>{r.admission_no}</td><td>{r.class_name}</td><td>{r.subject}</td><td>{r.session}</td><td>{r.term}</td><td>{r.total}</td><td>{r.deleted_by_name}</td><td>{r.deleted_role}</td><td>{r.published?'YES':'NO'}</td></tr>)}</tbody></table></div>}
-              {deleteHistory.length===0&&!deleteHistoryLoading&&<p className="form-hint">Danna Load history domin ganin tarihin gogewa.</p>}
+              {deleteHistory.length===0&&!deleteHistoryLoading&&<p className="form-hint">Select Load History to view the deletion history.</p>}
             </div>
           </section>
         )}
@@ -3877,7 +3877,7 @@ if (passwordRecovery) {
                   ))}
                 </div>
               }
-              <p className="form-hint" style={{ marginTop: 16 }}>An individual OFF setting blocks only that parent's attendance, published-result and test emails. Their in-app Parent Portal notifications remain available.</p>
+              <p className="form-hint" style={{ marginTop: 16 }}>An individual OFF setting blocks only that parent's attendance, published-result, and test emails. Their in-app Parent Portal notifications remain available.</p>
             </div>
           </section>
         )}
