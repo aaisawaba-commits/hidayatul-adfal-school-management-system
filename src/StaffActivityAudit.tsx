@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Download, RefreshCw, Search } from 'lucide-react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight, Download, RefreshCw, Search } from 'lucide-react';
 import { supabase } from './supabase';
 import { exportRowsCsv, printRowsPdf, type ExportColumn } from './exportUtils';
 
@@ -17,14 +17,21 @@ type ActivityRow = {
 };
 
 const label = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, char => char.toUpperCase());
+const dateTime = (value: string) => new Date(value).toLocaleString('en-NG', { timeZone: 'Africa/Lagos' });
 
 export default function StaffActivityAudit() {
   const [rows, setRows] = useState<ActivityRow[]>([]);
   const [search, setSearch] = useState('');
+  const [staffFilter, setStaffFilter] = useState('');
+  const [actionFilter, setActionFilter] = useState('');
+  const [classFilter, setClassFilter] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [page, setPage] = useState(1);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const pageSize = 50;
 
   const load = async () => {
     setLoading(true);
@@ -53,16 +60,33 @@ export default function StaffActivityAudit() {
 
   useEffect(() => { void load(); }, []);
 
+  const staffOptions = useMemo(() => [...new Set(rows.map(row => row.actor_name || 'Unknown staff'))].sort(), [rows]);
+  const actionOptions = useMemo(() => [...new Set(rows.map(row => row.action))].sort(), [rows]);
+  const classOptions = useMemo(() => [...new Set(rows.map(row => row.class_name).filter(Boolean) as string[])].sort(), [rows]);
+
   const filtered = useMemo(() => rows.filter(row => {
     const day = row.created_at.slice(0, 10);
     if (fromDate && day < fromDate) return false;
     if (toDate && day > toDate) return false;
+    if (staffFilter && row.actor_name !== staffFilter) return false;
+    if (actionFilter && row.action !== actionFilter) return false;
+    if (classFilter && row.class_name !== classFilter) return false;
     const haystack = [row.actor_name, row.action, row.entity_type, row.class_name, row.section, row.details?.subject, row.details?.session, row.details?.term, row.entity_id, ...(row.details?.changed_fields || [])].join(' ').toLowerCase();
     return !search.trim() || haystack.includes(search.trim().toLowerCase());
-  }), [rows, search, fromDate, toDate]);
+  }), [rows, search, fromDate, toDate, staffFilter, actionFilter, classFilter]);
+
+  useEffect(() => { setPage(1); }, [search, fromDate, toDate, staffFilter, actionFilter, classFilter]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const pageRows = filtered.slice((page - 1) * pageSize, page * pageSize);
+
+  const clearFilters = () => {
+    setSearch(''); setStaffFilter(''); setActionFilter(''); setClassFilter('');
+    setFromDate(''); setToDate(''); setExpandedId(null);
+  };
 
   const columns: ExportColumn[] = [
-    { label: 'Date', value: row => row.created_at },
+    { label: 'Date & Time', value: row => dateTime(row.created_at) },
     { label: 'Staff Name', value: row => row.actor_name || 'Unknown staff' },
     { label: 'Action', value: row => label(row.action) },
     { label: 'Record Type', value: row => label(row.entity_type) },
@@ -75,7 +99,7 @@ export default function StaffActivityAudit() {
     <section className="page-content">
       <div className="section-intro">
         <div><span className="eyebrow">SCHOOL ACCOUNTABILITY</span><h2>Staff Activity Audit Log</h2><p>Review important changes made to school records by staff members.</p></div>
-        <span className="count-pill">{filtered.length} ACTIVITY RECORDS</span>
+        <span className="count-pill">{filtered.length} MATCHING RECORDS</span>
       </div>
       {error && <div className="error-box">{error}</div>}
       <div className="panel form-panel">
@@ -85,21 +109,34 @@ export default function StaffActivityAudit() {
         </div>
         <div className="fees-grid">
           <label>Search staff or activity<div className="search-field"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Staff, action, class, subject or session"/></div></label>
+          <label>Staff member<select value={staffFilter} onChange={event => setStaffFilter(event.target.value)}><option value="">All staff</option>{staffOptions.map(name => <option key={name} value={name}>{name}</option>)}</select></label>
+          <label>Activity type<select value={actionFilter} onChange={event => setActionFilter(event.target.value)}><option value="">All activities</option>{actionOptions.map(action => <option key={action} value={action}>{label(action)}</option>)}</select></label>
+          <label>Class<select value={classFilter} onChange={event => setClassFilter(event.target.value)}><option value="">All classes</option>{classOptions.map(name => <option key={name} value={name}>{name}</option>)}</select></label>
           <label>From date<input type="date" value={fromDate} onChange={event => setFromDate(event.target.value)}/></label>
           <label>To date<input type="date" min={fromDate || undefined} value={toDate} onChange={event => setToDate(event.target.value)}/></label>
         </div>
         <div className="panel-actions" style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:14}}>
+          <button type="button" className="quiet-btn" onClick={clearFilters}>Clear filters</button>
           <button type="button" className="quiet-btn" onClick={() => exportRowsCsv('Staff Activity Audit','staff-activity-audit',filtered,columns)} disabled={!filtered.length}><Download size={15}/>Export Excel</button>
           <button type="button" className="quiet-btn" onClick={() => printRowsPdf('Staff Activity Audit',filtered,columns,'Hidayatul Adfal Group of School')} disabled={!filtered.length}>Print / Save PDF</button>
         </div>
         <div className="table-wrap" style={{marginTop:14}}>
-          <table><thead><tr><th>Date & Time</th><th>Staff Name</th><th>Action</th><th>Record</th><th>Class</th><th>Details</th></tr></thead>
-            <tbody>{filtered.map(row => <tr key={row.id}>
-              <td>{new Date(row.created_at).toLocaleString('en-NG',{timeZone:'Africa/Lagos'})}</td>
+          <table><thead><tr><th>Date & Time</th><th>Staff Name</th><th>Action</th><th>Record</th><th>Class</th><th>Details</th><th>More</th></tr></thead>
+            <tbody>{pageRows.map(row => <Fragment key={row.id}><tr>
+              <td>{dateTime(row.created_at)}</td>
               <td>{row.actor_name}</td><td>{label(row.action)}</td><td>{label(row.entity_type)}</td><td>{row.class_name || '—'}</td>
               <td>{[row.details?.subject,row.details?.session,row.details?.term,(row.details?.changed_fields || []).join(', ')].filter(Boolean).join(' · ') || 'Record change'}</td>
-            </tr>)}{!filtered.length && <tr><td colSpan={6}>{loading ? 'Loading activity history…' : 'No activity records match this search.'}</td></tr>}</tbody>
+              <td><button type="button" className="quiet-btn" onClick={() => setExpandedId(expandedId === row.id ? null : row.id)}>{expandedId === row.id ? 'Hide' : 'View'}</button></td>
+            </tr>{expandedId === row.id && <tr key={row.id + '-details'}><td colSpan={7}><strong>Activity details</strong><pre style={{whiteSpace:'pre-wrap',margin:'8px 0',fontSize:12}}>{JSON.stringify({record_id:row.entity_id,section:row.section,...row.details}, null, 2)}</pre></td></tr>}</Fragment>)}{!pageRows.length && <tr><td colSpan={7}>{loading ? 'Loading activity history…' : 'No activity records match these filters.'}</td></tr>}</tbody>
           </table>
+        </div>
+        <div className="panel-actions" style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,marginTop:14}}>
+          <span className="muted-text">Showing {filtered.length ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, filtered.length)} of {filtered.length} records · 50 per page</span>
+          <div style={{display:'flex',gap:8}}>
+            <button type="button" className="quiet-btn" onClick={() => {setPage(value => Math.max(1, value - 1));setExpandedId(null);}} disabled={page <= 1}><ChevronLeft size={15}/>Previous</button>
+            <span style={{alignSelf:'center'}}>Page {page} of {pageCount}</span>
+            <button type="button" className="quiet-btn" onClick={() => {setPage(value => Math.min(pageCount, value + 1));setExpandedId(null);}} disabled={page >= pageCount}><ChevronRight size={15}/>Next</button>
+          </div>
         </div>
       </div>
     </section>
