@@ -15,6 +15,7 @@ export function exportRowsCsv(title: string, filename: string, rows: any[], colu
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
   const link = document.createElement('a');
   link.href = url;
+  link.title = title;
   link.download = filename + '-' + new Date().toISOString().slice(0, 10) + '.csv';
   document.body.appendChild(link);
   link.click();
