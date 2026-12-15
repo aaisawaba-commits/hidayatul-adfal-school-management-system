@@ -257,6 +257,7 @@ function App() {
   const [deleteHistory, setDeleteHistory] = useState<any[]>([]);
   const [deleteHistorySearch, setDeleteHistorySearch] = useState('');
   const [deleteHistoryLoading, setDeleteHistoryLoading] = useState(false);
+  const [deleteHistoryExporting, setDeleteHistoryExporting] = useState(false);
   const [deleteHistoryPage, setDeleteHistoryPage] = useState(0);
   const [deleteHistoryTotal, setDeleteHistoryTotal] = useState(0);
   const [deletePreviewReady, setDeletePreviewReady] = useState(false);
@@ -1738,6 +1739,86 @@ if (passwordRecovery) {
       setDeleteHistoryTotal(Number(rows[0]?.total_count || 0));
       setDeleteHistoryPage(requestedPage);
     } catch (err) { fail(err); } finally { setDeleteHistoryLoading(false); }
+  };
+
+  const exportScoreDeletionHistory = async (format: 'csv' | 'pdf') => {
+    const popup = format === 'pdf' ? window.open('', '_blank') : null;
+    if (format === 'pdf' && !popup) {
+      fail(new Error('Please allow pop-ups to print or save the PDF.'));
+      return;
+    }
+    setDeleteHistoryExporting(true);
+    setErrorText('');
+    try {
+      const search = deleteHistorySearch.trim() || null;
+      const allRows: any[] = [];
+      let total = 0;
+      let offset = 0;
+      do {
+        const { data, error } = await supabase.rpc('school_get_score_deletion_history_page', {
+          p_search: search,
+          p_class_name: null,
+          p_subject: null,
+          p_session: null,
+          p_term: null,
+          p_limit: 100,
+          p_offset: offset,
+        });
+        if (error) throw error;
+        const rows = data || [];
+        if (offset === 0) total = Number(rows[0]?.total_count || 0);
+        allRows.push(...rows);
+        offset += rows.length;
+        if (!rows.length) break;
+      } while (offset < total);
+
+      if (!allRows.length) throw new Error('There are no matching deletion records to export.');
+      const columns = [
+        ['Date', 'deleted_at'], ['Student', 'student_name'], ['Admission No.', 'admission_no'],
+        ['Class', 'class_name'], ['Subject', 'subject'], ['Session', 'session'], ['Term', 'term'],
+        ['CA1', 'ca1'], ['CA2', 'ca2'], ['Exam', 'exam'], ['Total', 'total'],
+        ['Deleted By', 'deleted_by_name'], ['Role', 'deleted_role'], ['Published', 'published'],
+        ['Batch ID', 'batch_id'], ['Record ID', 'id'],
+      ];
+      const cell = (value: unknown) => {
+        const raw = value == null ? '' : value instanceof Date ? value.toISOString() : String(value);
+        return '"' + raw.replace(/"/g, '""') + '"';
+      };
+      if (format === 'csv') {
+        const csv = '\uFEFF' + [columns.map(([label]) => cell(label)).join(','), ...allRows.map(row =>
+          columns.map(([, key]) => cell(key === 'deleted_at' && row[key] ? new Date(row[key]).toLocaleString() : row[key])).join(',')
+        )].join('\r\n');
+        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'score-deletion-history-' + new Date().toISOString().slice(0, 10) + '.csv';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        flash('Exported ' + allRows.length + ' deletion record(s). Open the CSV file in Excel.');
+      } else if (popup) {
+        const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+        }[char] || char));
+        const heading = columns.map(([label]) => '<th>' + escapeHtml(label) + '</th>').join('');
+        const body = allRows.map(row => '<tr>' + columns.map(([label, key]) => {
+          const value = key === 'deleted_at' && row[key] ? new Date(row[key]).toLocaleString() : row[key];
+          return '<td>' + escapeHtml(value == null ? '' : value) + '</td>';
+        }).join('') + '</tr>').join('');
+        popup.document.open();
+        popup.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Score Deletion History</title><style>body{font:11px Arial,sans-serif;color:#111;padding:18px}h1{font-size:18px}p{font-size:11px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:5px;text-align:left;overflow-wrap:anywhere}th{background:#eee}thead{display:table-header-group}tr{break-inside:avoid}@page{size:landscape;margin:10mm}@media print{body{padding:0}}</style></head><body><h1>HIDAYATUL ADFAL GROUP OF SCHOOL</h1><h2>Score Deletion History</h2><p>Search: ' + escapeHtml(search || 'All records') + ' · Records: ' + allRows.length + ' · Generated: ' + escapeHtml(new Date().toLocaleString()) + '</p><table><thead><tr>' + heading + '</tr></thead><tbody>' + body + '</tbody></table></body></html>');
+        popup.document.close();
+        popup.focus();
+        popup.onload = () => popup.print();
+        flash('PDF print view is ready. Choose Save as PDF in the print options.');
+      }
+    } catch (err) {
+      if (popup && !popup.closed) popup.close();
+      fail(err);
+    } finally {
+      setDeleteHistoryExporting(false);
+    }
   };
 
   const loadTeam = async () => {
@@ -3623,6 +3704,15 @@ if (passwordRecovery) {
               <div className="panel-heading"><div><span className="eyebrow">AUDIT LOG</span><h3>Deletion history</h3><p>Review all deleted score records across classes, sessions and terms.</p></div><button type="button" className="primary-btn" onClick={loadScoreDeletionHistory} disabled={deleteHistoryLoading}>{deleteHistoryLoading?'Loading…':'Load history'} <RotateCcw size={15}/></button></div>
               <Field label="Search all deletion records"><input value={deleteHistorySearch} onChange={e=>setDeleteHistorySearch(e.target.value)} placeholder="Search student, admission no., class, subject, session, term or staff role/name"/></Field>
               <button type="button" className="quiet-btn" onClick={() => loadScoreDeletionHistory(0)} disabled={deleteHistoryLoading}>Search history</button>
+              <div className="action-row" style={{display:'flex',gap:10,flexWrap:'wrap',marginTop:12}}>
+                <button type="button" className="quiet-btn" onClick={() => exportScoreDeletionHistory('csv')} disabled={deleteHistoryExporting || deleteHistoryLoading || deleteHistoryTotal===0}>
+                  <FileSpreadsheet size={15}/> {deleteHistoryExporting ? 'Preparing export…' : 'Export Excel (CSV)'}
+                </button>
+                <button type="button" className="quiet-btn" onClick={() => exportScoreDeletionHistory('pdf')} disabled={deleteHistoryExporting || deleteHistoryLoading || deleteHistoryTotal===0}>
+                  <Download size={15}/> Print / Save PDF
+                </button>
+              </div>
+              <p className="form-hint">Exports include every record matching the current search, not only the records on the visible page.</p>
               {deleteHistoryTotal>0&&<p className="form-hint">Found {deleteHistoryTotal} matching record(s). Showing page {deleteHistoryPage + 1} of {Math.ceil(deleteHistoryTotal / 50)}.</p>}
               {deleteHistory.length>0&&<div className="table-wrap"><table><thead><tr><th>Date</th><th>Student</th><th>Admission No.</th><th>Class</th><th>Subject</th><th>Session</th><th>Term</th><th>Total</th><th>Deleted By</th><th>Role</th><th>Published</th></tr></thead><tbody>{deleteHistory.map((r,i)=><tr key={r.id||i}><td>{r.deleted_at?new Date(r.deleted_at).toLocaleString():'—'}</td><td>{r.student_name}</td><td>{r.admission_no}</td><td>{r.class_name}</td><td>{r.subject}</td><td>{r.session}</td><td>{r.term}</td><td>{r.total}</td><td>{r.deleted_by_name}</td><td>{r.deleted_role}</td><td>{r.published?'YES':'NO'}</td></tr>)}</tbody></table></div>}
               {deleteHistory.length===0&&!deleteHistoryLoading&&<p className="form-hint">No deletion records found. Select Load history or change your search.</p>}
