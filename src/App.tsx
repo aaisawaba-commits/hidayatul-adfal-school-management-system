@@ -1103,7 +1103,9 @@ if (passwordRecovery) {
     };
   }, [students, archivedStudents, classList, role]);
   const studentRegistrationTrend = useMemo(() => {
-    const allStudents = [...students, ...archivedStudents];
+    const allStudents = [...students, ...archivedStudents].filter(student =>
+      !admissionOfficerRoles.includes(role || '') || admissionSectionForClassName(student.className) === admissionSectionForRole(role)
+    );
     const byYear = new Map<string, { total: number; active: number; archived: number }>();
     allStudents.forEach(student => {
       const date = student.createdAt ? new Date(student.createdAt) : null;
@@ -1116,7 +1118,7 @@ if (passwordRecovery) {
       byYear.set(year, current);
     });
     return [...byYear.entries()].sort((a, b) => Number(a[0]) - Number(b[0])).map(([year, counts]) => ({ year, ...counts }));
-  }, [students, archivedStudents]);
+  }, [students, archivedStudents, role]);
   const filteredStudents = useMemo(
     () =>
       (showArchivedStudents ? archivedStudents : students).filter(s =>
