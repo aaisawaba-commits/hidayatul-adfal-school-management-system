@@ -614,7 +614,7 @@ function App() {
         if (backup?.format !== 'hidayatul-adfal-pending-offline-backup' || backup?.version !== 1 || !Array.isArray(backup.pendingWrites)) {
           throw new Error('This is not a valid Hidayatul Adfal offline backup.');
         }
-        if (!window.confirm('Restore ' + backup.pendingWrites.length + ' records to this account's sync queue. Continue?')) return;
+        if (!window.confirm("Restore " + backup.pendingWrites.length + " records to this account's sync queue. Continue?")) return;
         const restored = await restoreOfflineWrites(user.userId, backup.pendingWrites);
         const remaining = await countOfflineWrites(user.userId);
         setPendingOfflineWrites(remaining);
