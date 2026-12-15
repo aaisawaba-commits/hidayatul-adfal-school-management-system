@@ -136,7 +136,7 @@ Deno.serve(async (req) => {
         email: correctedEmail, role: request.assigned_role, token_hash: tokenHash, created_by: authData.user.id,
       }).select("id").single();
       if (inviteError || !invite) return reply({ error: "The corrected invitation could not be prepared. Please try again." }, 500);
-      const appUrl = (Deno.env.get("APP_URL") || "https://aaisawaba-commits.github.io/hidayatul-adfal-school-management-system/").replace(/\\/$/, "");
+      const appUrl = (Deno.env.get("APP_URL") || "https://aaisawaba-commits.github.io/hidayatul-adfal-school-management-system/").replace(/\/$/, "");
       const redirectTo = appUrl + "/?invite_code=" + encodeURIComponent(inviteCode);
       const { data: sent, error: sendError } = await admin.auth.admin.inviteUserByEmail(correctedEmail, {
         data: { full_name: request.full_name, invite_code: inviteCode }, redirectTo,
