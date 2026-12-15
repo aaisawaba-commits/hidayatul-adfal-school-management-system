@@ -1722,7 +1722,7 @@ if (passwordRecovery) {
     setErrorText('');
     try {
       const { data, error } = await supabase.rpc('school_get_score_deletion_history', {
-        p_search: deleteHistorySearch.trim() || null,
+        p_search: null,
         p_class_name: null,
         p_subject: null,
         p_session: null,
@@ -1730,7 +1730,12 @@ if (passwordRecovery) {
         p_limit: 500,
       });
       if (error) throw error;
-      setDeleteHistory(data || []);
+      const query = deleteHistorySearch.trim().toLowerCase();
+      const rows = data || [];
+      setDeleteHistory(query ? rows.filter((row: Record<string, unknown>) =>
+        ['student_name', 'admission_no', 'subject', 'deleted_by_name', 'deleted_role', 'class_name', 'session', 'term']
+          .some((key) => String(row[key] ?? '').toLowerCase().includes(query))
+      ) : rows);
     } catch (err) { fail(err); } finally { setDeleteHistoryLoading(false); }
   };
 
