@@ -2852,7 +2852,7 @@ if (passwordRecovery) {
               <div>
                 <span className="eyebrow">ADMISSIONS & RECORDS</span>
                 <h2>Student register</h2>
-                <p>Keep every learner’s details accurate and up to date. Archived records remain محفوظ for future reference.</p>
+                <p>Keep every learner’s details accurate and up to date. Archived records are preserved for future reference.</p>
               </div>
               <span className="count-pill">{showArchivedStudents ? archivedStudents.length + ' ARCHIVED' : students.length + ' ACTIVE STUDENTS'}</span>
             </div>
