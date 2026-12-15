@@ -113,7 +113,7 @@ export const requestPersistentOfflineStorage = async (): Promise<boolean | null>
 
 
 export const restoreOfflineWrites = async (userId: string, value: unknown): Promise<number> => {
-  if (!Array.isArray(value)) throw new Error('Backup file din bai dauke da jerin bayanan da suka dace ba.');
+  if (!Array.isArray(value)) throw new Error('The backup file does not contain a valid list of records.');
   const valid = value.filter((item): item is OfflineWrite => {
     if (!item || typeof item !== 'object') return false;
     const write = item as Partial<OfflineWrite>;
@@ -123,7 +123,7 @@ export const restoreOfflineWrites = async (userId: string, value: unknown): Prom
       Boolean(write.body) && typeof write.body === 'object' && !Array.isArray(write.body) &&
       Number.isFinite(write.createdAt);
   });
-  if (valid.length !== value.length) throw new Error('Wasu bayanan backup din ba su da ingantaccen tsari. Ba a shigar da komai ba.');
+  if (valid.length !== value.length) throw new Error('Some backup records are invalid. Nothing was imported.');
   for (const write of valid) {
     await enqueueOfflineWrite({ ...write, userId });
   }
