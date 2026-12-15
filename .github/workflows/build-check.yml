@@ -11,6 +11,7 @@ on:
       - feature/offline-results-sync
       - feature/parent-improvements-fee-reports-contact-numbers
       - feature/public-signup-account-approvals-parent-links
+      - feature/resend-correct-staff-invitations
       - feature/complete-school-cloud-backups
       - fix/refresh-backup-v3-on-existing-day
       - fix/cloud-backup-updated-timestamp-and-description
