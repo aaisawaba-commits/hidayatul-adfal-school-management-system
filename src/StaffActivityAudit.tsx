@@ -16,7 +16,7 @@ type ActivityRow = {
   actor_name?: string;
 };
 
-const label = (value: string) => value.replaceAll('_', ' ').replace(/\\b\\w/g, char => char.toUpperCase());
+const label = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, char => char.toUpperCase());
 const dateTime = (value: string) => new Date(value).toLocaleString('en-NG', { timeZone: 'Africa/Lagos' });
 
 export default function StaffActivityAudit() {
