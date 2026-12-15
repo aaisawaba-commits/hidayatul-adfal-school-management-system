@@ -127,7 +127,7 @@ export default function StaffActivityAudit() {
               <td>{row.actor_name}</td><td>{label(row.action)}</td><td>{label(row.entity_type)}</td><td>{row.class_name || '—'}</td>
               <td>{[row.details?.subject,row.details?.session,row.details?.term,(row.details?.changed_fields || []).join(', ')].filter(Boolean).join(' · ') || 'Record change'}</td>
               <td><button type="button" className="quiet-btn" onClick={() => setExpandedId(expandedId === row.id ? null : row.id)}>{expandedId === row.id ? 'Hide' : 'View'}</button></td>
-            </tr>{expandedId === row.id && <tr key={row.id + '-details'}><td colSpan={7}><strong>Activity details</strong><pre style={{whiteSpace:'pre-wrap',margin:'8px 0',fontSize:12}}>{JSON.stringify({record_id:row.entity_id,section:row.section,...row.details}, null, 2)}</pre></td></tr>}</>)}{!pageRows.length && <tr><td colSpan={7}>{loading ? 'Loading activity history…' : 'No activity records match these filters.'}</td></tr>}</tbody>
+            </tr>{expandedId === row.id && <tr key={row.id + '-details'}><td colSpan={7}><strong>Activity details</strong><pre style={{whiteSpace:'pre-wrap',margin:'8px 0',fontSize:12}}>{JSON.stringify({record_id:row.entity_id,section:row.section,...row.details}, null, 2)}</pre></td></tr>}</Fragment>)}{!pageRows.length && <tr><td colSpan={7}>{loading ? 'Loading activity history…' : 'No activity records match these filters.'}</td></tr>}</tbody>
           </table>
         </div>
         <div className="panel-actions" style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,marginTop:14}}>
