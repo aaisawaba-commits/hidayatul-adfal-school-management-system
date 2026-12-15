@@ -422,6 +422,8 @@ function App() {
   >([]);
   const [parentForm, setParentForm] = useState({ fullName: '', email: '', studentIds: [] as string[] });
   const [parentDashboard, setParentDashboard] = useState<any[]>([]);
+  const [parentChildSearch, setParentChildSearch] = useState('');
+  const [parentSelectedChildId, setParentSelectedChildId] = useState<string | null>(null);
   const [parentAttendanceRanges, setParentAttendanceRanges] = useState<Record<string, { from: string; to: string }>>({});
   const [parentNotifications, setParentNotifications] = useState<any[]>([]);
   const [parentTestBusy, setParentTestBusy] = useState(false);
@@ -2711,7 +2713,45 @@ if (passwordRecovery) {
             </div>
             {parentDashboard.length === 0 ? (
               <div className="panel"><p>No active student has been linked to this parent account yet. Please contact the school.</p></div>
-            ) : parentDashboard.map((child: any) => (
+            ) : (
+              <>
+                <div className="panel form-panel">
+                  <Field label="Search Children">
+                    <input
+                      value={parentChildSearch}
+                      onChange={e => setParentChildSearch(e.target.value)}
+                      placeholder="Search by child name, class or admission number"
+                    />
+                  </Field>
+                  {parentSelectedChildId ? (
+                    <button type="button" className="quiet-btn" onClick={() => { setParentSelectedChildId(null); setParentChildSearch(''); }}>
+                      Back to children
+                    </button>
+                  ) : (
+                    <div style={{ display: 'grid', gap: 8, marginTop: 12 }}>
+                      {parentDashboard.filter((child: any) => {
+                        const query = parentChildSearch.trim().toLowerCase();
+                        return !query || [child.fullName, child.className, child.admissionNo].some(value => String(value || '').toLowerCase().includes(query));
+                      }).map((child: any) => (
+                        <button
+                          type="button"
+                          key={child.id}
+                          className="parent-record-row"
+                          style={{ width: '100%', textAlign: 'left', background: 'transparent', border: '1px solid var(--border-color, #e5e7eb)', cursor: 'pointer', margin: 0 }}
+                          onClick={() => setParentSelectedChildId(child.id)}
+                        >
+                          <span><b>{child.fullName}</b><br /><small>{child.className} · {child.admissionNo}</small></span>
+                          <b>Open</b>
+                        </button>
+                      ))}
+                      {!parentDashboard.some((child: any) => {
+                        const query = parentChildSearch.trim().toLowerCase();
+                        return !query || [child.fullName, child.className, child.admissionNo].some(value => String(value || '').toLowerCase().includes(query));
+                      }) && <p className="form-hint">No children match your search.</p>}
+                    </div>
+                  )}
+                </div>
+                {parentSelectedChildId && parentDashboard.filter((child: any) => child.id === parentSelectedChildId).map((child: any) => (
               <div className="panel parent-child-card" key={child.id}>
                 <div className="panel-heading">
                   <div>
@@ -2810,7 +2850,9 @@ if (passwordRecovery) {
                   term={parentReportTerm}
                 />
               </div>
-            ))}
+                ))}
+              </>
+            )}
           </section>
         )}
         {tab === 'student-statistics' && (
