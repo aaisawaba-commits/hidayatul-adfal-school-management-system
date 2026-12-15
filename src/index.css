@@ -2863,3 +2863,31 @@ tbody tr:last-child td {
 .backup-preview-note p{margin:0;color:#75694f;font-size:11px;line-height:1.65}
 .backup-preview-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
 @media(max-width:600px){.backup-preview-backdrop{padding:8px}.backup-preview-modal{padding:17px;border-radius:15px}.backup-preview-heading h2{font-size:19px}.backup-preview-stats{grid-template-columns:1fr;gap:7px}.backup-preview-stats>div{display:flex;align-items:center;justify-content:space-between;padding:10px 12px}.backup-preview-stats b{margin:0;font-size:18px}.backup-preview-table{font-size:10px}.backup-preview-table th,.backup-preview-table td{padding:9px 8px}.backup-preview-actions{flex-direction:column-reverse}.backup-preview-actions button{width:100%;justify-content:center}}
+
+
+/* Keep Parent Portal attendance date filters inside each child card */
+.parent-child-card {
+  min-width: 0;
+}
+.parent-child-card .report-controls {
+  width: 100%;
+  max-width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.parent-child-card .report-controls .field {
+  min-width: 0;
+  width: 100%;
+}
+.parent-child-card .report-controls .field input {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .parent-child-card .report-controls {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}
