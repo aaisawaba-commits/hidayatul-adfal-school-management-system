@@ -257,6 +257,8 @@ function App() {
   const [deleteHistory, setDeleteHistory] = useState<any[]>([]);
   const [deleteHistorySearch, setDeleteHistorySearch] = useState('');
   const [deleteHistoryLoading, setDeleteHistoryLoading] = useState(false);
+  const [deleteHistoryPage, setDeleteHistoryPage] = useState(0);
+  const [deleteHistoryTotal, setDeleteHistoryTotal] = useState(0);
   const [deletePreviewReady, setDeletePreviewReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -1717,25 +1719,24 @@ if (passwordRecovery) {
     } catch (err) { fail(err); } finally { setDeleteBusy(false); }
   };
 
-  const loadScoreDeletionHistory = async () => {
+  const loadScoreDeletionHistory = async (requestedPage = deleteHistoryPage) => {
     setDeleteHistoryLoading(true);
     setErrorText('');
     try {
-      const { data, error } = await supabase.rpc('school_get_score_deletion_history', {
-        p_search: null,
+      const { data, error } = await supabase.rpc('school_get_score_deletion_history_page', {
+        p_search: deleteHistorySearch.trim() || null,
         p_class_name: null,
         p_subject: null,
         p_session: null,
         p_term: null,
-        p_limit: 500,
+        p_limit: 50,
+        p_offset: requestedPage * 50,
       });
       if (error) throw error;
-      const query = deleteHistorySearch.trim().toLowerCase();
       const rows = data || [];
-      setDeleteHistory(query ? rows.filter((row: Record<string, unknown>) =>
-        ['student_name', 'admission_no', 'subject', 'deleted_by_name', 'deleted_role', 'class_name', 'session', 'term']
-          .some((key) => String(row[key] ?? '').toLowerCase().includes(query))
-      ) : rows);
+      setDeleteHistory(rows);
+      setDeleteHistoryTotal(Number(rows[0]?.total_count || 0));
+      setDeleteHistoryPage(requestedPage);
     } catch (err) { fail(err); } finally { setDeleteHistoryLoading(false); }
   };
 
@@ -3620,10 +3621,15 @@ if (passwordRecovery) {
             </div>}
             <div className="panel table-panel">
               <div className="panel-heading"><div><span className="eyebrow">AUDIT LOG</span><h3>Deletion history</h3><p>Review all deleted score records across classes, sessions and terms.</p></div><button type="button" className="primary-btn" onClick={loadScoreDeletionHistory} disabled={deleteHistoryLoading}>{deleteHistoryLoading?'Loading…':'Load history'} <RotateCcw size={15}/></button></div>
-              <Field label="Search student, admission number, subject or deleted by"><input value={deleteHistorySearch} onChange={e=>setDeleteHistorySearch(e.target.value)} placeholder="Search by student, admission number, subject or staff name"/></Field>
-              <button type="button" className="quiet-btn" onClick={loadScoreDeletionHistory} disabled={deleteHistoryLoading}>Search history</button>
+              <Field label="Search all deletion records"><input value={deleteHistorySearch} onChange={e=>setDeleteHistorySearch(e.target.value)} placeholder="Search student, admission no., class, subject, session, term or staff role/name"/></Field>
+              <button type="button" className="quiet-btn" onClick={() => loadScoreDeletionHistory(0)} disabled={deleteHistoryLoading}>Search history</button>
+              {deleteHistoryTotal>0&&<p className="form-hint">Found {deleteHistoryTotal} matching record(s). Showing page {deleteHistoryPage + 1} of {Math.ceil(deleteHistoryTotal / 50)}.</p>}
               {deleteHistory.length>0&&<div className="table-wrap"><table><thead><tr><th>Date</th><th>Student</th><th>Admission No.</th><th>Class</th><th>Subject</th><th>Session</th><th>Term</th><th>Total</th><th>Deleted By</th><th>Role</th><th>Published</th></tr></thead><tbody>{deleteHistory.map((r,i)=><tr key={r.id||i}><td>{r.deleted_at?new Date(r.deleted_at).toLocaleString():'—'}</td><td>{r.student_name}</td><td>{r.admission_no}</td><td>{r.class_name}</td><td>{r.subject}</td><td>{r.session}</td><td>{r.term}</td><td>{r.total}</td><td>{r.deleted_by_name}</td><td>{r.deleted_role}</td><td>{r.published?'YES':'NO'}</td></tr>)}</tbody></table></div>}
-              {deleteHistory.length===0&&!deleteHistoryLoading&&<p className="form-hint">Select Load History to view all deletion records.</p>}
+              {deleteHistory.length===0&&!deleteHistoryLoading&&<p className="form-hint">No deletion records found. Select Load history or change your search.</p>}
+              {deleteHistoryTotal>50&&<div className="action-row" style={{display:'flex',gap:10,alignItems:'center',marginTop:14}}>
+                <button type="button" className="quiet-btn" onClick={() => loadScoreDeletionHistory(Math.max(0,deleteHistoryPage-1))} disabled={deleteHistoryLoading||deleteHistoryPage===0}>Previous</button>
+                <button type="button" className="quiet-btn" onClick={() => loadScoreDeletionHistory(deleteHistoryPage+1)} disabled={deleteHistoryLoading||(deleteHistoryPage+1)*50>=deleteHistoryTotal}>Next</button>
+              </div>}
             </div>
           </section>
         )}
