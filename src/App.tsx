@@ -1723,11 +1723,11 @@ if (passwordRecovery) {
     try {
       const { data, error } = await supabase.rpc('school_get_score_deletion_history', {
         p_search: deleteHistorySearch.trim() || null,
-        p_class_name: deleteSelection.className || null,
+        p_class_name: null,
         p_subject: null,
-        p_session: deleteSelection.session || null,
-        p_term: deleteSelection.term || null,
-        p_limit: 200,
+        p_session: null,
+        p_term: null,
+        p_limit: 500,
       });
       if (error) throw error;
       setDeleteHistory(data || []);
@@ -3614,11 +3614,11 @@ if (passwordRecovery) {
               {deletePreviewRows.length>0&&<div className="form-panel"><Field label="Type DELETE to confirm"><input value={deleteConfirmWord} onChange={e=>setDeleteConfirmWord(e.target.value)} autoComplete="off" placeholder="DELETE"/></Field><button type="button" className="deletion-danger-btn" onClick={deleteSelectedScores} disabled={deleteBusy||deleteConfirmWord.trim()!=='DELETE'}>{deleteBusy?'Deleting…':'Permanently delete selected scores'} <Trash2 size={16}/></button><p className="form-hint">This action is permanent. A complete audit history is stored in the database.</p></div>}
             </div>}
             <div className="panel table-panel">
-              <div className="panel-heading"><div><span className="eyebrow">AUDIT LOG</span><h3>Deletion history</h3><p>Tarihin scores da aka goge.</p></div><button type="button" className="primary-btn" onClick={loadScoreDeletionHistory} disabled={deleteHistoryLoading}>{deleteHistoryLoading?'Loading…':'Load history'} <RotateCcw size={15}/></button></div>
-              <Field label="Search student / admission number"><input value={deleteHistorySearch} onChange={e=>setDeleteHistorySearch(e.target.value)} placeholder="Rubuta sunan ɗalibi ko admission number"/></Field>
+              <div className="panel-heading"><div><span className="eyebrow">AUDIT LOG</span><h3>Deletion history</h3><p>Review all deleted score records across classes, sessions and terms.</p></div><button type="button" className="primary-btn" onClick={loadScoreDeletionHistory} disabled={deleteHistoryLoading}>{deleteHistoryLoading?'Loading…':'Load history'} <RotateCcw size={15}/></button></div>
+              <Field label="Search student / admission number"><input value={deleteHistorySearch} onChange={e=>setDeleteHistorySearch(e.target.value)} placeholder="Enter student name or admission number"/></Field>
               <button type="button" className="quiet-btn" onClick={loadScoreDeletionHistory} disabled={deleteHistoryLoading}>Search history</button>
               {deleteHistory.length>0&&<div className="table-wrap"><table><thead><tr><th>Date</th><th>Student</th><th>Admission No.</th><th>Class</th><th>Subject</th><th>Session</th><th>Term</th><th>Total</th><th>Deleted By</th><th>Role</th><th>Published</th></tr></thead><tbody>{deleteHistory.map((r,i)=><tr key={r.id||i}><td>{r.deleted_at?new Date(r.deleted_at).toLocaleString():'—'}</td><td>{r.student_name}</td><td>{r.admission_no}</td><td>{r.class_name}</td><td>{r.subject}</td><td>{r.session}</td><td>{r.term}</td><td>{r.total}</td><td>{r.deleted_by_name}</td><td>{r.deleted_role}</td><td>{r.published?'YES':'NO'}</td></tr>)}</tbody></table></div>}
-              {deleteHistory.length===0&&!deleteHistoryLoading&&<p className="form-hint">Select Load History to view the deletion history.</p>}
+              {deleteHistory.length===0&&!deleteHistoryLoading&&<p className="form-hint">Select Load History to view all deletion records.</p>}
             </div>
           </section>
         )}
