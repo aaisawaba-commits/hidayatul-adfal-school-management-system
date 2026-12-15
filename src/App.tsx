@@ -618,7 +618,7 @@ function App() {
         const restored = await restoreOfflineWrites(user.userId, backup.pendingWrites);
         const remaining = await countOfflineWrites(user.userId);
         setPendingOfflineWrites(remaining);
-        flash('Restored ' + restored + ' bayanai records to the sync queue. Select Sync Now when you are online.');
+        flash('Restored ' + restored + ' records to the sync queue. Select Sync Now when you are online.');
       } catch (err) { fail(err); }
     };
     picker.click();
@@ -2228,14 +2228,14 @@ if (passwordRecovery) {
               title={!isOnline ? 'Connect to the internet before syncing' : pendingOfflineWrites === 0 ? 'There are no pending changes to sync' : 'Sync offline changes to the server'}
             >
               <RotateCcw size={15} className={syncingOffline ? 'sync-spinning' : ''} />
-              {syncingOffline ? 'Ana sync...' : 'Sync Now'}
+              {syncingOffline ? 'Syncing...' : 'Sync Now'}
               {pendingOfflineWrites > 0 ? <span>{pendingOfflineWrites}</span> : null}
             </button>
             <div
               className={`sync-status-chip ${!isOnline ? 'is-offline' : syncingOffline ? 'is-syncing' : pendingOfflineWrites > 0 ? 'has-pending' : 'is-synced'}`}
               role="status"
               aria-live="polite"
-              title={!isOnline ? 'Connect to the internet to sync pending changes' : syncingOffline ? 'Syncing changes to the server' : pendingOfflineWrites > 0 ? 'Changes not yet synced to the server: ' + pendingOfflineBreakdown : 'Babu bayanan da suke jiran Sync'}
+              title={!isOnline ? 'Connect to the internet to sync pending changes' : syncingOffline ? 'Syncing changes to the server' : pendingOfflineWrites > 0 ? 'Changes not yet synced to the server: ' + pendingOfflineBreakdown : 'No changes are pending sync'}
             >
               <span className={`connection-dot ${!isOnline ? 'offline' : 'online'}`} />
               {!isOnline
@@ -3596,13 +3596,13 @@ if (passwordRecovery) {
               <span className="count-pill">AUTHORIZED ROLES ONLY</span>
             </div>
             <div className="panel form-panel">
-              <div className="panel-heading"><div><span className="eyebrow">STEP 1 · SELECT</span><h3>Zaɓi score records</h3></div><Trash2 /></div>
+              <div className="panel-heading"><div><span className="eyebrow">STEP 1 · SELECT</span><h3>Select score records</h3></div><Trash2 /></div>
               <div className="deletion-grid">
-                <Field label="Academic session"><select value={deleteSelection.session} onChange={e=>{setDeleteSelection({...deleteSelection,session:e.target.value,studentId:'',subject:''});setDeletePreviewRows([]);setDeletePreviewReady(false);}}><option value="">Zaɓi session</option>{[...new Set(results.map(r=>r.session).filter(Boolean))].sort().reverse().map(x=><option key={x} value={x}>{x}</option>)}</select></Field>
-                <Field label="Term"><select value={deleteSelection.term} onChange={e=>{setDeleteSelection({...deleteSelection,term:e.target.value,studentId:'',subject:''});setDeletePreviewRows([]);setDeletePreviewReady(false);}}><option value="">Zaɓi term</option>{[...new Set(results.map(r=>r.term).filter(Boolean))].sort().map(x=><option key={x} value={x}>{x}</option>)}</select></Field>
-                <Field label="Class"><select value={deleteSelection.className} onChange={e=>{setDeleteSelection({...deleteSelection,className:e.target.value,studentId:'',subject:''});setDeletePreviewRows([]);setDeletePreviewReady(false);}}><option value="">Zaɓi class</option>{[...new Set(results.filter(r=>(!deleteSelection.session||r.session===deleteSelection.session)&&(!deleteSelection.term||r.term===deleteSelection.term)).map(r=>r.className).filter(Boolean))].sort().map(x=><option key={x} value={x}>{x}</option>)}</select></Field>
-                <Field label="Student"><select value={deleteSelection.studentId} onChange={e=>{setDeleteSelection({...deleteSelection,studentId:e.target.value,subject:''});setDeletePreviewRows([]);setDeletePreviewReady(false);}} disabled={!deleteSelection.className}><option value="">Zaɓi student</option>{students.filter(s=>s.className===deleteSelection.className).map(s=><option key={s.id} value={s.id}>{s.fullName} · {s.admissionNo}</option>)}</select></Field>
-                <Field label="Subject"><select value={deleteSelection.subject} onChange={e=>{setDeleteSelection({...deleteSelection,subject:e.target.value});setDeletePreviewRows([]);setDeletePreviewReady(false);}} disabled={!deleteSelection.studentId}><option value="">Zaɓi subject</option>{[...new Set(results.filter(r=>r.studentId===deleteSelection.studentId&&r.className===deleteSelection.className&&(!deleteSelection.session||r.session===deleteSelection.session)&&(!deleteSelection.term||r.term===deleteSelection.term)).map(r=>r.subject).filter(Boolean))].sort().map(x=><option key={x} value={x}>{x}</option>)}</select></Field>
+                <Field label="Academic session"><select value={deleteSelection.session} onChange={e=>{setDeleteSelection({...deleteSelection,session:e.target.value,studentId:'',subject:''});setDeletePreviewRows([]);setDeletePreviewReady(false);}}><option value="">Select session</option>{[...new Set(results.map(r=>r.session).filter(Boolean))].sort().reverse().map(x=><option key={x} value={x}>{x}</option>)}</select></Field>
+                <Field label="Term"><select value={deleteSelection.term} onChange={e=>{setDeleteSelection({...deleteSelection,term:e.target.value,studentId:'',subject:''});setDeletePreviewRows([]);setDeletePreviewReady(false);}}><option value="">Select term</option>{[...new Set(results.map(r=>r.term).filter(Boolean))].sort().map(x=><option key={x} value={x}>{x}</option>)}</select></Field>
+                <Field label="Class"><select value={deleteSelection.className} onChange={e=>{setDeleteSelection({...deleteSelection,className:e.target.value,studentId:'',subject:''});setDeletePreviewRows([]);setDeletePreviewReady(false);}}><option value="">Select class</option>{[...new Set(results.filter(r=>(!deleteSelection.session||r.session===deleteSelection.session)&&(!deleteSelection.term||r.term===deleteSelection.term)).map(r=>r.className).filter(Boolean))].sort().map(x=><option key={x} value={x}>{x}</option>)}</select></Field>
+                <Field label="Student"><select value={deleteSelection.studentId} onChange={e=>{setDeleteSelection({...deleteSelection,studentId:e.target.value,subject:''});setDeletePreviewRows([]);setDeletePreviewReady(false);}} disabled={!deleteSelection.className}><option value="">Select student</option>{students.filter(s=>s.className===deleteSelection.className).map(s=><option key={s.id} value={s.id}>{s.fullName} · {s.admissionNo}</option>)}</select></Field>
+                <Field label="Subject"><select value={deleteSelection.subject} onChange={e=>{setDeleteSelection({...deleteSelection,subject:e.target.value});setDeletePreviewRows([]);setDeletePreviewReady(false);}} disabled={!deleteSelection.studentId}><option value="">Select subject</option>{[...new Set(results.filter(r=>r.studentId===deleteSelection.studentId&&r.className===deleteSelection.className&&(!deleteSelection.session||r.session===deleteSelection.session)&&(!deleteSelection.term||r.term===deleteSelection.term)).map(r=>r.subject).filter(Boolean))].sort().map(x=><option key={x} value={x}>{x}</option>)}</select></Field>
               </div>
               <button type="button" className="primary-btn" onClick={previewScoreDeletion} disabled={deleteBusy}>{deleteBusy?'Checking…':'Preview matching scores'} <Search size={16}/></button>
               <p className="form-hint">This uses a role-checked Supabase RPC. Records are not deleted directly from the browser.</p>
@@ -3611,7 +3611,7 @@ if (passwordRecovery) {
               <div className="panel-heading"><div><span className="eyebrow">STEP 2 · REVIEW</span><h3>Preview before deletion</h3><p>{deletePreviewRows.length} matching record(s) found.</p></div></div>
               {deletePreviewRows.some(r=>r.published===true)&&<div className="notice-banner">WARNING: A published result exists. Deleting it will remove this subject from the student's report sheet.</div>}
               {deletePreviewRows.length>0&&<div className="table-wrap"><table><thead><tr><th>Student</th><th>Class</th><th>Subject</th><th>Session</th><th>Term</th><th>CA1</th><th>CA2</th><th>Exam</th><th>Total</th><th>Published</th></tr></thead><tbody>{deletePreviewRows.map(r=><tr key={r.id}><td>{r.student_name}</td><td>{r.class_name}</td><td>{r.subject}</td><td>{r.session}</td><td>{r.term}</td><td>{r.ca1}</td><td>{r.ca2}</td><td>{r.exam}</td><td>{r.total}</td><td>{r.published?'YES':'NO'}</td></tr>)}</tbody></table></div>}
-              {deletePreviewRows.length>0&&<div className="form-panel"><Field label="Rubuta DELETE domin tabbatarwa"><input value={deleteConfirmWord} onChange={e=>setDeleteConfirmWord(e.target.value)} autoComplete="off" placeholder="DELETE"/></Field><button type="button" className="deletion-danger-btn" onClick={deleteSelectedScores} disabled={deleteBusy||deleteConfirmWord.trim()!=='DELETE'}>{deleteBusy?'Deleting…':'Permanently delete selected scores'} <Trash2 size={16}/></button><p className="form-hint">This action is permanent. A complete audit history is stored in the database.</p></div>}
+              {deletePreviewRows.length>0&&<div className="form-panel"><Field label="Type DELETE to confirm"><input value={deleteConfirmWord} onChange={e=>setDeleteConfirmWord(e.target.value)} autoComplete="off" placeholder="DELETE"/></Field><button type="button" className="deletion-danger-btn" onClick={deleteSelectedScores} disabled={deleteBusy||deleteConfirmWord.trim()!=='DELETE'}>{deleteBusy?'Deleting…':'Permanently delete selected scores'} <Trash2 size={16}/></button><p className="form-hint">This action is permanent. A complete audit history is stored in the database.</p></div>}
             </div>}
             <div className="panel table-panel">
               <div className="panel-heading"><div><span className="eyebrow">AUDIT LOG</span><h3>Deletion history</h3><p>Tarihin scores da aka goge.</p></div><button type="button" className="primary-btn" onClick={loadScoreDeletionHistory} disabled={deleteHistoryLoading}>{deleteHistoryLoading?'Loading…':'Load history'} <RotateCcw size={15}/></button></div>
