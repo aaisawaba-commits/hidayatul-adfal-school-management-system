@@ -136,7 +136,7 @@ export function AccountApprovals({ role }: { role: string }) {
               <b>{request.full_name}</b><span>{request.email}</span>
               <small>{request.requested_type === 'staff' ? 'Staff' : 'Parent'} · {sectionLabel(request.requested_section)} · {new Date(request.created_at).toLocaleString('en-GB')}</small>
             </div>
-            {request.requested_type === 'staff' && <Field label="Assign staff role"><select value={assigned[request.id] || options[0]?.value || 'teacher'} onChange={e => setAssigned(v => ({ ...v, [request.id]: e.target.value }))}>{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</Field>}
+            {request.requested_type === 'staff' && <Field label="Assign staff role"><select value={assigned[request.id] || options[0]?.value || 'teacher'} onChange={e => setAssigned(v => ({ ...v, [request.id]: e.target.value }))}>{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></Field>}
             <div className="account-request-actions">
               <button type="button" className="primary-btn" disabled={busyId === request.id || (request.requested_type === 'staff' && !options.length)} onClick={() => void review(request, 'approve')}>{busyId === request.id ? 'Please wait…' : 'Approve'}</button>
               <button type="button" className="quiet-btn" disabled={busyId === request.id} onClick={() => void review(request, 'reject')}>Reject</button>
