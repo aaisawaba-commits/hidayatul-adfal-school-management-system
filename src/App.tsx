@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, supabase, syncOfflineWrites } from './supabase';
-import { countOfflineWrites, listOfflineWrites, requestPersistentOfflineStorage, restoreOfflineWrites } from './offlineStore';
+import { countOfflineWrites, getOfflineCacheSummary, listOfflineWrites, requestPersistentOfflineStorage, restoreOfflineWrites } from './offlineStore';
 import { getLatestLocalBackup, listLocalBackups, saveLocalBackup } from './backupStore';
 import { downloadCloudBackup, listCloudBackups, saveCloudBackup } from './cloudBackup';
 import {
@@ -262,6 +262,7 @@ function App() {
   const [notice, setNotice] = useState('');
   const [pendingOfflineWrites, setPendingOfflineWrites] = useState(0);
   const [pendingOfflineBreakdown, setPendingOfflineBreakdown] = useState('');
+  const [offlineCacheSummary, setOfflineCacheSummary] = useState<{ count: number; latestSavedAt: number | null }>({ count: 0, latestSavedAt: null });
   const [offlineStoragePersistent, setOfflineStoragePersistent] = useState<boolean | null>(null);
   const [syncingOffline, setSyncingOffline] = useState(false);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
@@ -269,6 +270,14 @@ function App() {
   useEffect(() => {
     if (user?.userId) requestPersistentOfflineStorage().then(setOfflineStoragePersistent);
     const updateConnection = () => setIsOnline(navigator.onLine);
+    const updateCacheSummary = () => {
+      if (!user?.userId) { setOfflineCacheSummary({ count: 0, latestSavedAt: null }); return; }
+      getOfflineCacheSummary(user.userId).then(setOfflineCacheSummary).catch(() => setOfflineCacheSummary({ count: 0, latestSavedAt: null }));
+    };
+    const handleOfflineCacheUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ userId?: string }>).detail;
+      if (!detail?.userId || detail.userId === user?.userId) updateCacheSummary();
+    };
     const updatePending = () => {
       if (!user?.userId) {
         setPendingOfflineWrites(0);
@@ -310,8 +319,10 @@ function App() {
     window.addEventListener('pageshow', resumeSyncWhenVisible);
     document.addEventListener('visibilitychange', resumeSyncWhenVisible);
     window.addEventListener('school-offline-sync-progress', updatePending);
+    window.addEventListener('school-offline-cache-updated', handleOfflineCacheUpdated);
     updateConnection();
     updatePending();
+    updateCacheSummary();
     if (navigator.onLine && user?.userId) syncWhenOnline();
     return () => {
       window.removeEventListener('online', syncWhenOnline);
@@ -320,6 +331,7 @@ function App() {
       window.removeEventListener('pageshow', resumeSyncWhenVisible);
       document.removeEventListener('visibilitychange', resumeSyncWhenVisible);
       window.removeEventListener('school-offline-sync-progress', updatePending);
+      window.removeEventListener('school-offline-cache-updated', handleOfflineCacheUpdated);
     };
   }, [user?.userId]);
   useEffect(() => {
@@ -2235,6 +2247,7 @@ if (passwordRecovery) {
                     : 'All data synced'}
             </div>
             {pendingOfflineWrites > 0 && <div className="date-chip" title="Adadin bayanan da suke jiran Sync bisa rukuni">{pendingOfflineBreakdown}</div>}
+            {offlineCacheSummary.count > 0 && <div className="date-chip" title={'An adana bayanai ' + offlineCacheSummary.count + ' a wannan na’ura' + (offlineCacheSummary.latestSavedAt ? ' · Sabuntawa ta ƙarshe: ' + new Date(offlineCacheSummary.latestSavedAt).toLocaleString('en-GB') : '')}><Database size={14} /> Offline data saved: {offlineCacheSummary.count}</div>}
             {offlineStoragePersistent === true && <div className="date-chip" title="The browser has agreed to protect this app's local offline data from automatic storage cleanup"><ShieldCheck size={14} /> Data protected</div>}
             {offlineStoragePersistent === false && <div className="date-chip" title="The browser may clear locally saved offline data when device storage is low. Sync pending records regularly and keep a separate backup." style={{ color: '#b45309' }}><AlertTriangle size={14} /> Offline backup advised</div>}
             <div className="date-chip">
