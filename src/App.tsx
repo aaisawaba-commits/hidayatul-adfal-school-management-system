@@ -43,6 +43,7 @@ import {
 import { Copy } from 'lucide-react';
 import SchoolFees from './SchoolFees';
 import ParentFeeLedger from './ParentFeeLedger';
+import { AccountApprovals, ParentLinkManager, PublicAccountSignup } from './AccountAccess';
 
 
 function ReportVerificationQr({ studentId, session, term }: { studentId: string; session: string; term: string }) {
@@ -148,6 +149,7 @@ const nav = [
   { id: 'students', label: 'Students', icon: Users },
   { id: 'student-statistics', label: 'Student Statistics', icon: PieChart },
   { id: 'parent-accounts', label: 'Parent Accounts', icon: UserPlus },
+  { id: 'account-requests', label: 'Account Approvals', icon: ShieldCheck },
   { id: 'parent-portal-home', label: 'My Children', icon: Users },
   { id: 'attendance', label: 'Attendance', icon: CalendarCheck },
   { id: 'results', label: 'Results & scores', icon: ChartNoAxesCombined },
@@ -1943,6 +1945,7 @@ if (passwordRecovery) {
     }).catch(() => undefined);
   }, [inviteCode]);
 
+  if (new URLSearchParams(window.location.search).get('signup') === '1') return <PublicAccountSignup />;
   if (window.location.hash.startsWith('#/join') || Boolean(new URLSearchParams(window.location.search).get('invite_code'))) {
     return (
       <main className="access-page">
@@ -2223,6 +2226,7 @@ if (passwordRecovery) {
                     {busy ? 'Signing in…' : 'Sign in to your workspace'} <ArrowUpRight size={17} />
                   </button>
                 </form>
+                <a href="?signup=1" className="forgot-password-link">Request an account</a>
                 <button type="button" className="forgot-password-link" onClick={() => {
                   setShowForgotPassword(true);
                   setErrorText('');
@@ -2303,6 +2307,7 @@ if (passwordRecovery) {
               (n.id !== 'overview' || !accountantRoles.includes(role || '')) &&
               (n.id !== 'school-fees' || [...accountantRoles, ...globalSchoolManagers, ...sectionLeadershipRoles].includes(role || '')) &&
               (n.id !== 'parent-accounts' || isManagementRole(role) || admissionOfficerRoles.includes(role || '')) &&
+              (n.id !== 'account-requests' || isManagementRole(role)) &&
               (n.id !== 'team' || isManagementRole(role)) &&
               (n.id !== 'students' || isManagementRole(role) || examOfficerRoles.includes(role || '') || admissionOfficerRoles.includes(role || '') || role === 'teacher') &&
               (n.id !== 'student-statistics' || isManagementRole(role) || examOfficerRoles.includes(role || '') || admissionOfficerRoles.includes(role || '') || role === 'teacher') &&
@@ -2632,6 +2637,7 @@ if (passwordRecovery) {
             </div>
           </section>
         )}
+        {tab === 'account-requests' && isManagementRole(role) && <AccountApprovals role={role || ''} />}
         {tab === 'parent-accounts' && (
           <section className="page-content">
             <div className="section-intro">
@@ -2669,6 +2675,7 @@ if (passwordRecovery) {
                 {busy ? 'Creating parent account…' : 'Create Parent Account & Send Email'}
               </button>
             </form>
+            <ParentLinkManager role={role || ''} />
           </section>
         )}
         {tab === 'parent-portal-home' && (
