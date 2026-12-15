@@ -2798,7 +2798,7 @@ if (passwordRecovery) {
                   <div style={{display:'flex',justifyContent:'center',padding:12}}>
                     <div role="img" aria-label={malePercent + ' percent male and ' + femalePercent + ' percent female'} style={{width:190,height:190,borderRadius:'50%',background:'conic-gradient(#2563eb 0 ' + malePercent + '%, #d97706 ' + malePercent + '% 100%)',display:'grid',placeItems:'center'}}>
                       <div style={{width:112,height:112,borderRadius:'50%',background:'var(--panel-bg, #fff)',display:'grid',placeItems:'center',alignContent:'center'}}>
-                        <strong style={{fontSize:28,lineHeight:1.1}}{genderTotal}</strong><small>Gender recorded</small>
+                        <strong style={{fontSize:28,lineHeight:1.1}}>{genderTotal}</strong><small>Gender recorded</small>
                       </div>
                     </div>
                   </div>
