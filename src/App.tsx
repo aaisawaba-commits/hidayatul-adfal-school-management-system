@@ -2789,20 +2789,21 @@ if (passwordRecovery) {
             <div className="panel" style={{padding:16,marginBottom:16}}>
               <div className="panel-heading"><div><span className="eyebrow">GENDER DISTRIBUTION</span><h3>Male and female students</h3><p>Based on active student records currently available to your account.</p></div><PieChart size={20}/></div>
               {studentSummary.active ? (() => {
-                const malePercent = Math.round(studentSummary.male / studentSummary.active * 100);
-                const femalePercent = Math.round(studentSummary.female / studentSummary.active * 100);
+                const genderTotal = studentSummary.male + studentSummary.female;
+                const malePercent = genderTotal ? Math.round(studentSummary.male / genderTotal * 100) : 0;
+                const femalePercent = genderTotal ? 100 - malePercent : 0;
                 return <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(190px,1fr))',gap:20,alignItems:'center'}}>
                   <div style={{display:'flex',justifyContent:'center',padding:12}}>
                     <div role="img" aria-label={malePercent + ' percent male and ' + femalePercent + ' percent female'} style={{width:190,height:190,borderRadius:'50%',background:'conic-gradient(#2563eb 0 ' + malePercent + '%, #d97706 ' + malePercent + '% 100%)',display:'grid',placeItems:'center'}}>
                       <div style={{width:112,height:112,borderRadius:'50%',background:'var(--panel-bg, #fff)',display:'grid',placeItems:'center',alignContent:'center'}}>
-                        <strong style={{fontSize:28,lineHeight:1.1}}>{studentSummary.active}</strong><small>Students</small>
+                        <strong style={{fontSize:28,lineHeight:1.1}}{genderTotal}</strong><small>Gender recorded</small>
                       </div>
                     </div>
                   </div>
                   <div style={{display:'grid',gap:16}}>
                     <div><div style={{display:'flex',justifyContent:'space-between',gap:12,marginBottom:7}}><span><span style={{display:'inline-block',width:10,height:10,borderRadius:3,background:'#2563eb',marginRight:8}}/>Male</span><b>{studentSummary.male} · {malePercent}%</b></div><div className="bar-track"><div style={{width:malePercent+'%',background:'#2563eb'}}/></div></div>
                     <div><div style={{display:'flex',justifyContent:'space-between',gap:12,marginBottom:7}}><span><span style={{display:'inline-block',width:10,height:10,borderRadius:3,background:'#d97706',marginRight:8}}/>Female</span><b>{studentSummary.female} · {femalePercent}%</b></div><div className="bar-track"><div style={{width:femalePercent+'%',background:'#d97706'}}/></div></div>
-                    <p className="form-hint">Percentages are calculated from active students with Male or Female records. Any unrecorded gender values remain included in the total.</p>
+                    <p className="form-hint">Percentages are calculated only from active students whose gender is recorded as Male or Female.</p>
                   </div>
                 </div>;
               })() : <p className="form-hint">No active student records are available yet.</p>}
