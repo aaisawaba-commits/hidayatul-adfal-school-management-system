@@ -59,7 +59,7 @@ begin
   if p_staff_id is null or not exists(select 1 from public.profiles p where p.id=p_staff_id and p.is_active=true and p.role<>'parent') then
     raise exception 'Select an active staff member.';
   end if;
-  if p_expense_date is null or p_category not in ('Transport','Medical Support','Training','Welfare','Other')
+  if p_expense_date is null or p_category is null or p_category not in ('Transport','Medical Support','Training','Welfare','Other')
      or p_amount is null or p_amount<=0 or length(trim(coalesce(p_description,''))) not between 2 and 500 then
     raise exception 'Enter a valid date, category, amount and description.';
   end if;
