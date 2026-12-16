@@ -23,6 +23,7 @@ on:
       - feature/staff-payroll-management
       - feature/staff-expenses-management
       - feature/school-wide-financial-dashboard
+      - fix/school-finance-cashflow-dates
       - export-reports-other-sections
       - feature/backup-restore-preview
     paths:
