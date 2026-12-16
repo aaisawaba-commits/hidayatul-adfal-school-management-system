@@ -45,6 +45,7 @@ import SchoolFees from './SchoolFees';
 import ParentFeeLedger from './ParentFeeLedger';
 import { AccountApprovals, ParentLinkManager, PublicAccountSignup } from './AccountAccess';
 import StaffActivityAudit from './StaffActivityAudit';
+import StaffAttendance from './StaffAttendance';
 
 
 function ReportVerificationQr({ studentId, session, term }: { studentId: string; session: string; term: string }) {
@@ -156,6 +157,7 @@ const nav = [
   { id: 'results', label: 'Results & scores', icon: ChartNoAxesCombined },
   { id: 'team', label: 'Staff & teachers', icon: ShieldCheck },
   { id: 'activity-audit', label: 'Staff Activity Audit', icon: Activity },
+  { id: 'staff-attendance', label: 'Staff Attendance', icon: CalendarCheck },
   { id: 'classes', label: 'Classes & assignments', icon: School },
   { id: 'exam', label: 'Exam officer', icon: ClipboardList },
   { id: 'score-deletion', label: 'Score deletion & history', icon: Trash2 },
@@ -2306,6 +2308,7 @@ if (passwordRecovery) {
                 ? n.id === 'parent-portal-home'
                 : (!admissionOfficerRoles.includes(role || '') || n.id === 'students' || n.id === 'student-statistics' || n.id === 'parent-accounts')) &&
               (n.id !== 'parent-portal-home' || role === 'parent') &&
+              (n.id !== 'staff-attendance' || (role !== 'parent' && !accountantRoles.includes(role || ''))) &&
               (n.id !== 'overview' || !accountantRoles.includes(role || '')) &&
               (n.id !== 'school-fees' || [...accountantRoles, ...globalSchoolManagers, ...sectionLeadershipRoles].includes(role || '')) &&
               (n.id !== 'parent-accounts' || isManagementRole(role) || admissionOfficerRoles.includes(role || '')) &&
@@ -2458,6 +2461,7 @@ if (passwordRecovery) {
           <SchoolFees classOptions={classList.length ? classList : classes} role={role || ''} />
         )}
         {tab === 'activity-audit' && role === 'owner' && <StaffActivityAudit />}
+        {tab === 'staff-attendance' && role !== 'parent' && !accountantRoles.includes(role || '') && <StaffAttendance isOwner={role === 'owner'} />}
         {tab === 'overview' && (
           <section className="page-content">
             <div className="dashboard-school-brand">
