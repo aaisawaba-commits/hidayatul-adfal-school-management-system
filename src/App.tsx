@@ -438,7 +438,7 @@ function App() {
       role: string;
     }[]
   >([]);
-  const [parentForm, setParentForm] = useState({ fullName: '', email: '', studentIds: [] as string[] });
+  const [parentForm, setParentForm] = useState({ fullName: '', phone: '', pin: '', studentIds: [] as string[] });
   const [parentDashboard, setParentDashboard] = useState<any[]>([]);
   const [parentChildSearch, setParentChildSearch] = useState('');
   const [parentSelectedChildId, setParentSelectedChildId] = useState<string | null>(null);
@@ -495,6 +495,8 @@ function App() {
   const [archiveToDate, setArchiveToDate] = useState('');
   const [profilePhone, setProfilePhone] = useState('');
   const [loginEmail, setLoginEmail] = useState('');
+  const [loginMode, setLoginMode] = useState<'staff' | 'parent'>('staff');
+  const [loginPhone, setLoginPhone] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [passwordRecovery, setPasswordRecovery] = useState(
     () => new URLSearchParams(window.location.search).get('auth') === 'recovery'
@@ -1301,10 +1303,16 @@ if (passwordRecovery) {
     setBusy(true);
     setErrorText('');
     try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email: loginEmail.trim().toLowerCase(),
-        password: loginPassword,
-      });
+      let email = loginEmail.trim().toLowerCase();
+      if (loginMode === 'parent') {
+        let digits = loginPhone.replace(/\D/g, '');
+        if (digits.startsWith('0') && digits.length === 11) digits = '234' + digits.slice(1);
+        else if (digits.length === 10) digits = '234' + digits;
+        if (!/^234[789][01]\d{8}$/.test(digits)) throw new Error('Enter a valid Nigerian phone number.');
+        if (!/^\d{8}$/.test(loginPassword)) throw new Error('Enter your 8-digit Parent PIN.');
+        email = 'parent-' + digits + '@parents.hidayatuladfal.school';
+      }
+      const { error } = await supabase.auth.signInWithPassword({ email, password: loginPassword });
       if (error) throw error;
       window.location.reload();
     } catch (err) {
@@ -1630,9 +1638,18 @@ if (passwordRecovery) {
     setBusy(true);
     setErrorText('');
     try {
-      const { data } = await api.post('/api/parent/invite', parentForm);
-      setParentForm({ fullName: '', email: '', studentIds: [] });
-      flash(data.message || ('Parent account created for ' + data.email + '.'));
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error('Your session has expired. Sign in again.');
+      const { data, error } = await supabase.functions.invoke('account-requests', {
+        body: { action: 'create-parent-phone', fullName: parentForm.fullName, phone: parentForm.phone, pin: parentForm.pin, studentIds: parentForm.studentIds },
+        headers: { Authorization: 'Bearer ' + token },
+      });
+      if (error) throw new Error(error.message || 'The Parent Portal account could not be created.');
+      if (data?.error) throw new Error(data.error);
+      setParentForm({ fullName: '', phone: '', pin: '', studentIds: [] });
+      flash(data.message || 'Parent Portal account created.');
     } catch (err) {
       fail(err);
     } finally {
@@ -2217,39 +2234,47 @@ if (passwordRecovery) {
                   Sign in with your school workspace account to manage students,
                   attendance and results.
                 </p>
+                <div className="login-mode-switch" role="group" aria-label="Choose sign-in type">
+                  <button type="button" className={loginMode === 'staff' ? 'active' : ''} onClick={() => { setLoginMode('staff'); setLoginPassword(''); setErrorText(''); }}>Staff Login</button>
+                  <button type="button" className={loginMode === 'parent' ? 'active' : ''} onClick={() => { setLoginMode('parent'); setLoginPassword(''); setErrorText(''); }}>Parent Login</button>
+                </div>
                 <form onSubmit={signIn}>
-                  <Field label="Staff email address">
-                    <input
-                      type="email"
-                      autoComplete="username"
-                      required
-                      value={loginEmail}
-                      onChange={e => setLoginEmail(e.target.value)}
-                      placeholder="name@example.com"
-                    />
-                  </Field>
-                  <Field label="Password">
+                  {loginMode === 'staff' ? (
+                    <Field label="Staff email address">
+                      <input type="email" autoComplete="username" required value={loginEmail} onChange={e => setLoginEmail(e.target.value)} placeholder="name@example.com" />
+                    </Field>
+                  ) : (
+                    <Field label="Parent phone number">
+                      <input type="tel" inputMode="tel" autoComplete="tel" required value={loginPhone} onChange={e => setLoginPhone(e.target.value)} placeholder="08012345678" />
+                    </Field>
+                  )}
+                  <Field label={loginMode === 'parent' ? '8-digit Parent PIN' : 'Password'}>
                     <input
                       type="password"
+                      inputMode={loginMode === 'parent' ? 'numeric' : undefined}
                       autoComplete="current-password"
                       required
+                      minLength={loginMode === 'parent' ? 8 : undefined}
+                      maxLength={loginMode === 'parent' ? 8 : undefined}
                       value={loginPassword}
-                      onChange={e => setLoginPassword(e.target.value)}
-                      placeholder="Enter your password"
+                      onChange={e => setLoginPassword(loginMode === 'parent' ? e.target.value.replace(/\D/g, '').slice(0, 8) : e.target.value)}
+                      placeholder={loginMode === 'parent' ? 'Enter 8-digit PIN' : 'Enter your password'}
                     />
                   </Field>
                   <button className="primary-btn full-btn" disabled={busy}>
-                    {busy ? 'Signing in…' : 'Sign in to your workspace'} <ArrowUpRight size={17} />
+                    {busy ? 'Signing in…' : loginMode === 'parent' ? 'Sign in to Parent Portal' : 'Sign in to your workspace'} <ArrowUpRight size={17} />
                   </button>
                 </form>
-                <a href="?signup=1" className="forgot-password-link">Request an account</a>
-                <button type="button" className="forgot-password-link" onClick={() => {
-                  setShowForgotPassword(true);
-                  setErrorText('');
-                  setPasswordResetRequested(false);
-                }}>
-                  Forgot password?
-                </button>
+                {loginMode === 'staff' && <>
+                  <a href="?signup=1" className="forgot-password-link">Request an account</a>
+                  <button type="button" className="forgot-password-link" onClick={() => {
+                    setShowForgotPassword(true);
+                    setErrorText('');
+                    setPasswordResetRequested(false);
+                  }}>
+                    Forgot password?
+                  </button>
+                </>}
                 {errorText && <div className="error-box">{errorText}</div>}
                 {passwordResetNotice && <div className="notice-banner">{passwordResetNotice}</div>}
                 <div className="login-note">
