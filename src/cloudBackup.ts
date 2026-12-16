@@ -74,7 +74,7 @@ export const downloadCloudBackup = async (userId: string, path: string): Promise
   const { data, error } = await supabase.storage.from(BUCKET).download(path);
   if (error || !data) throw new Error(error?.message || 'Could not download the selected cloud backup.');
   const parsed = JSON.parse(await data.text());
-  if (parsed?.format !== 'hidayatul-adfal-school-backup' || ![1, 2, 3].includes(Number(parsed?.version)) || !parsed?.tables) {
+  if (parsed?.format !== 'hidayatul-adfal-school-backup' || ![1, 2, 3, 4].includes(Number(parsed?.version)) || !parsed?.tables) {
     throw new Error('The selected cloud file is not a supported Hidayatul Adfal school backup.');
   }
   return parsed;

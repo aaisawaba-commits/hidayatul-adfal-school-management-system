@@ -556,7 +556,7 @@ function App() {
         const localIsCurrent = Boolean(
           latestLocal &&
           new Date(latestLocal.createdAt).toLocaleDateString() === today &&
-          Number(latestLocal.payload?.version) >= 3
+          Number(latestLocal.payload?.version) >= 4
         );
         let cloudIsCurrent = false;
         let cloudReady = true;
@@ -565,7 +565,7 @@ function App() {
           const todayCloudBackup = cloudBackups.find(item => new Date(item.createdAt).toLocaleDateString() === today);
           if (todayCloudBackup) {
             const existingCloudBackup = await downloadCloudBackup(user.userId, todayCloudBackup.path);
-            cloudIsCurrent = Number(existingCloudBackup?.version) >= 3;
+            cloudIsCurrent = Number(existingCloudBackup?.version) >= 4;
           }
         } catch (cloudError) {
           cloudReady = false;
@@ -841,8 +841,8 @@ function App() {
     if (!file) return;
     try {
       const parsed = JSON.parse(await file.text());
-      if (parsed?.format !== 'hidayatul-adfal-school-backup' || ![1, 2, 3].includes(Number(parsed?.version)) || !parsed?.tables || typeof parsed.tables !== 'object' || Array.isArray(parsed.tables)) {
-        throw new Error('This file is not a supported Hidayatul Adfal backup (version 1, 2 or 3).');
+      if (parsed?.format !== 'hidayatul-adfal-school-backup' || ![1, 2, 3, 4].includes(Number(parsed?.version)) || !parsed?.tables || typeof parsed.tables !== 'object' || Array.isArray(parsed.tables)) {
+        throw new Error('This file is not a supported Hidayatul Adfal backup (version 1, 2, 3 or 4).');
       }
       await prepareBackupRestore(parsed, file.name);
     } catch (err) {

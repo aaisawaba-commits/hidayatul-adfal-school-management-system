@@ -98,7 +98,7 @@ const exportBackup = async () => {
 
   return {
     format: "hidayatul-adfal-school-backup",
-    version: 3,
+    version: 4,
     createdAt: new Date().toISOString(),
     tables,
     staffDirectory,
@@ -112,9 +112,10 @@ const exportBackup = async () => {
 };
 
 const validateBackup = (backup: any) => {
+  const version = Number(backup?.version);
   if (
     backup?.format !== "hidayatul-adfal-school-backup" ||
-    ![1, 2, 3].includes(Number(backup?.version)) ||
+    ![1, 2, 3, 4].includes(version) ||
     !backup?.tables ||
     typeof backup.tables !== "object" ||
     Array.isArray(backup.tables)
@@ -125,12 +126,42 @@ const validateBackup = (backup: any) => {
     if (!allowed.has(name)) throw new Error("The backup contains an unsupported table: " + name);
   }
 
+  // Version 3 backups include a complete manifest. Reject incomplete or
+  // truncated files before preview or restore can add any records.
+  if (version >= 4) {
+    if (!backup.createdAt || !Number.isFinite(Date.parse(backup.createdAt))) {
+      throw new Error("The backup is missing a valid creation date. Create a fresh backup before restoring.");
+    }
+    if (!Array.isArray(backup.staffDirectory)) {
+      throw new Error("The backup staff directory is incomplete. Create a fresh backup before restoring.");
+    }
+    if (!backup.recordCounts || typeof backup.recordCounts !== "object" || Array.isArray(backup.recordCounts)) {
+      throw new Error("The backup integrity manifest is missing. Create a fresh backup before restoring.");
+    }
+    for (const table of exportTables) {
+      if (!Object.prototype.hasOwnProperty.call(backup.tables, table)) {
+        throw new Error("The backup is incomplete: table " + table + " is missing. No records were restored.");
+      }
+      const expected = backup.recordCounts[table];
+      const actual = backup.tables[table];
+      if (!Number.isInteger(expected) || expected < 0 || !Array.isArray(actual) || actual.length !== expected) {
+        throw new Error("Backup integrity check failed for " + table + ". Expected " +
+          String(expected) + " record(s), but found " + (Array.isArray(actual) ? actual.length : "an invalid table") +
+          ". No records were restored.");
+      }
+    }
+    for (const name of Object.keys(backup.recordCounts)) {
+      if (!allowed.has(name)) throw new Error("The backup manifest contains an unsupported table: " + name);
+    }
+  }
+
   const validated: Record<string, Record<string, unknown>[]> = {};
   for (const table of restoreOrder) {
     const rows = backup.tables[table] ?? [];
     if (!Array.isArray(rows)) throw new Error("Backup table " + table + " is not a valid record list.");
     if (rows.length > 50000) throw new Error("Backup contains too many records in " + table + ".");
     const key = keyFor(table);
+    const seenKeys = new Set<string>();
     validated[table] = rows.map((source: unknown, index: number) => {
       if (!source || typeof source !== "object" || Array.isArray(source)) {
         throw new Error("Invalid record " + (index + 1) + " in backup table " + table + ".");
@@ -140,6 +171,11 @@ const validateBackup = (backup: any) => {
       if (value === undefined || value === null || String(value).trim() === "") {
         throw new Error("A record in " + table + " is missing its original " + key + ".");
       }
+      const normalizedKey = String(value);
+      if (seenKeys.has(normalizedKey)) {
+        throw new Error("The backup contains a duplicate " + key + " in " + table + ". No records were restored.");
+      }
+      seenKeys.add(normalizedKey);
       return row;
     });
   }
