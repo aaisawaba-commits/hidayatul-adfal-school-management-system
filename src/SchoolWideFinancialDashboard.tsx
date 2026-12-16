@@ -5,14 +5,15 @@ import { exportRowsCsv, printRowsPdf, type ExportColumn } from './exportUtils';
 
 type FeePayment = { amount_paid: number; paid_at: string; voided_at: string | null };
 type FeeAccount = { id: string; student_id: string; student_name_snapshot: string; class_name: string; amount_due: number; is_exempted: boolean; outstanding_balance: number; payments: FeePayment[] };
-type PayrollMonth = { payroll_month: string; staff_count: number; gross_total: number; paid_total: number; pending_total: number };
-type ExpenseRow = { expense_id: string; expense_date: string; amount: number; payment_status: 'Pending' | 'Paid' };
+type PayrollMonth = { activity_month: string; payroll_paid: number; payroll_pending: number };
+type ExpenseRow = { expense_id: string; expense_date: string; amount: number; payment_status: 'Pending' | 'Paid'; paid_at: string | null };
 type MonthRow = { month: string; fees_collected: number; payroll_paid: number; expenses_paid: number; total_spending: number; net_movement: number; payroll_pending: number; expenses_pending: number };
 const money = (v: number) => '₦' + Number(v || 0).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const localToday = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const monthStart = (month: string) => month + '-01';
 const monthEnd = (month: string) => { const [year, value] = month.split('-').map(Number); const day = new Date(year, value, 0).getDate(); return year + '-' + String(value).padStart(2, '0') + '-' + String(day).padStart(2, '0'); };
 const monthLabel = (month: string) => new Date(month + '-01T00:00:00').toLocaleDateString('en-NG', { month: 'short', year: 'numeric' });
+const paidMonth = (value: string) => { const parts = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', timeZone: 'Africa/Lagos' }).formatToParts(new Date(value)); return parts.find(p => p.type === 'year')!.value + '-' + parts.find(p => p.type === 'month')!.value; };
 
 export default function SchoolWideFinancialDashboard() {
   const today = localToday();
@@ -37,8 +38,8 @@ export default function SchoolWideFinancialDashboard() {
     try {
       const [feeResult, payrollResult, expenseResult] = await Promise.all([
         supabase.functions.invoke('school-fees', { body: { action: 'get-data', academicSession: session.trim(), term } }),
-        supabase.rpc('school_payroll_history', { p_from_month: monthStart(fromMonth), p_to_month: monthStart(toMonth) }),
-        supabase.rpc('school_staff_expense_list', { p_from_date: monthStart(fromMonth), p_to_date: monthEnd(toMonth), p_category: null, p_staff_id: null }),
+        supabase.rpc('school_financial_payroll_cashflow', { p_from_date: monthStart(fromMonth), p_to_date: monthEnd(toMonth) }),
+        supabase.rpc('school_financial_expense_cashflow', { p_from_date: monthStart(fromMonth), p_to_date: monthEnd(toMonth) }),
       ]);
       if (feeResult.error) throw feeResult.error;
       if (feeResult.data?.error) throw new Error(feeResult.data.error);
@@ -63,8 +64,8 @@ export default function SchoolWideFinancialDashboard() {
       const day = String(p.paid_at || '').slice(0, 10);
       return paid + (!p.voided_at && day >= monthStart(fromMonth) && day <= monthEnd(toMonth) ? Number(p.amount_paid || 0) : 0);
     }, 0), 0);
-    const payrollPaid = payroll.reduce((sum, p) => sum + Number(p.paid_total || 0), 0);
-    const payrollPending = payroll.reduce((sum, p) => sum + Number(p.pending_total || 0), 0);
+    const payrollPaid = payroll.reduce((sum, p) => sum + Number(p.payroll_paid || 0), 0);
+    const payrollPending = payroll.reduce((sum, p) => sum + Number(p.payroll_pending || 0), 0);
     const expensesPaid = expenses.reduce((sum, e) => sum + (e.payment_status === 'Paid' ? Number(e.amount || 0) : 0), 0);
     const expensesPending = expenses.reduce((sum, e) => sum + (e.payment_status === 'Pending' ? Number(e.amount || 0) : 0), 0);
     return {
@@ -92,14 +93,13 @@ export default function SchoolWideFinancialDashboard() {
       get(day.slice(0, 7)).fees_collected += Number(payment.amount_paid || 0);
     }));
     payroll.forEach(row => {
-      const m = String(row.payroll_month).slice(0, 7);
-      get(m).payroll_paid += Number(row.paid_total || 0);
-      get(m).payroll_pending += Number(row.pending_total || 0);
+      const m = String(row.activity_month).slice(0, 7);
+      get(m).payroll_paid += Number(row.payroll_paid || 0);
+      get(m).payroll_pending += Number(row.payroll_pending || 0);
     });
     expenses.forEach(row => {
-      const m = String(row.expense_date).slice(0, 7);
-      if (row.payment_status === 'Paid') get(m).expenses_paid += Number(row.amount || 0);
-      else get(m).expenses_pending += Number(row.amount || 0);
+      if (row.payment_status === 'Paid' && row.paid_at) get(paidMonth(row.paid_at)).expenses_paid += Number(row.amount || 0);
+      else if (row.payment_status === 'Pending') get(String(row.expense_date).slice(0, 7)).expenses_pending += Number(row.amount || 0);
     });
     return [...map.values()].map(row => ({
       ...row,
@@ -126,7 +126,7 @@ export default function SchoolWideFinancialDashboard() {
     </div>
     {error && <div className="error-banner">{error}</div>}
     <div className="panel form-panel">
-      <div className="panel-heading"><div><span className="eyebrow">REPORT FILTERS</span><h3>Financial reporting period</h3><p>Student fee balances cover the selected academic term. Cash collections and staff spending use the selected full months below.</p></div><Wallet/></div>
+      <div className="panel-heading"><div><span className="eyebrow">REPORT FILTERS</span><h3>Financial reporting period</h3><p>Student fee balances cover the selected academic term. Cash receipts and paid staff spending use actual payment dates in the selected full months. Pending commitments are grouped by their payroll or expense month.</p></div><Wallet/></div>
       <div className="attendance-controls">
         <label className="field"><span>Academic Session</span><input value={session} onChange={e => setSession(e.target.value)} placeholder="2026/2027"/></label>
         <label className="field"><span>Term</span><select value={term} onChange={e => setTerm(e.target.value)}><option>1st Term</option><option>2nd Term</option><option>3rd Term</option></select></label>
@@ -137,10 +137,10 @@ export default function SchoolWideFinancialDashboard() {
       </div>
       {!loaded ? <div className="empty-cell">Select the academic period and date range, then run the dashboard to load school financial figures.</div> : <>
         <div className="stats-grid" style={{marginTop:16}}>
-          <div className="stat-card"><span className="eyebrow">STUDENT FEES COLLECTED</span><h3>{money(summary.feesCollected)}</h3><small>Non-voided receipts within the selected dates</small></div>
+          <div className="stat-card"><span className="eyebrow">STUDENT FEES COLLECTED</span><h3>{money(summary.feesCollected)}</h3><small>Non-voided receipts recorded within the selected months</small></div>
           <div className="stat-card"><span className="eyebrow">OUTSTANDING STUDENT FEES</span><h3>{money(summary.outstandingFees)}</h3><small>{summary.studentsWithBalance.toLocaleString('en-NG')} fee accounts with a balance</small></div>
-          <div className="stat-card"><span className="eyebrow">TOTAL ACTUAL SPENDING</span><h3>{money(summary.totalSpending)}</h3><small>Payroll paid + staff expenses paid</small></div>
-          <div className="stat-card"><span className="eyebrow">NET CASH MOVEMENT</span><h3>{money(summary.feesCollected - summary.totalSpending)}</h3><small>Recorded fee receipts less actual staff spending</small></div>
+          <div className="stat-card"><span className="eyebrow">TOTAL ACTUAL SPENDING</span><h3>{money(summary.totalSpending)}</h3><small>Payroll and staff expenses actually paid in the selected months</small></div>
+          <div className="stat-card"><span className="eyebrow">NET CASH MOVEMENT</span><h3>{money(summary.feesCollected - summary.totalSpending)}</h3><small>Fee receipts less staff payments made in the selected months</small></div>
         </div>
         <div className="stats-grid" style={{marginTop:12}}>
           <div className="stat-card"><span className="eyebrow">TOTAL FEES ASSESSED</span><h3>{money(summary.feesAssessed)}</h3><small>Exempted accounts excluded</small></div>
@@ -148,7 +148,7 @@ export default function SchoolWideFinancialDashboard() {
           <div className="stat-card"><span className="eyebrow">STAFF EXPENSES PAID</span><h3>{money(summary.expensesPaid)}</h3></div>
           <div className="stat-card"><span className="eyebrow">PENDING COMMITMENTS</span><h3>{money(summary.totalPending)}</h3><small>Unpaid payroll + unpaid staff expenses</small></div>
         </div>
-        <p className="form-hint" style={{marginTop:14}}>Important: this dashboard reports student fee receipts recorded in School Fees and staff payroll/expenses recorded in the app. It does not include unrecorded cash, donations, grants, or other income and expenses. Outstanding fees are the current balance for all accounts in the selected term, while collection and spending totals follow the selected full months. This is a management summary, not a bank balance.</p>
+        <p className="form-hint" style={{marginTop:14}}>Important: this dashboard reports student fee receipts recorded in School Fees and staff payroll/expenses recorded in the app. It does not include unrecorded cash, donations, grants, or other income and expenses. Outstanding fees are the current balance for all accounts in the selected term. Receipts and paid spending follow their actual payment dates; pending commitments are shown separately by their payroll or expense month. This is a management summary, not a bank balance.</p>
         <div className="panel-heading" style={{marginTop:22}}><div><span className="eyebrow">MONTHLY BREAKDOWN</span><h3>Collections and spending</h3></div><TrendingUp/></div>
         <div className="table-actions">
           <button type="button" className="quiet-btn" disabled={!monthly.length} onClick={() => exportRowsCsv('School-Wide Financial Dashboard', 'school-wide-financial-dashboard-' + fromMonth + '-to-' + toMonth, monthly, columns)}><Download size={16}/> Export CSV</button>
