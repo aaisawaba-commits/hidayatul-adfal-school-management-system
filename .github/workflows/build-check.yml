@@ -22,6 +22,7 @@ on:
       - feat/staff-attendance-punctuality
       - feature/staff-payroll-management
       - feature/staff-expenses-management
+      - feature/school-wide-financial-dashboard
       - export-reports-other-sections
       - feature/backup-restore-preview
     paths:
