@@ -1197,8 +1197,9 @@ export const api = {
   async post(path: string, body: AnyRow = {}): Promise<ApiResponse> {
     // Give each student registration one stable key before the first network attempt.
     // If the server commits but the response is lost, the queued retry reuses this key.
+    const legacyLocalKey = String(body.localId || '').match(/^offline-student-([0-9a-f-]{36})$/i)?.[1] || '';
     const registrationBody = path === '/api/students'
-      ? { ...body, idempotencyKey: String(body.idempotencyKey || crypto.randomUUID()) }
+      ? { ...body, idempotencyKey: String(body.idempotencyKey || legacyLocalKey || crypto.randomUUID()) }
       : body;
 
     if (path === '/api/students' && typeof navigator !== 'undefined' && !navigator.onLine) {
