@@ -86,6 +86,40 @@ begin
   values(p_staff_id,p_from,p_to,nullif(trim(coalesce(p_reason,'')),''),auth.uid(),'Approved',auth.uid(),now());
 end $$;
 
+
+-- Only approved leave requests affect attendance status.
+create or replace function public.school_staff_attendance_report(p_from date, p_to date)
+returns table(staff_id uuid, staff_name text, staff_role text, attendance_date date, check_in_at timestamptz, check_out_at timestamptz, attendance_status text)
+language plpgsql security definer set search_path=public
+as $
+begin
+  if auth.uid() is null or not exists (
+    select 1 from public.profiles p where p.id=auth.uid() and p.is_active=true and p.role='owner'
+  ) then raise exception 'Only the active School Owner can view the staff attendance report.'; end if;
+  if p_from is null or p_to is null or p_from>p_to or p_to-p_from>366 then
+    raise exception 'Choose a valid date range of no more than 367 days.';
+  end if;
+  return query
+  select p.id,coalesce(p.full_name,p.email,'School staff'),p.role,d.day::date,
+    a.check_in_at,a.check_out_at,
+    case
+      when h.closure_date is not null then 'School Holiday'
+      when exists(select 1 from public.school_staff_leave l where l.staff_id=p.id and l.status='Approved' and d.day::date between l.start_date and l.end_date) then 'Approved Leave'
+      when a.check_in_at is null then 'No Check-In'
+      when (a.check_in_at at time zone 'Africa/Lagos')::time>time '07:30' then 'Late'
+      else 'Present'
+    end
+  from public.profiles p
+  cross join generate_series(p_from::timestamp,p_to::timestamp,interval '1 day') d(day)
+  left join public.school_staff_attendance a on a.staff_id=p.id and a.attendance_date=d.day::date
+  left join public.school_calendar_closures h on d.day::date between h.closure_date and h.end_date
+  where p.is_active=true and p.role<>'parent' and extract(isodow from d.day) between 1 and 5
+  order by d.day desc,p.full_name;
+end $;
+
+revoke all on function public.school_staff_attendance_report(date,date) from public,anon;
+grant execute on function public.school_staff_attendance_report(date,date) to authenticated;
+
 revoke all on function public.school_staff_request_leave(date,date,text) from public,anon;
 revoke all on function public.school_staff_list_leave_requests() from public,anon;
 revoke all on function public.school_staff_review_leave(uuid,text,text) from public,anon;
