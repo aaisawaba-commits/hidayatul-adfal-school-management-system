@@ -2461,7 +2461,7 @@ if (passwordRecovery) {
           <SchoolFees classOptions={classList.length ? classList : classes} role={role || ''} />
         )}
         {tab === 'activity-audit' && role === 'owner' && <StaffActivityAudit />}
-        {tab === 'staff-attendance' && role !== 'parent' && !accountantRoles.includes(role || '') && <StaffAttendance />}
+        {tab === 'staff-attendance' && role !== 'parent' && !accountantRoles.includes(role || '') && <StaffAttendance isOwner={role === 'owner'} />}
         {tab === 'overview' && (
           <section className="page-content">
             <div className="dashboard-school-brand">
