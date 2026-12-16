@@ -25,6 +25,7 @@ import {
   PieChart,
   X,
   ChartNoAxesCombined,
+  TrendingUp,
   UserPlus,
   School,
   Bell,
@@ -49,6 +50,7 @@ import StaffActivityAudit from './StaffActivityAudit';
 import StaffAttendance from './StaffAttendance';
 import StaffPayroll from './StaffPayroll';
 import SchoolWideFinancialDashboard from './SchoolWideFinancialDashboard';
+import SchoolProfitLossReport from './SchoolProfitLossReport';
 
 
 function ReportVerificationQr({ studentId, session, term }: { studentId: string; session: string; term: string }) {
@@ -163,6 +165,7 @@ const nav = [
   { id: 'staff-attendance', label: 'Staff Attendance', icon: CalendarCheck },
   { id: 'payroll', label: 'Staff Payroll', icon: Wallet },
   { id: 'school-finance-dashboard', label: 'School Financial Dashboard', icon: ChartNoAxesCombined },
+  { id: 'school-profit-loss', label: 'School Profit & Loss Report', icon: TrendingUp },
   { id: 'classes', label: 'Classes & assignments', icon: School },
   { id: 'exam', label: 'Exam officer', icon: ClipboardList },
   { id: 'score-deletion', label: 'Score deletion & history', icon: Trash2 },
@@ -2322,6 +2325,7 @@ if (passwordRecovery) {
               (n.id !== 'activity-audit' || role === 'owner') &&
               (n.id !== 'payroll' || role === 'owner') &&
               (n.id !== 'school-finance-dashboard' || role === 'owner') &&
+              (n.id !== 'school-profit-loss' || role === 'owner') &&
               (n.id !== 'students' || isManagementRole(role) || examOfficerRoles.includes(role || '') || admissionOfficerRoles.includes(role || '') || role === 'teacher') &&
               (n.id !== 'student-statistics' || isManagementRole(role) || examOfficerRoles.includes(role || '') || admissionOfficerRoles.includes(role || '') || role === 'teacher') &&
               (n.id !== 'classes' || isManagementRole(role)) &&
@@ -2470,6 +2474,7 @@ if (passwordRecovery) {
         {tab === 'activity-audit' && role === 'owner' && <StaffActivityAudit />}
         {tab === 'payroll' && role === 'owner' && <StaffPayroll />}
         {tab === 'school-finance-dashboard' && role === 'owner' && <SchoolWideFinancialDashboard />}
+        {tab === 'school-profit-loss' && role === 'owner' && <SchoolProfitLossReport />}
         {tab === 'staff-attendance' && role !== 'parent' && !accountantRoles.includes(role || '') && <StaffAttendance isOwner={role === 'owner'} />}
         {tab === 'overview' && (
           <section className="page-content">
