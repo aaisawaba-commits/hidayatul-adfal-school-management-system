@@ -45,6 +45,7 @@ export default function SchoolFees({ classOptions, role }: { classOptions: strin
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [feeReminderBusy, setFeeReminderBusy] = useState(false);
   const [view, setView] = useState<'accounts' | 'history'>('accounts');
   const [expandedStudentId, setExpandedStudentId] = useState<string | null>(null);
   const [exportDateFrom, setExportDateFrom] = useState('');
@@ -139,6 +140,34 @@ export default function SchoolFees({ classOptions, role }: { classOptions: strin
     finally { setBusy(false); }
   };
 
+  const sendFeeReminders = async () => {
+    if (!session.trim() || !terms.includes(term)) { setError('Choose a valid academic session and term.'); return; }
+    const targetClasses = sectionClasses;
+    if (!targetClasses.length) { setError('No classes were found in this school section.'); return; }
+    const confirmed = window.confirm('Send fee reminders to parents of students with outstanding balances in ' + sectionLabel + ' Section, ' + session + ', ' + term + '? Parents may receive an in-app notification and an email if email delivery is enabled.');
+    if (!confirmed) return;
+    setFeeReminderBusy(true); setError(''); setNotice('');
+    try {
+      let notifications = 0, emailsSent = 0, emailsNotSent = 0, unlinkedStudents = 0, studentsReminded = 0;
+      for (const className of targetClasses) {
+        const { data, error: invokeError } = await supabase.functions.invoke('parent-notifications', {
+          body: { action: 'fee-reminder', academicSession: session, term, className, feeCategory },
+        });
+        if (invokeError) throw new Error(invokeError.message || 'Fee reminders could not be sent.');
+        if (data?.error) throw new Error(data.error);
+        notifications += Number(data?.notifications || 0);
+        emailsSent += Number(data?.emailsSent || 0);
+        emailsNotSent += Number(data?.emailsNotSent || 0);
+        unlinkedStudents += Number(data?.unlinkedStudents || 0);
+        studentsReminded += Number(data?.studentsReminded || 0);
+      }
+      setNotice('Fee reminder run completed. ' + studentsReminded + ' student(s) with outstanding balances; ' + notifications + ' new Parent Portal notification(s); ' + emailsSent + ' email(s) sent; ' + emailsNotSent + ' email(s) not sent. ' + unlinkedStudents + ' student(s) had no linked active parent account.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Fee reminders could not be sent.');
+    } finally {
+      setFeeReminderBusy(false);
+    }
+  };
   const saveFee = async (e: FormEvent) => {
     e.preventDefault();
     if (!sectionClasses.length) { setError('No classes were found in this school section.'); return; }
@@ -213,6 +242,14 @@ export default function SchoolFees({ classOptions, role }: { classOptions: strin
         <div style={{ display: 'flex', alignItems: 'end', gap: 8 }}><button className="primary-btn" disabled={busy}>Save fee amount</button></div>
       </form>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16 }}><p className="form-hint" style={{ marginTop: 12 }}>Changing a fee amount does not alter existing student balances. New amounts apply only when creating accounts that do not already exist for this term.</p><button className="quiet-btn" disabled={busy} onClick={assess}>Create missing student accounts</button><button className="quiet-btn" disabled={busy} onClick={refresh}>Refresh records</button><button className="quiet-btn" disabled={busy} onClick={loadAudit}>Audit history</button></div>
+      <div className="panel" style={{ marginTop: 18, padding: 16 }}>
+        <div className="panel-heading"><div><span className="eyebrow">PARENT COMMUNICATION</span><h3>Automatic Fee Reminders</h3><p>Notify parents of students with unpaid balances for the selected session, term, section and fee category. In-app notifications remain available even when parent emails are turned off.</p></div></div>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span className="form-hint">Category: {categories.find(c => c.value === feeCategory)?.label || feeCategory}</span>
+          <button type="button" className="primary-btn" disabled={busy || feeReminderBusy || !sectionClasses.length || !session.trim()} onClick={() => void sendFeeReminders()}>{feeReminderBusy ? 'Sending reminders…' : 'Send Fee Reminders to Parents'}</button>
+        </div>
+        <p className="form-hint" style={{ marginTop: 10 }}>Only students with an outstanding balance are included. Exempt and fully paid accounts are skipped. Repeated runs on the same day do not create duplicate reminders.</p>
+      </div>
       <div className="table-wrap" style={{ marginTop: 18 }}><table><thead><tr><th>Class</th><th>Fee category</th><th>Amount</th></tr></thead><tbody>{configurations.filter(c => sectionForClass(c.class_name) === selectedSection).map(c => <tr key={c.id}><td>{c.class_name}</td><td>{categories.find(x => x.value === c.fee_category)?.label || c.fee_category}</td><td>{money(c.amount_due)}</td></tr>)}{!configurations.some(c => sectionForClass(c.class_name) === selectedSection) && <tr><td colSpan={3}>No fee amounts saved for this section and term yet.</td></tr>}</tbody></table></div>
       <div style={{ marginTop: 20, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <button type="button" className="primary-btn" disabled={summaryLoading || busy || !session.trim()} onClick={loadSessionSummary}>{summaryLoading ? 'Generating report…' : 'Generate term & session collection report'}</button>
