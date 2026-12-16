@@ -284,6 +284,25 @@ Deno.serve(async (req) => {
     }
 
 
+    if (action === "reset-parent-pin") {
+      if (!canManageLinks) return reply({ error: "Only authorized school management can reset Parent Portal PINs." }, 403);
+      const parentId = clean(body.parentId, 80);
+      const pin = clean(body.pin, 20);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(parentId) || !/^\d{8}$/.test(pin)) {
+        return reply({ error: "Choose a valid Parent Account and enter an 8-digit PIN." }, 400);
+      }
+      const { data: parent, error: parentError } = await admin.from("profiles")
+        .select("id,email,role,is_active").eq("id", parentId).maybeSingle();
+      if (parentError) throw parentError;
+      if (!parent || parent.role !== "parent" || parent.is_active !== true) return reply({ error: "The selected Parent Account is not active." }, 404);
+      if (!String(parent.email || "").toLowerCase().endsWith("@parents.hidayatuladfal.school")) {
+        return reply({ error: "This is an email-based Parent Account. Its password must be changed through the existing email recovery process." }, 400);
+      }
+      const { error: updateError } = await admin.auth.admin.updateUserById(parentId, { password: pin });
+      if (updateError) throw updateError;
+      return reply({ updated: true, message: "The Parent Portal PIN has been reset." });
+    }
+
     if (action === "create-parent-phone") {
       if (!canManageLinks) return reply({ error: "Only authorized school management can create Parent Portal accounts." }, 403);
       const fullName = clean(body.fullName, 120).replace(/\s+/g, " ");
@@ -366,7 +385,7 @@ Deno.serve(async (req) => {
           : { data: [], error: null } as any;
         if (linksError) throw linksError;
         return reply({
-          parents: (parents || []).map((p: any) => ({ userId: p.id, fullName: p.full_name || "", email: p.email || "", phone: p.phone || "" })),
+          parents: (parents || []).map((p: any) => ({ userId: p.id, fullName: p.full_name || "", email: p.email || "", phone: p.phone || "", phoneLogin: String(p.email || "").toLowerCase().endsWith("@parents.hidayatuladfal.school") })),
           students, links: links || [],
         });
       }
