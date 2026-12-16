@@ -138,7 +138,7 @@ export default function SchoolWideFinancialDashboard() {
       {!loaded ? <div className="empty-cell">Select the academic period and date range, then run the dashboard to load school financial figures.</div> : <>
         <div className="stats-grid" style={{marginTop:16}}>
           <div className="stat-card"><span className="eyebrow">STUDENT FEES COLLECTED</span><h3>{money(summary.feesCollected)}</h3><small>Non-voided receipts within the selected dates</small></div>
-          <div className="stat-card"><span className="eyebrow">OUTSTANDING STUDENT FEES</span><h3>{money(summary.outstandingFees)}</h3><small>{summary.studentsWithBalance.toLocaleString('en-NG')} students with a balance</small></div>
+          <div className="stat-card"><span className="eyebrow">OUTSTANDING STUDENT FEES</span><h3>{money(summary.outstandingFees)}</h3><small>{summary.studentsWithBalance.toLocaleString('en-NG')} fee accounts with a balance</small></div>
           <div className="stat-card"><span className="eyebrow">TOTAL ACTUAL SPENDING</span><h3>{money(summary.totalSpending)}</h3><small>Payroll paid + staff expenses paid</small></div>
           <div className="stat-card"><span className="eyebrow">NET CASH MOVEMENT</span><h3>{money(summary.feesCollected - summary.totalSpending)}</h3><small>Recorded fee receipts less actual staff spending</small></div>
         </div>
