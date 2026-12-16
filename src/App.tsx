@@ -1375,8 +1375,8 @@ if (passwordRecovery) {
   };
   const getStudentPayload = () => ({
     ...studentForm,
-    fullName: studentForm.fullName.trim().replace(/\s+/g, ' '),
-    guardian: studentForm.guardian.trim().replace(/\s+/g, ' '),
+    fullName: studentForm.fullName.trim().replace(/\\s+/g, ' '),
+    guardian: studentForm.guardian.trim().replace(/\\s+/g, ' '),
     phone: studentForm.phone.trim(),
     homeAddress: studentForm.homeAddress.trim(),
   });
