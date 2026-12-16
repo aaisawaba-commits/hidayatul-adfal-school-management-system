@@ -1043,6 +1043,7 @@ const runOfflineSyncQueue = async (): Promise<void> => {
   const userId = await currentOfflineUserId();
   if (!userId) return;
   const writes = await listOfflineWrites(userId);
+  const syncErrors: string[] = [];
   for (const write of writes.sort((a, b) => a.createdAt - b.createdAt)) {
     if (!navigator.onLine) break;
     try {
@@ -1119,10 +1120,20 @@ const runOfflineSyncQueue = async (): Promise<void> => {
     } catch (error) {
       console.warn('Offline school data is still waiting to sync:', error);
       window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
-      throw error instanceof Error ? error : new Error('An offline record could not be synced. It remains safely queued.');
+      const message = error instanceof Error ? error.message : 'An offline record could not be synced. It remains safely queued.';
+      syncErrors.push(message);
+      // A network interruption should pause the queue. A data conflict or a
+      // record-specific validation/permission error should not block unrelated
+      // records from syncing; the failed record remains queued for review.
+      if (isNetworkFailure(error)) break;
     }
   }
   window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
+  if (syncErrors.length) {
+    const first = syncErrors[0];
+    const additional = syncErrors.length > 1 ? ' (' + (syncErrors.length - 1) + ' other record(s) also need review.)' : '';
+    throw new Error(first + additional + ' Failed records remain safely queued; other independent records were synced where possible.');
+  }
 };
 
 export const syncOfflineWrites = async (): Promise<void> => {
