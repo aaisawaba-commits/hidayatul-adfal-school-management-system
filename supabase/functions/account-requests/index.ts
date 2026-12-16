@@ -395,7 +395,7 @@ Deno.serve(async (req) => {
         .select("parent_user_id,student_id");
       if (linksError) throw linksError;
       return reply({
-        parents: (parents || []).map((p: any) => ({ userId: p.id, fullName: p.full_name || "", email: p.email || "", phone: p.phone || "" })),
+        parents: (parents || []).map((p: any) => ({ userId: p.id, fullName: p.full_name || "", email: p.email || "", phone: p.phone || "", phoneLogin: String(p.email || "").toLowerCase().endsWith("@parents.hidayatuladfal.school") })),
         students: students || [], links: links || [],
       });
     }
