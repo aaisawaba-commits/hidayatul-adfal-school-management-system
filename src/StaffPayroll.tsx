@@ -15,6 +15,8 @@ export default function StaffPayroll() {
   const [staff,setStaff]=useState<StaffSalary[]>([]);
   const [rows,setRows]=useState<PayrollRow[]>([]);
   const [history,setHistory]=useState<PayrollHistoryRow[]>([]);
+  const [financialHistory,setFinancialHistory]=useState<PayrollHistoryRow[]>([]);
+  const [financialYear,setFinancialYear]=useState(String(new Date().getFullYear()));
   const [fromMonth,setFromMonth]=useState(()=>{const d=new Date();d.setMonth(d.getMonth()-11);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');});
   const [toMonth,setToMonth]=useState(monthToday());
   const [month,setMonth]=useState(monthToday());
@@ -30,11 +32,14 @@ export default function StaffPayroll() {
   const loadStaff=async()=>{const {data,error:e}=await supabase.rpc('school_payroll_staff_list');if(e)throw e;setStaff((data||[]) as StaffSalary[]);};
   const loadPayroll=async()=>{const {data,error:e}=await supabase.rpc('school_payroll_list',{p_month:monthStart(month)});if(e)throw e;setRows((data||[]) as PayrollRow[]);};
   const loadHistory=async()=>{if(!fromMonth||!toMonth||fromMonth>toMonth){setError('Choose a valid history date range.');return;}const {data,error:e}=await supabase.rpc('school_payroll_history',{p_from_month:monthStart(fromMonth),p_to_month:monthStart(toMonth)});if(e)throw e;setHistory((data||[]) as PayrollHistoryRow[]);};
-  const refresh=async()=>{setLoading(true);setError('');try{await Promise.all([loadStaff(),loadPayroll(),loadHistory()]);}catch(e){setError(e instanceof Error?e.message:'Payroll could not be loaded.');}finally{setLoading(false);}};
+  const loadFinancialSummary=async()=>{const start=financialYear+'-01-01';const end=financialYear+'-12-01';const {data,error:e}=await supabase.rpc('school_payroll_history',{p_from_month:start,p_to_month:end});if(e)throw e;setFinancialHistory((data||[]) as PayrollHistoryRow[]);};
+  const refresh=async()=>{setLoading(true);setError('');try{await Promise.all([loadStaff(),loadPayroll(),loadHistory(),loadFinancialSummary()]);}catch(e){setError(e instanceof Error?e.message:'Payroll could not be loaded.');}finally{setLoading(false);}};
   useEffect(()=>{void refresh();},[]);
   useEffect(()=>{const s=staff.find(x=>x.staff_id===selected);if(s){setBasic(String(s.basic_salary||0));setAllowance(String(s.allowance||0));setDeduction(String(s.deduction||0));setEffective(s.effective_from||new Date().toISOString().slice(0,10));}},[selected,staff]);
   const totals=useMemo(()=>rows.reduce((a,r)=>({gross:a.gross+Number(r.basic_salary)+Number(r.allowance),deductions:a.deductions+Number(r.deduction),net:a.net+Number(r.net_salary),paid:a.paid+(r.payment_status==='Paid'?Number(r.net_salary):0),pending:a.pending+(r.payment_status==='Pending'?Number(r.net_salary):0)}),{gross:0,deductions:0,net:0,paid:0,pending:0}),[rows]);
   const analytics=useMemo(()=>history.reduce((a,r)=>({gross:a.gross+Number(r.gross_total||0),deductions:a.deductions+Number(r.deduction_total||0),net:a.net+Number(r.net_total||0),paid:a.paid+Number(r.paid_total||0),pending:a.pending+Number(r.pending_total||0),staffRecords:a.staffRecords+Number(r.staff_count||0)}),{gross:0,deductions:0,net:0,paid:0,pending:0,staffRecords:0}),[history]);
+  const financialTotals=useMemo(()=>financialHistory.reduce((a,r)=>({gross:a.gross+Number(r.gross_total||0),deductions:a.deductions+Number(r.deduction_total||0),net:a.net+Number(r.net_total||0),paid:a.paid+Number(r.paid_total||0),pending:a.pending+Number(r.pending_total||0),staffRecords:a.staffRecords+Number(r.staff_count||0)}),{gross:0,deductions:0,net:0,paid:0,pending:0,staffRecords:0}),[financialHistory]);
+  const financialColumns:ExportColumn[]=[{label:'Month',value:r=>r.payroll_month.slice(0,7)},{label:'Staff Count',value:r=>r.staff_count},{label:'Gross Payroll',value:r=>r.gross_total},{label:'Deductions',value:r=>r.deduction_total},{label:'Net Payroll',value:r=>r.net_total},{label:'Actually Paid',value:r=>r.paid_total},{label:'Pending',value:r=>r.pending_total}];
   const maxMonthlyNet=Math.max(1,...history.map(r=>Number(r.net_total||0)));
   const columns:ExportColumn[]=[{label:'Staff Member',value:r=>r.staff_name},{label:'Role',value:r=>r.staff_role},{label:'Basic Salary',value:r=>r.basic_salary},{label:'Allowance',value:r=>r.allowance},{label:'Deduction',value:r=>r.deduction},{label:'Net Salary',value:r=>r.net_salary},{label:'Status',value:r=>r.payment_status},{label:'Paid At',value:r=>r.paid_at?new Date(r.paid_at).toLocaleString('en-NG'):'—'},{label:'Payment Reference',value:r=>r.payment_reference||'—'}];
   const historyColumns:ExportColumn[]=[{label:'Payroll Month',value:r=>r.payroll_month.slice(0,7)},{label:'Staff Count',value:r=>r.staff_count},{label:'Gross Salary',value:r=>r.gross_total},{label:'Deductions',value:r=>r.deduction_total},{label:'Net Payroll',value:r=>r.net_total},{label:'Paid',value:r=>r.paid_total},{label:'Pending',value:r=>r.pending_total}];
@@ -44,6 +49,25 @@ export default function StaffPayroll() {
   return <section className="page-content">
     <div className="section-intro"><div><span className="eyebrow">STAFF FINANCE</span><h2>Staff Payroll Management</h2><p>Manage monthly salary records, allowances, deductions and payment status. All amounts are in Nigerian Naira.</p></div><span className="count-pill">OWNER ONLY</span></div>
     {error&&<div className="error-box">{error}</div>}{message&&<div className="notice-banner">{message}</div>}
+    <div className="panel form-panel" style={{marginTop:16}}>
+      <div className="panel-heading"><div><span className="eyebrow">ANNUAL STAFF FINANCIAL SUMMARY</span><h3>Staff Financial Summary</h3><p>Yearly view of recorded staff payroll costs and payments.</p></div><Wallet/></div>
+      <div className="attendance-controls"><label className="field"><span>Financial Year</span><select value={financialYear} onChange={e=>setFinancialYear(e.target.value)}>{Array.from({length:8},(_,i)=>String(new Date().getFullYear()-i)).map(y=><option key={y} value={y}>{y}</option>)}</select></label><button type="button" className="primary-btn" disabled={loading} onClick={async()=>{setLoading(true);setError('');try{await loadFinancialSummary();}catch(e){setError(e instanceof Error?e.message:'Staff financial summary could not be loaded.');}finally{setLoading(false);}}}>Run Annual Summary</button></div>
+      <div className="stats-grid" style={{marginTop:12}}>
+        <div className="stat-card"><span className="eyebrow">ACTUAL PAYROLL SPENDING</span><h3>{money(financialTotals.paid)}</h3><small>Payments marked as Paid</small></div>
+        <div className="stat-card"><span className="eyebrow">PENDING SALARY</span><h3>{money(financialTotals.pending)}</h3><small>Outstanding commitments</small></div>
+        <div className="stat-card"><span className="eyebrow">TOTAL GROSS PAYROLL</span><h3>{money(financialTotals.gross)}</h3><small>Before deductions</small></div>
+        <div className="stat-card"><span className="eyebrow">TOTAL NET PAYROLL</span><h3>{money(financialTotals.net)}</h3><small>Paid plus pending</small></div>
+      </div>
+      <div className="stats-grid" style={{marginTop:12}}>
+        <div className="stat-card"><span className="eyebrow">TOTAL DEDUCTIONS</span><h3>{money(financialTotals.deductions)}</h3></div>
+        <div className="stat-card"><span className="eyebrow">PAYROLL MONTHS</span><h3>{financialHistory.length}</h3><small>Months with payroll records</small></div>
+        <div className="stat-card"><span className="eyebrow">STAFF-MONTH RECORDS</span><h3>{financialTotals.staffRecords.toLocaleString('en-NG')}</h3></div>
+        <div className="stat-card"><span className="eyebrow">AVERAGE MONTHLY PAID</span><h3>{money(financialHistory.length?financialTotals.paid/financialHistory.length:0)}</h3><small>Across months with payroll</small></div>
+      </div>
+      <p className="form-hint">Actual spending includes only payroll payments recorded as Paid. Pending salaries are shown separately. This report covers payroll records only; other staff expenses are not included.</p>
+      <div className="table-actions" style={{marginTop:14}}><button type="button" className="quiet-btn" disabled={!financialHistory.length} onClick={()=>exportRowsCsv('Staff Financial Summary','staff-financial-summary-'+financialYear,financialHistory,financialColumns)}><Download size={16}/> Export Annual CSV</button><button type="button" className="quiet-btn" disabled={!financialHistory.length} onClick={()=>printRowsPdf('Staff Financial Summary · '+financialYear,financialHistory,financialColumns)}><Printer size={16}/> Print / Save PDF</button></div>
+      <div className="table-wrap"><table><thead><tr><th>Month</th><th>Staff</th><th>Gross Payroll</th><th>Deductions</th><th>Net Payroll</th><th>Actually Paid</th><th>Pending</th></tr></thead><tbody>{financialHistory.map(row=><tr key={row.payroll_month}><td><b>{monthLabel(row.payroll_month)}</b></td><td>{row.staff_count}</td><td>{money(row.gross_total)}</td><td>{money(row.deduction_total)}</td><td>{money(row.net_total)}</td><td><b>{money(row.paid_total)}</b></td><td>{money(row.pending_total)}</td></tr>)}</tbody></table>{!financialHistory.length&&<div className="empty-cell">No payroll records found for this year.</div>}</div>
+    </div>
     <div className="panel form-panel" style={{marginTop:16}}>
       <div className="panel-heading"><div><span className="eyebrow">PAYROLL ANALYTICS</span><h3>Payroll Analytics Dashboard</h3><p>Financial overview for the selected history period: {fromMonth} to {toMonth}.</p></div><ChartNoAxesCombined/></div>
       <div className="stats-grid" style={{marginTop:12}}>
