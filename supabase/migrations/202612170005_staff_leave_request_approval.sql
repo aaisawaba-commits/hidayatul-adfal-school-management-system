@@ -91,7 +91,7 @@ end $$;
 create or replace function public.school_staff_attendance_report(p_from date, p_to date)
 returns table(staff_id uuid, staff_name text, staff_role text, attendance_date date, check_in_at timestamptz, check_out_at timestamptz, attendance_status text)
 language plpgsql security definer set search_path=public
-as $
+as $$
 begin
   if auth.uid() is null or not exists (
     select 1 from public.profiles p where p.id=auth.uid() and p.is_active=true and p.role='owner'
@@ -115,7 +115,7 @@ begin
   left join public.school_calendar_closures h on d.day::date between h.closure_date and h.end_date
   where p.is_active=true and p.role<>'parent' and extract(isodow from d.day) between 1 and 5
   order by d.day desc,p.full_name;
-end $;
+end $$;
 
 revoke all on function public.school_staff_attendance_report(date,date) from public,anon;
 grant execute on function public.school_staff_attendance_report(date,date) to authenticated;
