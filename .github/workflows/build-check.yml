@@ -1,6 +1,9 @@
 name: Build check (no deployment) # validates audit improvements
 
 on:
+  pull_request:
+    branches:
+      - main
   push:
     branches:
       - feature/accountant-role
