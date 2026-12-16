@@ -2235,7 +2235,7 @@ if (passwordRecovery) {
                   attendance and results.
                 </p>
                 <div className="login-mode-switch" role="group" aria-label="Choose sign-in type">
-                  <button type="button" className={loginMode === 'staff' ? 'active' : ''} onClick={() => { setLoginMode('staff'); setLoginPassword(''); setErrorText(''); }}>Staff Login</button>
+                  <button type="button" className={loginMode === 'staff' ? 'active' : ''} onClick={() => { setLoginMode('staff'); setLoginPassword(''); setErrorText(''); }} >Email Login</button>
                   <button type="button" className={loginMode === 'parent' ? 'active' : ''} onClick={() => { setLoginMode('parent'); setLoginPassword(''); setErrorText(''); }}>Parent Login</button>
                 </div>
                 <form onSubmit={signIn}>
