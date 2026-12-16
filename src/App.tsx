@@ -4283,7 +4283,7 @@ if (passwordRecovery) {
                 <input
                   value={parentEmailSearch}
                   onChange={event => setParentEmailSearch(event.target.value)}
-                  placeholder="Search parent name or email..."
+                  placeholder="Search parent name, phone or email..."
                   aria-label="Search parent name or email"
                   style={{ width: '100%', maxWidth: 420 }}
                 />
