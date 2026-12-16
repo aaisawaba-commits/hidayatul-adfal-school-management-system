@@ -1,0 +1,60 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Download, Printer, RefreshCw, Wallet } from 'lucide-react';
+import { supabase } from './supabase';
+import { exportRowsCsv, printRowsPdf, type ExportColumn } from './exportUtils';
+
+type StaffSalary = { staff_id:string; staff_name:string; staff_role:string; basic_salary:number; allowance:number; deduction:number; effective_from:string|null };
+type PayrollRow = { payroll_id:string; staff_id:string; staff_name:string; staff_role:string; basic_salary:number; allowance:number; deduction:number; net_salary:number; payment_status:'Pending'|'Paid'; paid_at:string|null; payment_reference:string|null; payment_note:string|null };
+const money = (value:number) => '₦' + Number(value||0).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});
+const monthToday = () => { const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); };
+const monthStart = (value:string) => value+'-01';
+
+export default function StaffPayroll() {
+  const [staff,setStaff]=useState<StaffSalary[]>([]);
+  const [rows,setRows]=useState<PayrollRow[]>([]);
+  const [month,setMonth]=useState(monthToday());
+  const [selected,setSelected]=useState('');
+  const [basic,setBasic]=useState('');
+  const [allowance,setAllowance]=useState('0');
+  const [deduction,setDeduction]=useState('0');
+  const [effective,setEffective]=useState(new Date().toISOString().slice(0,10));
+  const [reference,setReference]=useState('');
+  const [note,setNote]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [loading,setLoading]=useState(false);
+  const [error,setError]=useState('');
+  const [message,setMessage]=useState('');
+  const loadStaff=async()=>{const {data,error:e}=await supabase.rpc('school_payroll_staff_list');if(e)throw e;setStaff((data||[]) as StaffSalary[]);};
+  const loadPayroll=async()=>{const {data,error:e}=await supabase.rpc('school_payroll_list',{p_month:monthStart(month)});if(e)throw e;setRows((data||[]) as PayrollRow[]);};
+  const refresh=async()=>{setLoading(true);setError('');try{await Promise.all([loadStaff(),loadPayroll()]);}catch(e){setError(e instanceof Error?e.message:'Payroll could not be loaded.');}finally{setLoading(false);}};
+  useEffect(()=>{void refresh();},[]);
+  useEffect(()=>{const s=staff.find(x=>x.staff_id===selected);if(s){setBasic(String(s.basic_salary||0));setAllowance(String(s.allowance||0));setDeduction(String(s.deduction||0));setEffective(s.effective_from||new Date().toISOString().slice(0,10));}},[selected,staff]);
+  const totals=useMemo(()=>rows.reduce((a,r)=>({gross:a.gross+Number(r.basic_salary)+Number(r.allowance),deductions:a.deductions+Number(r.deduction),net:a.net+Number(r.net_salary),paid:a.paid+(r.payment_status==='Paid'?Number(r.net_salary):0),pending:a.pending+(r.payment_status==='Pending'?Number(r.net_salary):0)}),{gross:0,deductions:0,net:0,paid:0,pending:0}),[rows]);
+  const columns:ExportColumn[]=[{label:'Staff Member',value:r=>r.staff_name},{label:'Role',value:r=>r.staff_role},{label:'Basic Salary',value:r=>r.basic_salary},{label:'Allowance',value:r=>r.allowance},{label:'Deduction',value:r=>r.deduction},{label:'Net Salary',value:r=>r.net_salary},{label:'Status',value:r=>r.payment_status},{label:'Paid At',value:r=>r.paid_at?new Date(r.paid_at).toLocaleString('en-NG'):'—'},{label:'Payment Reference',value:r=>r.payment_reference||'—'}];
+  const saveSalary=async()=>{if(!selected){setError('Select a staff member.');return;}setBusy(true);setError('');setMessage('');try{const {error:e}=await supabase.rpc('school_payroll_save_salary',{p_staff_id:selected,p_basic_salary:Number(basic),p_allowance:Number(allowance),p_deduction:Number(deduction),p_effective_from:effective});if(e)throw e;await loadStaff();setMessage('Salary details saved.');}catch(e){setError(e instanceof Error?e.message:'Salary details could not be saved.');}finally{setBusy(false);}};
+  const generate=async()=>{setBusy(true);setError('');setMessage('');try{const {data,error:e}=await supabase.rpc('school_payroll_generate',{p_month:monthStart(month)});if(e)throw e;await loadPayroll();setMessage(String(data||0)+' payroll record(s) generated. Existing records were not changed.');}catch(e){setError(e instanceof Error?e.message:'Payroll could not be generated.');}finally{setBusy(false);}};
+  const markPaid=async(row:PayrollRow)=>{const ref=window.prompt('Enter payment reference (optional):')||'';const paymentNote=window.prompt('Enter payment note (optional):')||'';setBusy(true);setError('');setMessage('');try{const {error:e}=await supabase.rpc('school_payroll_mark_paid',{p_payroll_id:row.payroll_id,p_reference:ref,p_note:paymentNote});if(e)throw e;await loadPayroll();setMessage('Payment recorded for '+row.staff_name+'.');}catch(e){setError(e instanceof Error?e.message:'Payment could not be recorded.');}finally{setBusy(false);}};
+  return <section className="page-content">
+    <div className="section-intro"><div><span className="eyebrow">STAFF FINANCE</span><h2>Staff Payroll Management</h2><p>Manage monthly salary records, allowances, deductions and payment status. All amounts are in Nigerian Naira.</p></div><span className="count-pill">OWNER ONLY</span></div>
+    {error&&<div className="error-box">{error}</div>}{message&&<div className="notice-banner">{message}</div>}
+    <div className="panel form-panel">
+      <div className="panel-heading"><div><span className="eyebrow">SALARY SETUP</span><h3>Staff Salary Details</h3><p>Save each staff member's monthly salary before generating payroll.</p></div><button type="button" className="quiet-btn" onClick={refresh} disabled={loading}><RefreshCw size={16}/> Refresh</button></div>
+      <div className="form-grid">
+        <label className="field"><span>Staff Member</span><select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select staff member</option>{staff.map(s=><option key={s.staff_id} value={s.staff_id}>{s.staff_name} · {s.staff_role}</option>)}</select></label>
+        <label className="field"><span>Basic Monthly Salary (₦)</span><input type="number" min="0" step="0.01" value={basic} onChange={e=>setBasic(e.target.value)}/></label>
+        <label className="field"><span>Monthly Allowance (₦)</span><input type="number" min="0" step="0.01" value={allowance} onChange={e=>setAllowance(e.target.value)}/></label>
+        <label className="field"><span>Monthly Deduction (₦)</span><input type="number" min="0" step="0.01" value={deduction} onChange={e=>setDeduction(e.target.value)}/></label>
+        <label className="field"><span>Effective From</span><input type="date" value={effective} onChange={e=>setEffective(e.target.value)}/></label>
+      </div>
+      {selected&&<p className="form-hint">Estimated net monthly salary: <b>{money(Number(basic||0)+Number(allowance||0)-Number(deduction||0))}</b></p>}
+      <button type="button" className="primary-btn" disabled={busy||!selected||!basic||Number(basic)<0||Number(allowance)<0||Number(deduction)<0||Number(deduction)>Number(basic)+Number(allowance)} onClick={saveSalary}>Save Salary Details</button>
+    </div>
+    <div className="panel form-panel" style={{marginTop:16}}>
+      <div className="panel-heading"><div><span className="eyebrow">MONTHLY PAYROLL</span><h3>Generate and Manage Payroll</h3><p>Generation creates a monthly snapshot from saved salary details. It does not overwrite existing payroll or payment records.</p></div><Wallet/></div>
+      <div className="attendance-controls"><label>Payroll Month<input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label><button type="button" className="primary-btn" disabled={busy||!month} onClick={generate}>Generate Monthly Payroll</button><button type="button" className="quiet-btn" disabled={loading} onClick={loadPayroll}>Load Payroll</button></div>
+      <div className="stats-grid" style={{marginTop:16}}><div className="stat-card"><span className="eyebrow">TOTAL NET PAY</span><h3>{money(totals.net)}</h3></div><div className="stat-card"><span className="eyebrow">PAID</span><h3>{money(totals.paid)}</h3></div><div className="stat-card"><span className="eyebrow">PENDING</span><h3>{money(totals.pending)}</h3></div><div className="stat-card"><span className="eyebrow">STAFF ON PAYROLL</span><h3>{rows.length}</h3></div></div>
+      <div className="table-actions" style={{marginTop:14}}><button type="button" className="quiet-btn" disabled={!rows.length} onClick={()=>exportRowsCsv('staff-payroll-'+month,rows,columns)}><Download size={16}/> Export CSV</button><button type="button" className="quiet-btn" disabled={!rows.length} onClick={()=>printRowsPdf('Staff Payroll · '+month,rows,columns)}><Printer size={16}/> Print / Save PDF</button></div>
+      <div className="table-wrap"><table><thead><tr><th>Staff Member</th><th>Role</th><th>Basic</th><th>Allowance</th><th>Deduction</th><th>Net Salary</th><th>Status</th><th>Action</th></tr></thead><tbody>{rows.map(row=><tr key={row.payroll_id}><td><b>{row.staff_name}</b></td><td>{row.staff_role}</td><td>{money(row.basic_salary)}</td><td>{money(row.allowance)}</td><td>{money(row.deduction)}</td><td><b>{money(row.net_salary)}</b></td><td><span className="class-tag">{row.payment_status}</span></td><td>{row.payment_status==='Pending'?<button type="button" className="primary-btn" disabled={busy} onClick={()=>markPaid(row)}>Mark as Paid</button>:<small>{row.paid_at?new Date(row.paid_at).toLocaleDateString('en-NG'):'Paid'}</small>}</td></tr>)}</tbody></table>{!rows.length&&<div className="empty-cell">No payroll records for this month. Save staff salary details, then generate payroll.</div>}</div>
+    </div>
+  </section>;
+}
