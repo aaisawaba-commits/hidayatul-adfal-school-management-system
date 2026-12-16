@@ -4297,7 +4297,7 @@ if (passwordRecovery) {
                 <div style={{ display: 'grid', gap: 12 }}>
                   {parentEmailParents.filter(parent => {
                     const term = parentEmailSearch.trim().toLowerCase();
-                    return !term || String(parent.name || '').toLowerCase().includes(term) || String(parent.email || '').toLowerCase().includes(term);
+                    return !term || String(parent.name || '').toLowerCase().includes(term) || String(parent.email || '').toLowerCase().includes(term) || String(parent.phone || '').toLowerCase().includes(term);
                   }).map(parent => (
                     <div key={parent.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap', border: '1px solid var(--border-color, #e5e7eb)', borderRadius: 12, padding: 14 }}>
                       <div style={{ minWidth: 220, flex: 1 }}>
