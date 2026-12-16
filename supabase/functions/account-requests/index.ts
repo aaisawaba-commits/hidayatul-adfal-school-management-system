@@ -9,13 +9,13 @@ const reply = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const clean = (value: unknown, max: number) => typeof value === "string" ? value.trim().slice(0, max) : "";
 const normalizeNigeriaPhone = (value: string) => {
-  let digits = value.replace(/\\D/g, "");
+  let digits = value.replace(/\D/g, "");
   if (digits.startsWith("0") && digits.length === 11) digits = "234" + digits.slice(1);
   else if (digits.length === 10) digits = "234" + digits;
-  if (!/^234[789]\\d{9}$/.test(digits)) return "";
+  if (!/^234[789]\d{9}$/.test(digits)) return "";
   return "+" + digits;
 };
-const parentLoginEmail = (phone: string) => "parent-" + phone.replace(/\\D/g, "") + "@parents.hidayatuladfal.school";
+const parentLoginEmail = (phone: string) => "parent-" + phone.replace(/\D/g, "") + "@parents.hidayatuladfal.school";
 const sectionForClass = (value: string) => {
   const name = value.trim().toLowerCase();
   if (name.startsWith("primary") || name.startsWith("pri")) return "primary";
@@ -286,13 +286,13 @@ Deno.serve(async (req) => {
 
     if (action === "create-parent-phone") {
       if (!canManageLinks) return reply({ error: "Only authorized school management can create Parent Portal accounts." }, 403);
-      const fullName = clean(body.fullName, 120).replace(/\\s+/g, " ");
+      const fullName = clean(body.fullName, 120).replace(/\s+/g, " ");
       const phone = normalizeNigeriaPhone(clean(body.phone, 30));
       const pin = clean(body.pin, 20);
       const studentIds = Array.isArray(body.studentIds)
         ? [...new Set(body.studentIds.map((id: unknown) => clean(id, 80)).filter(Boolean))]
         : [];
-      if (fullName.length < 2 || !phone || !/^\\d{8}$/.test(pin) || !studentIds.length || studentIds.length > 20) {
+      if (fullName.length < 2 || !phone || !/^\d{8}$/.test(pin) || !studentIds.length || studentIds.length > 20) {
         return reply({ error: "Enter the guardian name, a valid Nigerian phone number, an 8-digit PIN and select at least one child (maximum 20)." }, 400);
       }
       if (studentIds.some((id: string) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))) {
