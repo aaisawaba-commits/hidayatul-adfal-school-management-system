@@ -600,7 +600,12 @@ const onlineApi = {
     }
 
     if (path === '/api/students') {
-      const { data, error } = await supabase.rpc('school_register_student_with_profile', {
+      const localId = String(body.localId || '');
+      const requestId = localId.startsWith('offline-student-') ? localId.slice('offline-student-'.length) : '';
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
+        throw new Error('Student registration request is missing a valid safety ID. Please refresh and try again.');
+      }
+      const { data, error } = await supabase.rpc('school_register_student_with_request', {
         p_full_name: body.fullName,
         p_class_name: body.className,
         p_gender: body.gender,
@@ -608,6 +613,7 @@ const onlineApi = {
         p_phone: body.phone || '',
         p_date_of_birth: body.dateOfBirth || '',
         p_home_address: body.homeAddress || '',
+        p_request_id: requestId,
       });
       const row = unwrap(data, error);
       return { data: { student: mapStudent(row as AnyRow) } };
@@ -1190,6 +1196,10 @@ export const api = {
   },
 
   async post(path: string, body: AnyRow = {}): Promise<ApiResponse> {
+    if (path === '/api/students') {
+      const localId = String(body.localId || ('offline-student-' + crypto.randomUUID()));
+      body = { ...body, localId };
+    }
     if (path === '/api/students' && typeof navigator !== 'undefined' && !navigator.onLine) {
       const userId = await currentOfflineUserId();
       if (!userId) throw new Error('Sign in while connected to the internet before registering students offline.');
@@ -1239,7 +1249,7 @@ export const api = {
       if (path === '/api/students' && isNetworkFailure(error)) {
         const userId = await currentOfflineUserId();
         if (!userId) throw error;
-        const localId = 'offline-student-' + crypto.randomUUID();
+        const localId = String(body.localId || '');
         const student = {
           id: localId, admissionNo: 'PENDING SYNC', fullName: String(body.fullName || '').trim(),
           className: String(body.className || '').trim(), gender: String(body.gender || 'Male'),
