@@ -22,6 +22,7 @@ on:
       - feat/staff-attendance-punctuality
       - feature/staff-payroll-management
       - feature/staff-expenses-management
+      - feature/automatic-parent-fee-reminders
       - feature/school-wide-financial-dashboard
       - fix/school-finance-cashflow-dates
       - export-reports-other-sections

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Download, Printer, RefreshCw, History, AlertCircle } from 'lucide-react';
+import { Download, Printer, RefreshCw, History, AlertCircle, BellRing } from 'lucide-react';
 import { supabase } from './supabase';
 import { exportRowsCsv, printRowsPdf, type ExportColumn } from './exportUtils';
 
@@ -40,6 +40,8 @@ export default function StudentFeePaymentHistory({ classOptions, role }: { class
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [sendingReminder, setSendingReminder] = useState(false);
+  const [reminderNotice, setReminderNotice] = useState('');
 
   const roleSection = role === 'accountant_primary' || role === 'headmaster_primary' ? 'primary'
     : role === 'accountant_junior' || role === 'principal_junior' ? 'junior'
@@ -60,6 +62,40 @@ export default function StudentFeePaymentHistory({ classOptions, role }: { class
     } catch (e) {
       setError(e instanceof Error ? e.message : 'The report could not be loaded.');
     } finally { setLoading(false); }
+  };
+
+  const sendFeeReminders = async () => {
+    if (!loaded || !debtors.length) return;
+    const confirmed = window.confirm(
+      'Send fee reminders to parents of ' + debtors.length + ' outstanding fee account(s) for ' + session + ' · ' + term + '? Parents with multiple fee categories will receive one combined reminder per child.'
+    );
+    if (!confirmed) return;
+    setSendingReminder(true);
+    setError('');
+    setReminderNotice('');
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke('parent-notifications', {
+        body: {
+          action: 'fee-reminder',
+          academicSession: session.trim(),
+          term,
+          className: className === 'All Classes' ? '' : className,
+          feeCategory: category === 'All Categories' ? '' : category,
+        },
+      });
+      if (invokeError) throw new Error(invokeError.message || 'Fee reminders could not be sent.');
+      if (data?.error) throw new Error(data.error);
+      setReminderNotice(
+        'Fee reminders created: ' + Number(data?.notifications || 0) +
+        '. Emails sent: ' + Number(data?.emailsSent || 0) +
+        '. Emails not sent: ' + Number(data?.emailsNotSent || 0) +
+        '. Parents without a linked account: ' + Number(data?.unlinkedStudents || 0) + '.'
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Fee reminders could not be sent.');
+    } finally {
+      setSendingReminder(false);
+    }
   };
 
   const rows = useMemo<FeeRow[]>(() => accounts.map(account => {
@@ -114,6 +150,7 @@ export default function StudentFeePaymentHistory({ classOptions, role }: { class
   return <section className="page-content">
     <div className="section-intro"><div><span className="eyebrow">SCHOOL FINANCE</span><h2>Student Fee Payment History & Defaulters Report</h2><p>Review individual student receipts and identify fee accounts with unpaid balances.</p></div><span className="count-pill">FEE REPORT</span></div>
     {error && <div className="error-banner">{error}</div>}
+    {reminderNotice && <div className="success-banner">{reminderNotice}</div>}
     <div className="panel form-panel">
       <div className="panel-heading"><div><span className="eyebrow">REPORT FILTERS</span><h3>Academic period and student filters</h3><p>Payment history includes receipt date, receipt number, method and staff receiver. Voided receipts remain visible but are excluded from balances.</p></div><History /></div>
       <div className="attendance-controls">
@@ -139,6 +176,7 @@ export default function StudentFeePaymentHistory({ classOptions, role }: { class
         {view === 'defaulters' ? <>
           <div className="panel-heading" style={{ marginTop: 20 }}><div><span className="eyebrow">OUTSTANDING ACCOUNTS</span><h3>Students with unpaid balances</h3><p>Each row is one student fee category account. Students may appear more than once if they owe multiple fee categories.</p></div></div>
           <div className="table-actions">
+            <button type="button" className="primary-btn" disabled={!debtors.length || sendingReminder} onClick={sendFeeReminders}><BellRing size={16}/>{sendingReminder ? 'Sending Reminders…' : 'Send Parent Fee Reminders'}</button>
             <button type="button" className="quiet-btn" disabled={!debtors.length} onClick={() => exportRowsCsv('Student Fee Defaulters', 'student-fee-defaulters-' + session.replaceAll('/', '-') + '-' + term.toLowerCase().replaceAll(' ', '-'), debtors, debtorColumns)}><Download size={16}/> Export Defaulters CSV</button>
             <button type="button" className="quiet-btn" disabled={!debtors.length} onClick={() => printRowsPdf('Student Fee Defaulters · ' + session + ' · ' + term, debtors, debtorColumns)}><Printer size={16}/> Print / Save PDF</button>
           </div>

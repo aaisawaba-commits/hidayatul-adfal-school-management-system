@@ -150,7 +150,7 @@ const sendParentEmail = async (to: string, subject: string, title: string, body:
 };
 
 const saveAndSend = async (input: {
-  parentId: string; parentEmail: string; studentId: string; type: "result_published" | "weekly_attendance" | "test";
+  parentId: string; parentEmail: string; studentId: string; type: "result_published" | "weekly_attendance" | "test" | "fee_reminder";
   eventKey: string; title: string; body: string; metadata: Record<string, unknown>; subject: string; details: Record<string, unknown>;
 }) => {
   const { data: existing, error: findError } = await admin.from("school_parent_notifications")
@@ -313,6 +313,119 @@ const sendWeeklyAttendance = async () => {
   return { notifications, emailsSent, emailsFailed, weekStart: monday, weekEnd: today };
 };
 
+
+const sendFeeReminders = async (actorId: string, session: string, term: string, classNameFilter: string, feeCategoryFilter: string) => {
+  const { data: actor, error: actorError } = await admin.from("profiles")
+    .select("role,is_active").eq("id", actorId).maybeSingle();
+  if (actorError || actor?.is_active !== true) throw new Error("Your school account is not active.");
+  const role = String(actor.role || "");
+  const allowedRoles = ["accountant", "accountant_primary", "accountant_junior", "accountant_senior", "owner", "principal", "headmaster", "principal_junior", "principal_senior", "headmaster_primary"];
+  if (!allowedRoles.includes(role)) throw new Error("You are not authorized to send School Fees reminders.");
+  if (!session || !["1st Term", "2nd Term", "3rd Term"].includes(term)) throw new Error("Choose a valid academic session and term.");
+  if (feeCategoryFilter && !["school_fees", "examination_fee", "pta_fee"].includes(feeCategoryFilter)) throw new Error("Choose a valid fee category.");
+  const actorSection = role === "accountant_primary" || role === "headmaster_primary" ? "primary"
+    : role === "accountant_junior" || role === "principal_junior" ? "junior"
+    : role === "accountant_senior" || role === "principal_senior" ? "senior" : "";
+  if (classNameFilter && actorSection && sectionForClass(classNameFilter) !== actorSection) {
+    throw new Error("You can send reminders only for your assigned school section.");
+  }
+  const { data: accounts, error: accountsError } = await admin.from("school_fee_accounts")
+    .select("id,student_id,student_name_snapshot,class_name,fee_category,amount_due,is_exempted")
+    .eq("academic_session", session).eq("term", term);
+  if (accountsError) throw accountsError;
+  const scopedAccounts = (accounts || []).filter((account: any) =>
+    (!actorSection || sectionForClass(String(account.class_name || "")) === actorSection) &&
+    (!classNameFilter || account.class_name === classNameFilter) &&
+    (!feeCategoryFilter || account.fee_category === feeCategoryFilter)
+  );
+  const accountIds = scopedAccounts.map((account: any) => String(account.id));
+  if (!accountIds.length) return { notifications: 0, emailsSent: 0, emailsNotSent: 0, unlinkedStudents: 0, studentsReminded: 0 };
+  const payments: any[] = [];
+  for (let offset = 0; offset < accountIds.length; offset += 200) {
+    const { data, error } = await admin.from("school_fee_payments")
+      .select("account_id,amount_paid,voided_at").in("account_id", accountIds.slice(offset, offset + 200));
+    if (error) throw error;
+    payments.push(...(data || []));
+  }
+  const paidByAccount = new Map<string, number>();
+  for (const payment of payments) {
+    if (payment.voided_at) continue;
+    const id = String(payment.account_id);
+    paidByAccount.set(id, (paidByAccount.get(id) || 0) + Number(payment.amount_paid || 0));
+  }
+  const byStudent = new Map<string, { name: string; className: string; balances: { category: string; balance: number }[] }>();
+  for (const account of scopedAccounts) {
+    if (account.is_exempted) continue;
+    const balance = Math.max(0, Number(account.amount_due || 0) - (paidByAccount.get(String(account.id)) || 0));
+    if (balance <= 0.009) continue;
+    const studentId = String(account.student_id);
+    const item = byStudent.get(studentId) || {
+      name: String(account.student_name_snapshot || "Student"),
+      className: String(account.class_name || ""),
+      balances: [],
+    };
+    item.balances.push({ category: String(account.fee_category), balance });
+    byStudent.set(studentId, item);
+  }
+  const studentIds = [...byStudent.keys()];
+  if (!studentIds.length) return { notifications: 0, emailsSent: 0, emailsNotSent: 0, unlinkedStudents: 0, studentsReminded: 0 };
+  const { data: links, error: linksError } = await admin.from("school_parent_links")
+    .select("parent_user_id,student_id").in("student_id", studentIds);
+  if (linksError) throw linksError;
+  const parentIds = [...new Set((links || []).map((link: any) => String(link.parent_user_id)))];
+  const { data: parentProfiles, error: profilesError } = parentIds.length
+    ? await admin.from("profiles").select("id,email,role,is_active").in("id", parentIds)
+    : { data: [], error: null } as any;
+  if (profilesError) throw profilesError;
+  const parents = new Map((parentProfiles || [])
+    .filter((parent: any) => parent.role === "parent" && parent.is_active === true)
+    .map((parent: any) => [String(parent.id), String(parent.email || "")]));
+  const today = dateInLagos(new Date());
+  let notifications = 0, emailsSent = 0, emailsNotSent = 0;
+  const remindedStudents = new Set<string>();
+  const linkedStudents = new Set<string>();
+  for (const link of links || []) {
+    const studentId = String(link.student_id);
+    const parentId = String(link.parent_user_id);
+    const student = byStudent.get(studentId);
+    const parentEmail = parents.get(parentId);
+    if (!student || parentEmail === undefined) continue;
+    linkedStudents.add(studentId);
+    const totalOutstanding = student.balances.reduce((sum, item) => sum + item.balance, 0);
+    const breakdown = student.balances.map(item =>
+      (item.category === "school_fees" ? "School Fees" : item.category === "examination_fee" ? "Examination Fee" : "PTA Fee") + ": ₦" +
+      item.balance.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    ).join("; ");
+    const eventKey = [parentId, studentId, session, term, today, "fee-reminder"].join(":");
+    const result = await saveAndSend({
+      parentId, parentEmail, studentId, type: "fee_reminder", eventKey,
+      title: "Outstanding school fees reminder",
+      body: student.name + " has an outstanding balance of ₦" +
+        totalOutstanding.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) +
+        " for " + term + " (" + session + "). Please sign in to the Parent Portal to review the fee ledger.",
+      metadata: {
+        studentName: student.name, className: student.className, session, term, reminderDate: today,
+        totalOutstanding, feeBreakdown: student.balances,
+      },
+      subject: "School fees reminder: " + student.name,
+      details: {
+        Student: student.name, Class: student.className, Session: session, Term: term,
+        "Outstanding balance": "₦" + totalOutstanding.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+        "Fee breakdown": breakdown,
+      },
+    });
+    if (result.created) notifications++;
+    if (result.emailed) emailsSent++;
+    if (!result.emailed) emailsNotSent++;
+    remindedStudents.add(studentId);
+  }
+  return {
+    notifications, emailsSent, emailsNotSent,
+    unlinkedStudents: Math.max(0, studentIds.length - linkedStudents.size),
+    studentsReminded: remindedStudents.size,
+  };
+};
+
 const sendParentTestNotification = async (parentId: string) => {
   const { data: parent, error: parentError } = await admin.from("profiles")
     .select("role,is_active,email").eq("id", parentId).maybeSingle();
@@ -367,6 +480,13 @@ Deno.serve(async (req) => {
     }
     if (action === "test-parent-notification") {
       return reply(await sendParentTestNotification(authData.user.id));
+    }
+    if (action === "fee-reminder") {
+      const session = clean(body.academicSession, 40);
+      const term = clean(body.term, 30);
+      const className = clean(body.className, 100);
+      const feeCategory = clean(body.feeCategory, 40);
+      return reply({ ok: true, ...(await sendFeeReminders(authData.user.id, session, term, className, feeCategory)) });
     }
     if (action === "results-published") {
       const session = clean(body.session, 40);
