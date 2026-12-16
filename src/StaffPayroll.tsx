@@ -3,6 +3,7 @@ import { Download, Printer, RefreshCw, Wallet, ChartNoAxesCombined, TrendingUp }
 import { supabase } from './supabase';
 import StaffExpenses from './StaffExpenses';
 import StaffFinancialOverview from './StaffFinancialOverview';
+import StaffFinancialBudgetForecast from './StaffFinancialBudgetForecast';
 import { exportRowsCsv, printRowsPdf, type ExportColumn } from './exportUtils';
 
 type StaffSalary = { staff_id:string; staff_name:string; staff_role:string; basic_salary:number; allowance:number; deduction:number; effective_from:string|null };
@@ -52,6 +53,7 @@ export default function StaffPayroll() {
     <div className="section-intro"><div><span className="eyebrow">STAFF FINANCE</span><h2>Staff Payroll Management</h2><p>Manage monthly salary records, allowances, deductions and payment status. All amounts are in Nigerian Naira.</p></div><span className="count-pill">OWNER ONLY</span></div>
     {error&&<div className="error-box">{error}</div>}{message&&<div className="notice-banner">{message}</div>}
     <StaffFinancialOverview />
+    <StaffFinancialBudgetForecast />
     <div className="panel form-panel" style={{marginTop:16}}>
       <div className="panel-heading"><div><span className="eyebrow">ANNUAL STAFF FINANCIAL SUMMARY</span><h3>Staff Financial Summary</h3><p>Yearly view of recorded staff payroll costs and payments.</p></div><Wallet/></div>
       <div className="attendance-controls"><label className="field"><span>Financial Year</span><select value={financialYear} onChange={e=>setFinancialYear(e.target.value)}>{Array.from({length:8},(_,i)=>String(new Date().getFullYear()-i)).map(y=><option key={y} value={y}>{y}</option>)}</select></label><button type="button" className="primary-btn" disabled={loading} onClick={async()=>{setLoading(true);setError('');try{await loadFinancialSummary();}catch(e){setError(e instanceof Error?e.message:'Staff financial summary could not be loaded.');}finally{setLoading(false);}}}>Run Annual Summary</button></div>
