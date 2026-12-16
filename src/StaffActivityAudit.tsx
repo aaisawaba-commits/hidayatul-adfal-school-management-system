@@ -18,6 +18,7 @@ type ActivityRow = {
 
 const label = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, char => char.toUpperCase());
 const dateTime = (value: string) => new Date(value).toLocaleString('en-NG', { timeZone: 'Africa/Lagos' });
+const dateKey = (value: string | Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit' }).format(typeof value === 'string' ? new Date(value) : value);
 const valueText = (value: any) => value === null || value === undefined ? '—' : typeof value === 'object' ? JSON.stringify(value) : String(value);
 
 export default function StaffActivityAudit() {
@@ -81,6 +82,32 @@ export default function StaffActivityAudit() {
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const pageRows = filtered.slice((page - 1) * pageSize, page * pageSize);
 
+  const summary = useMemo(() => {
+    const today = dateKey(new Date());
+    const days = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date();
+      date.setDate(date.getDate() - (6 - index));
+      return dateKey(date);
+    });
+    const dailyCounts = days.map(day => ({
+      day,
+      label: new Intl.DateTimeFormat('en-NG', { timeZone: 'Africa/Lagos', weekday: 'short' }).format(new Date(day + 'T12:00:00')),
+      count: rows.filter(row => dateKey(row.created_at) === day).length,
+    }));
+    const actionCounts = new Map<string, number>();
+    rows.forEach(row => actionCounts.set(row.action, (actionCounts.get(row.action) || 0) + 1));
+    const topActions = [...actionCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
+    return {
+      total: rows.length,
+      today: rows.filter(row => dateKey(row.created_at) === today).length,
+      lastSevenDays: dailyCounts.reduce((sum, item) => sum + item.count, 0),
+      staff: new Set(rows.map(row => row.actor_id).filter(Boolean)).size,
+      dailyCounts,
+      topActions,
+      peak: Math.max(1, ...dailyCounts.map(item => item.count)),
+    };
+  }, [rows]);
+
   const clearFilters = () => {
     setSearch(''); setStaffFilter(''); setActionFilter(''); setClassFilter('');
     setFromDate(''); setToDate(''); setExpandedId(null);
@@ -105,6 +132,39 @@ export default function StaffActivityAudit() {
         <span className="count-pill">{filtered.length} MATCHING RECORDS</span>
       </div>
       {error && <div className="error-box">{error}</div>}
+      <div className="fees-grid" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:12,marginBottom:14}}>
+        {[
+          { label: 'AUDIT RECORDS LOADED', value: summary.total, note: 'Latest records available' },
+          { label: 'ACTIVITY TODAY', value: summary.today, note: 'Nigeria time' },
+          { label: 'LAST 7 DAYS', value: summary.lastSevenDays, note: 'Recent activity' },
+          { label: 'STAFF MEMBERS', value: summary.staff, note: 'Unique staff accounts' },
+        ].map(card => <div key={card.label} className="panel" style={{padding:16}}>
+          <span className="eyebrow">{card.label}</span>
+          <div style={{fontSize:28,fontWeight:750,lineHeight:1.25,margin:'8px 0 4px'}}>{card.value.toLocaleString()}</div>
+          <span className="muted-text" style={{fontSize:12}}>{card.note}</span>
+        </div>)}
+      </div>
+      <div className="fees-grid" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(260px,1fr))',gap:12,marginBottom:14}}>
+        <div className="panel" style={{padding:16}}>
+          <div className="panel-heading" style={{marginBottom:12}}><div><span className="eyebrow">ACTIVITY TREND</span><h3>Last 7 days</h3></div></div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(7,minmax(0,1fr))',gap:8,alignItems:'end',minHeight:112}}>
+            {summary.dailyCounts.map(item => <div key={item.day} style={{display:'flex',flexDirection:'column',alignItems:'center',gap:6,minWidth:0}}>
+              <strong style={{fontSize:12}}>{item.count}</strong>
+              <div title={item.day + ': ' + item.count + ' activities'} style={{height:Math.max(5,Math.round((item.count / summary.peak) * 64)),width:'100%',maxWidth:28,borderRadius:'5px 5px 2px 2px',background:'var(--accent, #2563eb)',opacity:item.count ? 0.9 : 0.2}}/>
+              <span className="muted-text" style={{fontSize:10}}>{item.label}</span>
+            </div>)}
+          </div>
+        </div>
+        <div className="panel" style={{padding:16}}>
+          <div className="panel-heading" style={{marginBottom:12}}><div><span className="eyebrow">MOST COMMON ACTIONS</span><h3>Activity breakdown</h3></div></div>
+          {summary.topActions.length ? <div style={{display:'grid',gap:12}}>
+            {summary.topActions.map(([action,count]) => <div key={action}>
+              <div style={{display:'flex',justifyContent:'space-between',gap:10,marginBottom:5}}><span>{label(action)}</span><strong>{count}</strong></div>
+              <div style={{height:7,borderRadius:8,background:'var(--border-color, #e5e7eb)',overflow:'hidden'}}><div style={{height:'100%',width:(count / summary.total * 100)+'%',borderRadius:8,background:'var(--accent, #2563eb)'}}/></div>
+            </div>)}
+          </div> : <p className="muted-text">No activity has been recorded yet.</p>}
+        </div>
+      </div>
       <div className="panel form-panel">
         <div className="panel-heading">
           <div><span className="eyebrow">AUDIT HISTORY</span><h3>Staff activity</h3><p>Records are read-only and cannot be edited or deleted from this screen.</p></div>
