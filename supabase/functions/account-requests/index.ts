@@ -16,6 +16,7 @@ const normalizeNigeriaPhone = (value: string) => {
   return "+" + digits;
 };
 const parentLoginEmail = (phone: string) => "parent-" + phone.replace(/\D/g, "") + "@parents.hidayatuladfal.school";
+const isStrongParentPin = (value: string) => /^\\d{8}$/.test(value) && new Set(value).size >= 4 && value !== "12345678" && value !== "87654321";
 const sectionForClass = (value: string) => {
   const name = value.trim().toLowerCase();
   if (name.startsWith("primary") || name.startsWith("pri")) return "primary";
@@ -288,8 +289,8 @@ Deno.serve(async (req) => {
       if (!canManageLinks) return reply({ error: "Only authorized school management can reset Parent Portal PINs." }, 403);
       const parentId = clean(body.parentId, 80);
       const pin = clean(body.pin, 20);
-      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(parentId) || !/^\d{8}$/.test(pin)) {
-        return reply({ error: "Choose a valid Parent Account and enter an 8-digit PIN." }, 400);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(parentId) || !isStrongParentPin(pin)) {
+        return reply({ error: "Choose a valid Parent Account and an 8-digit PIN with at least 4 different digits. Avoid simple sequences." }, 400);
       }
       const { data: parent, error: parentError } = await admin.from("profiles")
         .select("id,email,role,is_active").eq("id", parentId).maybeSingle();
@@ -324,8 +325,8 @@ Deno.serve(async (req) => {
       const studentIds = Array.isArray(body.studentIds)
         ? [...new Set(body.studentIds.map((id: unknown) => clean(id, 80)).filter(Boolean))]
         : [];
-      if (fullName.length < 2 || !phone || !/^\d{8}$/.test(pin) || !studentIds.length || studentIds.length > 20) {
-        return reply({ error: "Enter the guardian name, a valid Nigerian phone number, an 8-digit PIN and select at least one child (maximum 20)." }, 400);
+      if (fullName.length < 2 || !phone || !isStrongParentPin(pin) || !studentIds.length || studentIds.length > 20) {
+        return reply({ error: "Enter the guardian name, a valid Nigerian phone number, an 8-digit PIN with at least 4 different digits, and select at least one child (maximum 20). Avoid simple PIN sequences." }, 400);
       }
       if (studentIds.some((id: string) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))) {
         return reply({ error: "The selected student list contains an invalid record." }, 400);
