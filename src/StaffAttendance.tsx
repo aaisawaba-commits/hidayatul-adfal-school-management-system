@@ -76,7 +76,8 @@ export default function StaffAttendance({ isOwner }: { isOwner: boolean }) {
     if (leaveResult.error) throw leaveResult.error;
     setStaffDirectory(staffResult.data || []);
     setHolidays(holidayResult.data || []);
-    setLeaveRows(leaveResult.data || []);\n    await loadLeaveRequests();
+    setLeaveRows(leaveResult.data || []);
+    await loadLeaveRequests();
     if (!leaveStaffId && staffResult.data?.length) setLeaveStaffId(staffResult.data[0].staff_id);
   };
   useEffect(() => { void refresh(); void loadLeaveRequests().catch(err => setError(err instanceof Error ? err.message : 'Leave requests could not be loaded.')); if (isOwner) void loadManagementData().catch(err => setError(err instanceof Error ? err.message : 'Attendance settings could not be loaded.')); }, []);
