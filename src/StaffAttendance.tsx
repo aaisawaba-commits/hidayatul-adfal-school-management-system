@@ -20,7 +20,7 @@ const timeText = (value: string | null) => value
   ? new Date(value).toLocaleTimeString('en-NG', { timeZone: 'Africa/Lagos', hour: '2-digit', minute: '2-digit', hour12: true })
   : '—';
 
-export default function StaffAttendance() {
+export default function StaffAttendance({ isOwner }: { isOwner: boolean }) {
   const [todayRecord, setTodayRecord] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -107,7 +107,7 @@ export default function StaffAttendance() {
       </div>
       <p className="form-hint">The system records the server time, so changing your phone clock will not change your attendance time.</p>
     </div>
-    <div className="panel form-panel">
+    {isOwner && <div className="panel form-panel">
       <div className="panel-heading"><div><span className="eyebrow">OWNER REPORT</span><h3>Staff attendance report</h3><p>Weekdays with no check-in are counted as Absent. Arrival after 7:30 AM is Late.</p></div><CalendarCheck size={22}/></div>
       <div className="attendance-controls">
         <label>From <input type="date" value={fromDate} onChange={e => setFromDate(e.target.value)}/></label>
@@ -119,14 +119,14 @@ export default function StaffAttendance() {
           {[['PRESENT',totals.present],['LATE',totals.late],['ABSENT',totals.absent]].map(([label,value])=><div className="panel" style={{padding:14}} key={String(label)}><span className="eyebrow">{label}</span><div style={{fontSize:26,fontWeight:750,marginTop:6}}>{value}</div></div>)}
         </div>
         <div style={{display:'flex',gap:8,flexWrap:'wrap',marginBottom:12}}>
-          <button type="button" className="quiet-btn" onClick={() => exportRowsCsv(rows, columns, 'staff-attendance-report.csv')}><Download size={16}/> Export CSV</button>
-          <button type="button" className="quiet-btn" onClick={() => printRowsPdf(rows, columns, 'Staff Attendance & Punctuality Report')}><Download size={16}/> Print / Save PDF</button>
+          <button type="button" className="quiet-btn" onClick={() => exportRowsCsv('Staff Attendance Report', 'staff-attendance-report', rows, columns)}><Download size={16}/> Export CSV</button>
+          <button type="button" className="quiet-btn" onClick={() => printRowsPdf('Staff Attendance & Punctuality Report', rows, columns, 'Official start time: 7:30 AM Nigeria time')}><Download size={16}/> Print / Save PDF</button>
         </div>
         <div className="table-wrap"><table><thead><tr><th>Date</th><th>Staff Member</th><th>Role</th><th>Check In</th><th>Check Out</th><th>Status</th></tr></thead>
           <tbody>{rows.map((row,index)=><tr key={row.staff_id + row.attendance_date + index}><td>{row.attendance_date}</td><td><strong>{row.staff_name}</strong></td><td>{row.staff_role.replaceAll('_',' ')}</td><td>{timeText(row.check_in_at)}</td><td>{timeText(row.check_out_at)}</td><td><strong>{row.attendance_status}</strong></td></tr>)}
           {!rows.length && <tr><td colSpan={6}>No staff records were found for this date range.</td></tr>}</tbody></table></div>
       </>}
-      <p className="form-hint">The detailed report is restricted to the School Owner. Other staff members can only view and manage their own daily check-in and check-out.</p>
-    </div>
+      <p className="form-hint">Weekdays are treated as school days. The report uses the latest saved server timestamps.</p>
+    </div>}
   </section>;
 }
