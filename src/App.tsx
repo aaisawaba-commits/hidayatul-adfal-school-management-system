@@ -132,6 +132,7 @@ const principalRemarkFor = (score: number) => {
   if (score >= 40) return 'Promoted. Must improve next term.';
   return 'Requires close academic support and monitoring.';
 };
+const isStrongParentPin = (value: string) => /^\d{8}$/.test(value) && new Set(value).size >= 4 && value !== '12345678' && value !== '87654321';
 const classes = [
   'Primary 1',
   'Primary 2',
@@ -1635,6 +1636,7 @@ if (passwordRecovery) {
   };
   const inviteParent = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isStrongParentPin(parentForm.pin)) { setErrorText('Choose an 8-digit PIN with at least 4 different digits. Avoid simple sequences such as 12345678.'); return; }
     setBusy(true);
     setErrorText('');
     try {
@@ -2724,6 +2726,7 @@ if (passwordRecovery) {
               <Field label="Create 8-digit Parent PIN">
                 <input type="password" inputMode="numeric" autoComplete="new-password" required minLength={8} maxLength={8} value={parentForm.pin} onChange={e => setParentForm(prev => ({ ...prev, pin: e.target.value.replace(/\D/g, '').slice(0, 8) }))} placeholder="Enter 8 digits" />
               </Field>
+              <p className="form-hint">Use at least 4 different digits. Avoid repeated digits or simple sequences.</p>
               <Field label="Select child or children (up to 20)">
                 <select multiple required size={8} value={parentForm.studentIds} onChange={e => setParentForm(prev => ({ ...prev, studentIds: Array.from(e.target.selectedOptions).map(option => option.value) }))}>
                   {students.filter(student => !admissionOfficerRoles.includes(role || '') || admissionSectionForClassName(student.className) === admissionSectionForRole(role)).map(student => (
@@ -2732,7 +2735,7 @@ if (passwordRecovery) {
                 </select>
               </Field>
               <p className="form-hint">{parentForm.studentIds.length} child(ren) selected. Confirm the guardian’s identity and select only their children. Share the PIN with the parent privately.</p>
-              <button className="primary-btn" disabled={busy || parentForm.fullName.trim().length < 2 || !parentForm.phone.trim() || parentForm.pin.length !== 8 || !parentForm.studentIds.length}>
+              <button className="primary-btn" disabled={busy || parentForm.fullName.trim().length < 2 || !parentForm.phone.trim() || !isStrongParentPin(parentForm.pin) || !parentForm.studentIds.length}>
                 {busy ? 'Creating parent account…' : 'Create Parent Account'}
               </button>
             </form>
