@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, supabase, syncOfflineWrites } from './supabase';
 import { exportRowsCsv, printRowsPdf, type ExportColumn } from './exportUtils';
-import { countOfflineWrites, getOfflineCacheSummary, listOfflineWrites, requestPersistentOfflineStorage, restoreOfflineWrites } from './offlineStore';
+import { clearUserOfflineCache, countOfflineWrites, getOfflineCacheSummary, listOfflineWrites, requestPersistentOfflineStorage, restoreOfflineWrites } from './offlineStore';
 import { getLatestLocalBackup, listLocalBackups, saveLocalBackup } from './backupStore';
 import { downloadCloudBackup, listCloudBackups, saveCloudBackup } from './cloudBackup';
 import {
@@ -1272,6 +1272,11 @@ if (passwordRecovery) {
       });
       if (updateError) throw updateError;
       const email = sessionData.session.user.email || loginEmail;
+      try {
+        await clearUserOfflineCache(sessionData.session.user.id);
+      } catch (cacheError) {
+        console.warn('Could not clear this account offline cache during password reset:', cacheError);
+      }
       await supabase.auth.signOut();
       setUser(null);
       setRole(null);
@@ -1322,6 +1327,13 @@ if (passwordRecovery) {
     }
   };
   const signOut = async () => {
+    if (user?.userId) {
+      try {
+        await clearUserOfflineCache(user.userId);
+      } catch (cacheError) {
+        console.warn('Could not clear this account offline cache during sign out:', cacheError);
+      }
+    }
     await supabase.auth.signOut();
     setUser(null);
     setRole(null);
@@ -1352,6 +1364,11 @@ if (passwordRecovery) {
           data: { full_name: inviteName.trim() },
         });
         if (updateError) throw updateError;
+        try {
+          await clearUserOfflineCache(sessionData.session.user.id);
+        } catch (cacheError) {
+          console.warn('Could not clear this account offline cache after invitation acceptance:', cacheError);
+        }
         await supabase.auth.signOut();
         setInviteMessage('Invitation accepted. Your password has been saved. Select “Back to staff login” and sign in with your invited email and new password.');
       } else {
