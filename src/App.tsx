@@ -52,6 +52,7 @@ import StaffPayroll from './StaffPayroll';
 import SchoolWideFinancialDashboard from './SchoolWideFinancialDashboard';
 import SchoolProfitLossReport from './SchoolProfitLossReport';
 import SchoolFeesFinancialAnalysis from './SchoolFeesFinancialAnalysis';
+import StudentFeePaymentHistory from './StudentFeePaymentHistory';
 
 
 function ReportVerificationQr({ studentId, session, term }: { studentId: string; session: string; term: string }) {
@@ -155,6 +156,7 @@ const nav = [
   { id: 'profile', label: 'My Profile', icon: UserPlus },
   { id: 'school-fees', label: 'School Fees', icon: FileSpreadsheet },
   { id: 'school-fees-analysis', label: 'School Fees Financial Analysis', icon: ChartNoAxesCombined },
+  { id: 'student-fee-payment-history', label: 'Fee Payment History & Defaulters', icon: FileSpreadsheet },
   { id: 'students', label: 'Students', icon: Users },
   { id: 'student-statistics', label: 'Student Statistics', icon: PieChart },
   { id: 'parent-accounts', label: 'Parent Accounts', icon: UserPlus },
@@ -2313,7 +2315,7 @@ if (passwordRecovery) {
         <nav>
           {nav
             .filter(n =>
-              (accountantRoles.includes(role || '') ? ['profile', 'school-fees'].includes(n.id) : true) &&
+              (accountantRoles.includes(role || '') ? ['profile', 'school-fees', 'school-fees-analysis', 'student-fee-payment-history'].includes(n.id) : true) &&
               (role === 'parent'
                 ? n.id === 'parent-portal-home'
                 : (!admissionOfficerRoles.includes(role || '') || n.id === 'students' || n.id === 'student-statistics' || n.id === 'parent-accounts')) &&
@@ -2322,6 +2324,7 @@ if (passwordRecovery) {
               (n.id !== 'overview' || !accountantRoles.includes(role || '')) &&
               (n.id !== 'school-fees' || [...accountantRoles, ...globalSchoolManagers, ...sectionLeadershipRoles].includes(role || '')) &&
               (n.id !== 'school-fees-analysis' || [...accountantRoles, ...globalSchoolManagers, ...sectionLeadershipRoles].includes(role || '')) &&
+              (n.id !== 'student-fee-payment-history' || [...accountantRoles, ...globalSchoolManagers, ...sectionLeadershipRoles].includes(role || '')) &&
               (n.id !== 'parent-accounts' || isManagementRole(role) || admissionOfficerRoles.includes(role || '')) &&
               (n.id !== 'account-requests' || isManagementRole(role)) &&
               (n.id !== 'team' || isManagementRole(role)) &&
@@ -2476,6 +2479,9 @@ if (passwordRecovery) {
         )}
         {tab === 'school-fees-analysis' && [...accountantRoles, ...globalSchoolManagers, ...sectionLeadershipRoles].includes(role || '') && (
           <SchoolFeesFinancialAnalysis classOptions={classList.length ? classList : classes} role={role || ''} />
+        )}
+        {tab === 'student-fee-payment-history' && [...accountantRoles, ...globalSchoolManagers, ...sectionLeadershipRoles].includes(role || '') && (
+          <StudentFeePaymentHistory classOptions={classList.length ? classList : classes} role={role || ''} />
         )}
         {tab === 'activity-audit' && role === 'owner' && <StaffActivityAudit />}
         {tab === 'payroll' && role === 'owner' && <StaffPayroll />}
