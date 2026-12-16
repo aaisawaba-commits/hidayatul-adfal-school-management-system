@@ -2315,7 +2315,7 @@ if (passwordRecovery) {
         <nav>
           {nav
             .filter(n =>
-              (accountantRoles.includes(role || '') ? ['profile', 'school-fees'].includes(n.id) : true) &&
+              (accountantRoles.includes(role || '') ? ['profile', 'school-fees', 'school-fees-analysis', 'student-fee-payment-history'].includes(n.id) : true) &&
               (role === 'parent'
                 ? n.id === 'parent-portal-home'
                 : (!admissionOfficerRoles.includes(role || '') || n.id === 'students' || n.id === 'student-statistics' || n.id === 'parent-accounts')) &&
@@ -2324,6 +2324,7 @@ if (passwordRecovery) {
               (n.id !== 'overview' || !accountantRoles.includes(role || '')) &&
               (n.id !== 'school-fees' || [...accountantRoles, ...globalSchoolManagers, ...sectionLeadershipRoles].includes(role || '')) &&
               (n.id !== 'school-fees-analysis' || [...accountantRoles, ...globalSchoolManagers, ...sectionLeadershipRoles].includes(role || '')) &&
+              (n.id !== 'student-fee-payment-history' || [...accountantRoles, ...globalSchoolManagers, ...sectionLeadershipRoles].includes(role || '')) &&
               (n.id !== 'parent-accounts' || isManagementRole(role) || admissionOfficerRoles.includes(role || '')) &&
               (n.id !== 'account-requests' || isManagementRole(role)) &&
               (n.id !== 'team' || isManagementRole(role)) &&
