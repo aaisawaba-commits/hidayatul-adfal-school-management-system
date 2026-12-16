@@ -95,9 +95,9 @@ const getParentEmailSettings = async (actorId: string) => {
     parents: (parents || []).map((parent: any) => ({
       id: String(parent.id),
       name: String(parent.full_name || "Parent / Guardian"),
-      email: String(parent.email || ""),
+      email: String(parent.email || "").toLowerCase().endsWith("@parents.hidayatuladfal.school") ? "" : String(parent.email || ""),
       active: parent.is_active === true,
-      emailEnabled: preferenceMap.has(String(parent.id)) ? preferenceMap.get(String(parent.id)) : true,
+      emailEnabled: String(parent.email || "").toLowerCase().endsWith("@parents.hidayatuladfal.school") ? false : (preferenceMap.has(String(parent.id)) ? preferenceMap.get(String(parent.id)) : true),
       children: childrenByParent.get(String(parent.id)) || [],
     })),
   };
@@ -171,6 +171,13 @@ const saveAndSend = async (input: {
     } else notificationId = inserted.id;
   }
   if (existing?.email_status === "sent" || existing?.email_status === "skipped") return { created: false, emailed: false };
+  if (input.parentEmail.toLowerCase().endsWith("@parents.hidayatuladfal.school")) {
+    await admin.from("school_parent_notifications").update({
+      email_status: "skipped",
+      email_error: "This Parent Portal account uses phone and PIN sign-in and has no email address.",
+    }).eq("id", notificationId);
+    return { created: !existing, emailed: false };
+  }
   if (!(await areParentEmailsEnabled())) {
     await admin.from("school_parent_notifications").update({
       email_status: "skipped",
