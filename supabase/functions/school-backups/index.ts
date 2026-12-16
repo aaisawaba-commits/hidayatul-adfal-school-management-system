@@ -32,12 +32,23 @@ const exportTables = [
   "school_fee_accounts",
   "school_fee_payments",
   "school_fee_audit_logs",
+  "school_score_deletion_audit",
+  "school_staff_attendance",
+  "school_calendar_closures",
+  "school_staff_leave",
+  "school_staff_salary",
+  "school_staff_payroll",
+  "school_staff_expenses",
+  "school_staff_monthly_budgets",
+  "school_activity_audit_logs",
 ] as const;
 
 const restoreOrder = [...exportTables];
 const primaryKeys: Record<string, string> = {
   school_parent_email_preferences: "parent_user_id",
   school_parent_email_settings: "id",
+  school_calendar_closures: "closure_date",
+  school_staff_salary: "staff_id",
 };
 const keyFor = (table: string) => primaryKeys[table] || "id";
 
@@ -189,6 +200,8 @@ const restoreBackup = async (backup: any) => {
     for (const source of validated[table]) {
       const row = { ...source };
       if (table === "school_results") delete row.total;
+      // net_salary is a generated column in PostgreSQL and must be recalculated on restore.
+      if (table === "school_staff_payroll") delete row.net_salary;
       const { error } = await admin.from(table).insert(row);
       if (error) {
         if (["23505", "23503"].includes(error.code || "")) {
