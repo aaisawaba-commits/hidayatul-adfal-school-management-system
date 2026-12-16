@@ -1308,7 +1308,7 @@ if (passwordRecovery) {
         let digits = loginPhone.replace(/\D/g, '');
         if (digits.startsWith('0') && digits.length === 11) digits = '234' + digits.slice(1);
         else if (digits.length === 10) digits = '234' + digits;
-        if (!/^234[789][01]\d{8}$/.test(digits)) throw new Error('Enter a valid Nigerian phone number.');
+        if (!/^234[789]\d{9}$/.test(digits)) throw new Error('Enter a valid Nigerian phone number.');
         if (!/^\d{8}$/.test(loginPassword)) throw new Error('Enter your 8-digit Parent PIN.');
         email = 'parent-' + digits + '@parents.hidayatuladfal.school';
       }
@@ -1375,8 +1375,8 @@ if (passwordRecovery) {
   };
   const getStudentPayload = () => ({
     ...studentForm,
-    fullName: studentForm.fullName.trim().replace(/\\s+/g, ' '),
-    guardian: studentForm.guardian.trim().replace(/\\s+/g, ' '),
+    fullName: studentForm.fullName.trim().replace(/\s+/g, ' '),
+    guardian: studentForm.guardian.trim().replace(/\s+/g, ' '),
     phone: studentForm.phone.trim(),
     homeAddress: studentForm.homeAddress.trim(),
   });
