@@ -2711,27 +2711,30 @@ if (passwordRecovery) {
               <div className="panel-heading">
                 <div>
                   <span className="eyebrow">NEW FAMILY ACCOUNT</span>
-                  <h3>Create parent login</h3>
-                  <p>A password setup email will be sent to the parent’s email address.</p>
+                  <h3>Create Parent Portal Login</h3>
+                  <p>Create a login using the guardian’s phone number and an 8-digit PIN. No parent email address is required.</p>
                 </div>
                 <UserPlus />
               </div>
               <Field label="Parent / guardian full name">
-                <input required value={parentForm.fullName} onChange={e => setParentForm(prev => ({ ...prev, fullName: e.target.value }))} placeholder="Parent full name" />
+                <input required minLength={2} maxLength={120} value={parentForm.fullName} onChange={e => setParentForm(prev => ({ ...prev, fullName: e.target.value }))} placeholder="Parent full name" />
               </Field>
-              <Field label="Parent email address">
-                <input type="email" required value={parentForm.email} onChange={e => setParentForm(prev => ({ ...prev, email: e.target.value }))} placeholder="parent@example.com" />
+              <Field label="Parent phone number">
+                <input type="tel" inputMode="tel" required value={parentForm.phone} onChange={e => setParentForm(prev => ({ ...prev, phone: e.target.value }))} placeholder="08012345678" />
               </Field>
-              <Field label="Select child or children (hold Ctrl to select more than one)">
+              <Field label="Create 8-digit Parent PIN">
+                <input type="password" inputMode="numeric" autoComplete="new-password" required minLength={8} maxLength={8} value={parentForm.pin} onChange={e => setParentForm(prev => ({ ...prev, pin: e.target.value.replace(/\D/g, '').slice(0, 8) }))} placeholder="Enter 8 digits" />
+              </Field>
+              <Field label="Select child or children (up to 20)">
                 <select multiple required size={8} value={parentForm.studentIds} onChange={e => setParentForm(prev => ({ ...prev, studentIds: Array.from(e.target.selectedOptions).map(option => option.value) }))}>
                   {students.filter(student => !admissionOfficerRoles.includes(role || '') || admissionSectionForClassName(student.className) === admissionSectionForRole(role)).map(student => (
-                    <option key={student.id} value={student.id}>{student.fullName} · {student.className} · {student.admissionNo}</option>
+                    <option key={student.id} value={student.id}>{student.fullName} · {student.className} · {student.admissionNo} · Guardian: {student.guardian || 'Not recorded'} · Phone: {student.phone || 'Not recorded'}</option>
                   ))}
                 </select>
               </Field>
-              <p className="form-hint">{parentForm.studentIds.length} child(ren) selected. Parents will only see the children selected here.</p>
-              <button className="primary-btn" disabled={busy || !parentForm.fullName.trim() || !parentForm.email.trim() || !parentForm.studentIds.length}>
-                {busy ? 'Creating parent account…' : 'Create Parent Account & Send Email'}
+              <p className="form-hint">{parentForm.studentIds.length} child(ren) selected. Confirm the guardian’s identity and select only their children. Share the PIN with the parent privately.</p>
+              <button className="primary-btn" disabled={busy || parentForm.fullName.trim().length < 2 || !parentForm.phone.trim() || parentForm.pin.length !== 8 || !parentForm.studentIds.length}>
+                {busy ? 'Creating parent account…' : 'Create Parent Account'}
               </button>
             </form>
             <ParentLinkManager role={role || ''} />
