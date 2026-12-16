@@ -10,7 +10,7 @@ type AttendanceRow = {
   attendance_date: string;
   check_in_at: string | null;
   check_out_at: string | null;
-  attendance_status: 'Present' | 'Late' | 'Absent';
+  attendance_status: 'Present' | 'Late' | 'No Check-In' | 'Approved Leave' | 'School Holiday';
 };
 
 const localDate = (date = new Date()) => new Intl.DateTimeFormat('en-CA', {
@@ -30,6 +30,15 @@ export default function StaffAttendance({ isOwner }: { isOwner: boolean }) {
   const [toDate, setToDate] = useState(localDate());
   const [rows, setRows] = useState<AttendanceRow[]>([]);
   const [reportLoaded, setReportLoaded] = useState(false);
+  const [staffDirectory, setStaffDirectory] = useState<{staff_id:string;staff_name:string;staff_role:string}[]>([]);
+  const [holidays, setHolidays] = useState<{holiday_date:string;holiday_title:string}[]>([]);
+  const [leaveRows, setLeaveRows] = useState<{leave_id:string;staff_id:string;staff_name:string;start_date:string;end_date:string;reason:string|null}[]>([]);
+  const [holidayDate, setHolidayDate] = useState(localDate());
+  const [holidayTitle, setHolidayTitle] = useState('');
+  const [leaveStaffId, setLeaveStaffId] = useState('');
+  const [leaveFrom, setLeaveFrom] = useState(localDate());
+  const [leaveTo, setLeaveTo] = useState(localDate());
+  const [leaveReason, setLeaveReason] = useState('');
 
   const loadToday = async () => {
     const { data: userResult, error: userError } = await supabase.auth.getUser();
@@ -46,7 +55,21 @@ export default function StaffAttendance({ isOwner }: { isOwner: boolean }) {
     catch (err) { setError(err instanceof Error ? err.message : 'Attendance could not be loaded.'); }
     finally { setLoading(false); }
   };
-  useEffect(() => { void refresh(); }, []);
+  const loadManagementData = async () => {
+    const [staffResult, holidayResult, leaveResult] = await Promise.all([
+      supabase.rpc('school_staff_directory'),
+      supabase.rpc('school_staff_list_holidays', { p_from: localDate(new Date(Date.now()-90*86400000)), p_to: localDate(new Date(Date.now()+365*86400000)) }),
+      supabase.rpc('school_staff_list_leave'),
+    ]);
+    if (staffResult.error) throw staffResult.error;
+    if (holidayResult.error) throw holidayResult.error;
+    if (leaveResult.error) throw leaveResult.error;
+    setStaffDirectory(staffResult.data || []);
+    setHolidays(holidayResult.data || []);
+    setLeaveRows(leaveResult.data || []);
+    if (!leaveStaffId && staffResult.data?.length) setLeaveStaffId(staffResult.data[0].staff_id);
+  };
+  useEffect(() => { void refresh(); if (isOwner) void loadManagementData().catch(err => setError(err instanceof Error ? err.message : 'Attendance settings could not be loaded.')); }, []);
 
   const runAttendanceAction = async (action: 'school_staff_check_in' | 'school_staff_check_out') => {
     setBusy(true); setError(''); setMessage('');
@@ -73,7 +96,9 @@ export default function StaffAttendance({ isOwner }: { isOwner: boolean }) {
   const totals = useMemo(() => ({
     present: rows.filter(row => row.attendance_status === 'Present').length,
     late: rows.filter(row => row.attendance_status === 'Late').length,
-    absent: rows.filter(row => row.attendance_status === 'Absent').length,
+    noCheckIn: rows.filter(row => row.attendance_status === 'No Check-In').length,
+    leave: rows.filter(row => row.attendance_status === 'Approved Leave').length,
+    holiday: rows.filter(row => row.attendance_status === 'School Holiday').length,
   }), [rows]);
   const columns: ExportColumn[] = [
     { label: 'Date', value: row => row.attendance_date },
@@ -108,7 +133,7 @@ export default function StaffAttendance({ isOwner }: { isOwner: boolean }) {
       <p className="form-hint">The system records the server time, so changing your phone clock will not change your attendance time.</p>
     </div>
     {isOwner && <div className="panel form-panel">
-      <div className="panel-heading"><div><span className="eyebrow">OWNER REPORT</span><h3>Staff attendance report</h3><p>Weekdays with no check-in are counted as Absent. Arrival after 7:30 AM is Late.</p></div><CalendarCheck size={22}/></div>
+      <div className="panel-heading"><div><span className="eyebrow">OWNER REPORT</span><h3>Staff attendance report</h3><p>Missing check-ins are shown separately. Approved leave and school holidays are excluded from absence counts.</p></div><CalendarCheck size={22}/></div>
       <div className="attendance-controls">
         <label>From <input type="date" value={fromDate} onChange={e => setFromDate(e.target.value)}/></label>
         <label>To <input type="date" value={toDate} onChange={e => setToDate(e.target.value)}/></label>
@@ -116,7 +141,7 @@ export default function StaffAttendance({ isOwner }: { isOwner: boolean }) {
       </div>
       {reportLoaded && <>
         <div className="fees-grid" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))',gap:10,margin:'14px 0'}}>
-          {[['PRESENT',totals.present],['LATE',totals.late],['ABSENT',totals.absent]].map(([label,value])=><div className="panel" style={{padding:14}} key={String(label)}><span className="eyebrow">{label}</span><div style={{fontSize:26,fontWeight:750,marginTop:6}}>{value}</div></div>)}
+          {[['PRESENT',totals.present],['LATE',totals.late],['NO CHECK-IN',totals.noCheckIn],['APPROVED LEAVE',totals.leave],['SCHOOL HOLIDAY',totals.holiday]].map(([label,value])=><div className="panel" style={{padding:14}} key={String(label)}><span className="eyebrow">{label}</span><div style={{fontSize:26,fontWeight:750,marginTop:6}}>{value}</div></div>)}
         </div>
         <div style={{display:'flex',gap:8,flexWrap:'wrap',marginBottom:12}}>
           <button type="button" className="quiet-btn" onClick={() => exportRowsCsv('Staff Attendance Report', 'staff-attendance-report', rows, columns)}><Download size={16}/> Export CSV</button>
@@ -126,7 +151,27 @@ export default function StaffAttendance({ isOwner }: { isOwner: boolean }) {
           <tbody>{rows.map((row,index)=><tr key={row.staff_id + row.attendance_date + index}><td>{row.attendance_date}</td><td><strong>{row.staff_name}</strong></td><td>{row.staff_role.replaceAll('_',' ')}</td><td>{timeText(row.check_in_at)}</td><td>{timeText(row.check_out_at)}</td><td><strong>{row.attendance_status}</strong></td></tr>)}
           {!rows.length && <tr><td colSpan={6}>No staff records were found for this date range.</td></tr>}</tbody></table></div>
       </>}
-      <p className="form-hint">Weekdays are treated as school days. The report uses the latest saved server timestamps.</p>
+      <p className="form-hint">Only Monday–Friday are included. A missing check-in is not a confirmed absence. Approved leave and recorded school holidays are identified separately.</p>
+      <div className="panel" style={{padding:16,marginTop:18}}>
+        <div className="panel-heading"><div><span className="eyebrow">SCHOOL CALENDAR</span><h3>Record a school holiday</h3><p>Dates recorded here will be marked School Holiday in the report.</p></div></div>
+        <div className="attendance-controls">
+          <label>Date <input type="date" value={holidayDate} onChange={e=>setHolidayDate(e.target.value)}/></label>
+          <label>Holiday name <input value={holidayTitle} onChange={e=>setHolidayTitle(e.target.value)} placeholder="e.g. Public Holiday"/></label>
+          <button className="primary-btn" type="button" disabled={busy || !holidayDate || !holidayTitle.trim()} onClick={async()=>{setBusy(true);setError('');try{const {error:e}=await supabase.rpc('school_staff_add_holiday',{p_date:holidayDate,p_title:holidayTitle});if(e)throw e;setHolidayTitle('');await loadManagementData();if(reportLoaded)await loadReport();setMessage('School holiday saved.');}catch(e){setError(e instanceof Error?e.message:'Holiday could not be saved.');}finally{setBusy(false);}}}>Save Holiday</button>
+        </div>
+        {holidays.length>0&&<div className="table-wrap"><table><thead><tr><th>Date</th><th>Holiday</th><th>Action</th></tr></thead><tbody>{holidays.map(h=><tr key={h.holiday_date}><td>{h.holiday_date}</td><td>{h.holiday_title}</td><td><button className="quiet-btn" type="button" onClick={async()=>{setBusy(true);try{const {error:e}=await supabase.rpc('school_staff_remove_holiday',{p_date:h.holiday_date});if(e)throw e;await loadManagementData();if(reportLoaded)await loadReport();}catch(e){setError(e instanceof Error?e.message:'Holiday could not be removed.');}finally{setBusy(false);}}}>Remove</button></td></tr>)}</tbody></table></div>}
+      </div>
+      <div className="panel" style={{padding:16,marginTop:14}}>
+        <div className="panel-heading"><div><span className="eyebrow">STAFF LEAVE</span><h3>Record approved staff leave</h3><p>Approved leave will appear separately instead of No Check-In.</p></div></div>
+        <div className="attendance-controls">
+          <label>Staff member <select value={leaveStaffId} onChange={e=>setLeaveStaffId(e.target.value)}><option value="">Select staff</option>{staffDirectory.map(st=><option key={st.staff_id} value={st.staff_id}>{st.staff_name} · {st.staff_role.replaceAll('_',' ')}</option>)}</select></label>
+          <label>From <input type="date" value={leaveFrom} onChange={e=>setLeaveFrom(e.target.value)}/></label>
+          <label>To <input type="date" value={leaveTo} onChange={e=>setLeaveTo(e.target.value)}/></label>
+          <label>Reason <input value={leaveReason} onChange={e=>setLeaveReason(e.target.value)} placeholder="Optional"/></label>
+          <button className="primary-btn" type="button" disabled={busy || !leaveStaffId || !leaveFrom || !leaveTo || leaveFrom>leaveTo} onClick={async()=>{setBusy(true);setError('');try{const {error:e}=await supabase.rpc('school_staff_record_leave',{p_staff_id:leaveStaffId,p_from:leaveFrom,p_to:leaveTo,p_reason:leaveReason||null});if(e)throw e;setLeaveReason('');await loadManagementData();if(reportLoaded)await loadReport();setMessage('Approved staff leave saved.');}catch(e){setError(e instanceof Error?e.message:'Staff leave could not be saved.');}finally{setBusy(false);}}}>Save Approved Leave</button>
+        </div>
+        {leaveRows.length>0&&<div className="table-wrap"><table><thead><tr><th>Staff Member</th><th>From</th><th>To</th><th>Reason</th><th>Action</th></tr></thead><tbody>{leaveRows.map(l=><tr key={l.leave_id}><td>{l.staff_name}</td><td>{l.start_date}</td><td>{l.end_date}</td><td>{l.reason||'—'}</td><td><button className="quiet-btn" type="button" onClick={async()=>{setBusy(true);try{const {error:e}=await supabase.rpc('school_staff_remove_leave',{p_leave_id:l.leave_id});if(e)throw e;await loadManagementData();if(reportLoaded)await loadReport();}catch(e){setError(e instanceof Error?e.message:'Leave could not be removed.');}finally{setBusy(false);}}}>Remove</button></td></tr>)}</tbody></table></div>}
+      </div>
     </div>}
   </section>;
 }
