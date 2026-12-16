@@ -72,7 +72,9 @@ end $$;
 
 drop function if exists public.school_staff_add_holiday(date,text);
 
-create or replace function public.school_staff_list_holidays(p_from date, p_to date)
+drop function if exists public.school_staff_list_holidays(date,date);
+
+create function public.school_staff_list_holidays(p_from date, p_to date)
 returns table(holiday_date date, holiday_end_date date, holiday_title text)
 language plpgsql security definer set search_path = public
 as $$
