@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Download, Printer, RefreshCw, Wallet, ChartNoAxesCombined, TrendingUp } from 'lucide-react';
 import { supabase } from './supabase';
+import StaffExpenses from './StaffExpenses';
 import { exportRowsCsv, printRowsPdf, type ExportColumn } from './exportUtils';
 
 type StaffSalary = { staff_id:string; staff_name:string; staff_role:string; basic_salary:number; allowance:number; deduction:number; effective_from:string|null };
@@ -127,5 +128,6 @@ export default function StaffPayroll() {
       </div>
       <div className="table-wrap"><table><thead><tr><th>Payroll Month</th><th>Staff</th><th>Gross Salary</th><th>Deductions</th><th>Net Payroll</th><th>Paid</th><th>Pending</th></tr></thead><tbody>{history.map(row=><tr key={row.payroll_month}><td><b>{new Date(row.payroll_month+'T00:00:00').toLocaleDateString('en-NG',{month:'long',year:'numeric'})}</b></td><td>{row.staff_count}</td><td>{money(row.gross_total)}</td><td>{money(row.deduction_total)}</td><td><b>{money(row.net_total)}</b></td><td>{money(row.paid_total)}</td><td>{money(row.pending_total)}</td></tr>)}</tbody></table>{!history.length&&<div className="empty-cell">No payroll history found for this date range.</div>}</div>
     </div>
+  <StaffExpenses />
   </section>;
 }
