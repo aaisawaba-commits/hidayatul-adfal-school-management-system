@@ -62,7 +62,7 @@ const getParentEmailSettings = async (actorId: string) => {
     .select("email_enabled").eq("id", 1).single();
   if (globalError) throw globalError;
   const { data: parents, error: parentsError } = await admin.from("profiles")
-    .select("id,email,full_name,is_active").eq("role", "parent").order("full_name");
+    .select("id,email,full_name,phone,is_active").eq("role", "parent").order("full_name");
   if (parentsError) throw parentsError;
   const parentIds = (parents || []).map((row: any) => String(row.id));
   const [preferencesResult, linksResult] = await Promise.all([
@@ -96,8 +96,10 @@ const getParentEmailSettings = async (actorId: string) => {
       id: String(parent.id),
       name: String(parent.full_name || "Parent / Guardian"),
       email: String(parent.email || "").toLowerCase().endsWith("@parents.hidayatuladfal.school") ? "" : String(parent.email || ""),
+      phone: String(parent.phone || ""),
+      emailAvailable: !String(parent.email || "").toLowerCase().endsWith("@parents.hidayatuladfal.school") && !!parent.email,
       active: parent.is_active === true,
-      emailEnabled: String(parent.email || "").toLowerCase().endsWith("@parents.hidayatuladfal.school") ? false : (preferenceMap.has(String(parent.id)) ? preferenceMap.get(String(parent.id)) : true),
+      emailEnabled: String(parent.email || "").toLowerCase().endsWith("@parents.hidayatuladfal.school") || !parent.email ? false : (preferenceMap.has(String(parent.id)) ? preferenceMap.get(String(parent.id)) : true),
       children: childrenByParent.get(String(parent.id)) || [],
     })),
   };
