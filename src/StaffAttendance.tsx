@@ -40,6 +40,10 @@ export default function StaffAttendance({ isOwner }: { isOwner: boolean }) {
   const [leaveFrom, setLeaveFrom] = useState(localDate());
   const [leaveTo, setLeaveTo] = useState(localDate());
   const [leaveReason, setLeaveReason] = useState('');
+  const [requestFrom, setRequestFrom] = useState(localDate());
+  const [requestTo, setRequestTo] = useState(localDate());
+  const [requestReason, setRequestReason] = useState('');
+  const [leaveRequests, setLeaveRequests] = useState<{leave_id:string;staff_id:string;staff_name:string;start_date:string;end_date:string;reason:string|null;status:string;requested_at:string;review_note:string|null}[]>([]);
 
   const loadToday = async () => {
     const { data: userResult, error: userError } = await supabase.auth.getUser();
@@ -56,6 +60,11 @@ export default function StaffAttendance({ isOwner }: { isOwner: boolean }) {
     catch (err) { setError(err instanceof Error ? err.message : 'Attendance could not be loaded.'); }
     finally { setLoading(false); }
   };
+  const loadLeaveRequests = async () => {
+    const { data, error: requestError } = await supabase.rpc('school_staff_list_leave_requests');
+    if (requestError) throw requestError;
+    setLeaveRequests(data || []);
+  };
   const loadManagementData = async () => {
     const [staffResult, holidayResult, leaveResult] = await Promise.all([
       supabase.rpc('school_staff_directory'),
@@ -67,10 +76,10 @@ export default function StaffAttendance({ isOwner }: { isOwner: boolean }) {
     if (leaveResult.error) throw leaveResult.error;
     setStaffDirectory(staffResult.data || []);
     setHolidays(holidayResult.data || []);
-    setLeaveRows(leaveResult.data || []);
+    setLeaveRows(leaveResult.data || []);\n    await loadLeaveRequests();
     if (!leaveStaffId && staffResult.data?.length) setLeaveStaffId(staffResult.data[0].staff_id);
   };
-  useEffect(() => { void refresh(); if (isOwner) void loadManagementData().catch(err => setError(err instanceof Error ? err.message : 'Attendance settings could not be loaded.')); }, []);
+  useEffect(() => { void refresh(); void loadLeaveRequests().catch(err => setError(err instanceof Error ? err.message : 'Leave requests could not be loaded.')); if (isOwner) void loadManagementData().catch(err => setError(err instanceof Error ? err.message : 'Attendance settings could not be loaded.')); }, []);
 
   const runAttendanceAction = async (action: 'school_staff_check_in' | 'school_staff_check_out') => {
     setBusy(true); setError(''); setMessage('');
@@ -133,6 +142,19 @@ export default function StaffAttendance({ isOwner }: { isOwner: boolean }) {
       </div>
       <p className="form-hint">The system records the server time, so changing your phone clock will not change your attendance time.</p>
     </div>
+    <div className="panel form-panel" style={{marginBottom:14}}>
+      <div className="panel-heading"><div><span className="eyebrow">STAFF LEAVE</span><h3>Request Leave</h3><p>Submit your leave dates and reason. The School Owner will review your request.</p></div></div>
+      <div className="attendance-controls">
+        <label>From Date <input type="date" value={requestFrom} min={localDate()} onChange={e=>setRequestFrom(e.target.value)}/></label>
+        <label>To Date <input type="date" value={requestTo} min={requestFrom} onChange={e=>setRequestTo(e.target.value)}/></label>
+        <label>Reason <input value={requestReason} onChange={e=>setRequestReason(e.target.value)} placeholder="Reason for leave"/></label>
+        <button className="primary-btn" type="button" disabled={busy || !requestFrom || !requestTo || requestFrom>requestTo || !requestReason.trim()} onClick={async()=>{setBusy(true);setError('');setMessage('');try{const {error:e}=await supabase.rpc('school_staff_request_leave',{p_from:requestFrom,p_to:requestTo,p_reason:requestReason});if(e)throw e;setRequestReason('');await loadLeaveRequests();setMessage('Leave request submitted for approval.');}catch(e){setError(e instanceof Error?e.message:'Leave request could not be submitted.');}finally{setBusy(false);}}}>Submit Leave Request</button>
+      </div>
+      <div className="table-wrap"><table><thead><tr><th>From</th><th>To</th><th>Reason</th><th>Status</th><th>Review Note</th></tr></thead><tbody>
+        {leaveRequests.map(l=><tr key={l.leave_id}><td>{l.start_date}</td><td>{l.end_date}</td><td>{l.reason||'—'}</td><td><strong>{l.status}</strong></td><td>{l.review_note||'—'}</td></tr>)}
+        {!leaveRequests.length&&<tr><td colSpan={5}>No leave requests yet.</td></tr>}
+      </tbody></table></div>
+    </div>
     {isOwner && <div className="panel form-panel">
       <div className="panel-heading"><div><span className="eyebrow">OWNER REPORT</span><h3>Staff attendance report</h3><p>Missing check-ins are shown separately. Approved leave and school holidays are excluded from absence counts.</p></div><CalendarCheck size={22}/></div>
       <div className="attendance-controls">
@@ -162,6 +184,13 @@ export default function StaffAttendance({ isOwner }: { isOwner: boolean }) {
           <button className="primary-btn" type="button" disabled={busy || !holidayFrom || !holidayTo || holidayFrom>holidayTo || !holidayTitle.trim()} onClick={async()=>{setBusy(true);setError('');try{const {error:e}=await supabase.rpc('school_staff_add_holiday_range',{p_from:holidayFrom,p_to:holidayTo,p_title:holidayTitle});if(e)throw e;setHolidayTitle('');await loadManagementData();if(reportLoaded)await loadReport();setMessage('School holiday saved.');}catch(e){setError(e instanceof Error?e.message:'Holiday could not be saved.');}finally{setBusy(false);}}}>Save Holiday</button>
         </div>
         {holidays.length>0&&<div className="table-wrap"><table><thead><tr><th>From Date</th><th>To Date</th><th>Holiday</th><th>Action</th></tr></thead><tbody>{holidays.map(h=><tr key={h.holiday_date}><td>{h.holiday_date}</td><td>{h.holiday_end_date}</td><td>{h.holiday_title}</td><td><button className="quiet-btn" type="button" onClick={async()=>{setBusy(true);try{const {error:e}=await supabase.rpc('school_staff_remove_holiday',{p_date:h.holiday_date});if(e)throw e;await loadManagementData();if(reportLoaded)await loadReport();}catch(e){setError(e instanceof Error?e.message:'Holiday could not be removed.');}finally{setBusy(false);}}}>Remove</button></td></tr>)}</tbody></table></div>}
+      </div>
+      <div className="panel" style={{padding:16,marginTop:14}}>
+        <div className="panel-heading"><div><span className="eyebrow">LEAVE APPROVAL</span><h3>Staff Leave Requests</h3><p>Review requests submitted by staff members.</p></div></div>
+        <div className="table-wrap"><table><thead><tr><th>Staff Member</th><th>From</th><th>To</th><th>Reason</th><th>Status</th><th>Action</th></tr></thead><tbody>
+          {leaveRequests.map(l=><tr key={l.leave_id}><td>{l.staff_name}</td><td>{l.start_date}</td><td>{l.end_date}</td><td>{l.reason||'—'}</td><td><strong>{l.status}</strong>{l.review_note&&<div>{l.review_note}</div>}</td><td>{l.status==='Pending'?<div style={{display:'flex',gap:6,flexWrap:'wrap'}}><button className="primary-btn" type="button" disabled={busy} onClick={async()=>{setBusy(true);setError('');try{const {error:e}=await supabase.rpc('school_staff_review_leave',{p_leave_id:l.leave_id,p_decision:'Approved',p_note:null});if(e)throw e;await loadManagementData();if(reportLoaded)await loadReport();setMessage('Leave request approved.');}catch(e){setError(e instanceof Error?e.message:'Request could not be approved.');}finally{setBusy(false);}}}>Approve</button><button className="quiet-btn" type="button" disabled={busy} onClick={async()=>{const note=window.prompt('Reason for rejection (optional):')||null;setBusy(true);setError('');try{const {error:e}=await supabase.rpc('school_staff_review_leave',{p_leave_id:l.leave_id,p_decision:'Rejected',p_note:note});if(e)throw e;await loadManagementData();setMessage('Leave request rejected.');}catch(e){setError(e instanceof Error?e.message:'Request could not be rejected.');}finally{setBusy(false);}}}>Reject</button></div>:'—'}</td></tr>)}
+          {!leaveRequests.length&&<tr><td colSpan={6}>No leave requests found.</td></tr>}
+        </tbody></table></div>
       </div>
       <div className="panel" style={{padding:16,marginTop:14}}>
         <div className="panel-heading"><div><span className="eyebrow">STAFF LEAVE</span><h3>Record approved staff leave</h3><p>Approved leave will appear separately instead of No Check-In.</p></div></div>
