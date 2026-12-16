@@ -35,9 +35,7 @@ export default function StaffAttendance() {
     const { data: userResult, error: userError } = await supabase.auth.getUser();
     if (userError) throw userError;
     if (!userResult.user) throw new Error('Please sign in again.');
-    const { data, error: queryError } = await supabase.from('school_staff_attendance')
-      .select('attendance_date,check_in_at,check_out_at')
-      .eq('staff_id', userResult.user.id).eq('attendance_date', localDate()).maybeSingle();
+    const { data, error: queryError } = await supabase.rpc('school_staff_today_attendance');
     if (queryError) throw queryError;
     setTodayRecord(data || null);
   };
