@@ -15,6 +15,7 @@ on:
       - feature/staff-activity-audit-log
       - feature/audit-filters-pagination-details
       - feature/audit-old-new-value-tracking
+      - fix/audit-old-new-trigger-binding
       - feature/complete-school-cloud-backups
       - fix/refresh-backup-v3-on-existing-day
       - fix/cloud-backup-updated-timestamp-and-description
@@ -22,6 +23,7 @@ on:
       - feature/backup-restore-preview
     paths:
       - "src/**"
+      - "supabase/migrations/**"
       - "public/**"
       - "index.html"
       - "package.json"
