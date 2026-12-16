@@ -2239,7 +2239,7 @@ if (passwordRecovery) {
                 </div>
                 <form onSubmit={signIn}>
                   {loginMode === 'staff' ? (
-                    <Field label="Staff email address">
+                    <Field label="Email address">
                       <input type="email" autoComplete="username" required value={loginEmail} onChange={e => setLoginEmail(e.target.value)} placeholder="name@example.com" />
                     </Field>
                   ) : (
