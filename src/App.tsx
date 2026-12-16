@@ -39,6 +39,7 @@ import {
   Upload,
   DownloadCloud,
   Trash2,
+  Wallet,
 } from 'lucide-react';
 import { Copy } from 'lucide-react';
 import SchoolFees from './SchoolFees';
@@ -46,6 +47,7 @@ import ParentFeeLedger from './ParentFeeLedger';
 import { AccountApprovals, ParentLinkManager, PublicAccountSignup } from './AccountAccess';
 import StaffActivityAudit from './StaffActivityAudit';
 import StaffAttendance from './StaffAttendance';
+import StaffPayroll from './StaffPayroll';
 
 
 function ReportVerificationQr({ studentId, session, term }: { studentId: string; session: string; term: string }) {
@@ -158,6 +160,7 @@ const nav = [
   { id: 'team', label: 'Staff & teachers', icon: ShieldCheck },
   { id: 'activity-audit', label: 'Staff Activity Audit', icon: Activity },
   { id: 'staff-attendance', label: 'Staff Attendance', icon: CalendarCheck },
+  { id: 'payroll', label: 'Staff Payroll', icon: Wallet },
   { id: 'classes', label: 'Classes & assignments', icon: School },
   { id: 'exam', label: 'Exam officer', icon: ClipboardList },
   { id: 'score-deletion', label: 'Score deletion & history', icon: Trash2 },
@@ -2315,6 +2318,7 @@ if (passwordRecovery) {
               (n.id !== 'account-requests' || isManagementRole(role)) &&
               (n.id !== 'team' || isManagementRole(role)) &&
               (n.id !== 'activity-audit' || role === 'owner') &&
+              (n.id !== 'payroll' || role === 'owner') &&
               (n.id !== 'students' || isManagementRole(role) || examOfficerRoles.includes(role || '') || admissionOfficerRoles.includes(role || '') || role === 'teacher') &&
               (n.id !== 'student-statistics' || isManagementRole(role) || examOfficerRoles.includes(role || '') || admissionOfficerRoles.includes(role || '') || role === 'teacher') &&
               (n.id !== 'classes' || isManagementRole(role)) &&
@@ -2461,6 +2465,7 @@ if (passwordRecovery) {
           <SchoolFees classOptions={classList.length ? classList : classes} role={role || ''} />
         )}
         {tab === 'activity-audit' && role === 'owner' && <StaffActivityAudit />}
+        {tab === 'payroll' && role === 'owner' && <StaffPayroll />}
         {tab === 'staff-attendance' && role !== 'parent' && !accountantRoles.includes(role || '') && <StaffAttendance isOwner={role === 'owner'} />}
         {tab === 'overview' && (
           <section className="page-content">

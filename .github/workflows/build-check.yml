@@ -20,6 +20,7 @@ on:
       - fix/refresh-backup-v3-on-existing-day
       - fix/cloud-backup-updated-timestamp-and-description
       - feat/staff-attendance-punctuality
+      - feature/staff-payroll-management
       - export-reports-other-sections
       - feature/backup-restore-preview
     paths:
