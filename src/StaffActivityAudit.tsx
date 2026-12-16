@@ -25,6 +25,7 @@ export default function StaffActivityAudit() {
   const [rows, setRows] = useState<ActivityRow[]>([]);
   const [search, setSearch] = useState('');
   const [staffFilter, setStaffFilter] = useState('');
+  const [staffReportFilter, setStaffReportFilter] = useState('');
   const [actionFilter, setActionFilter] = useState('');
   const [classFilter, setClassFilter] = useState('');
   const [fromDate, setFromDate] = useState('');
@@ -108,6 +109,23 @@ export default function StaffActivityAudit() {
     };
   }, [rows]);
 
+  const staffReportRows = useMemo(() => rows.filter(row => !staffReportFilter || row.actor_name === staffReportFilter), [rows, staffReportFilter]);
+  const staffReportSummary = useMemo(() => {
+    const today = dateKey(new Date());
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+    const start = dateKey(sevenDaysAgo);
+    const counts = new Map<string, number>();
+    staffReportRows.forEach(row => counts.set(row.action, (counts.get(row.action) || 0) + 1));
+    return {
+      total: staffReportRows.length,
+      today: staffReportRows.filter(row => dateKey(row.created_at) === today).length,
+      lastSevenDays: staffReportRows.filter(row => dateKey(row.created_at) >= start).length,
+      actions: [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5),
+      latest: staffReportRows[0] || null,
+    };
+  }, [staffReportRows]);
+
   const clearFilters = () => {
     setSearch(''); setStaffFilter(''); setActionFilter(''); setClassFilter('');
     setFromDate(''); setToDate(''); setExpandedId(null);
@@ -161,6 +179,44 @@ export default function StaffActivityAudit() {
             {summary.topActions.map(([action,count]) => <div key={action}>
               <div style={{display:'flex',justifyContent:'space-between',gap:10,marginBottom:5}}><span>{label(action)}</span><strong>{count}</strong></div>
               <div style={{height:7,borderRadius:8,background:'var(--border-color, #e5e7eb)',overflow:'hidden'}}><div style={{height:'100%',width:(count / summary.total * 100)+'%',borderRadius:8,background:'var(--accent, #2563eb)'}}/></div>
+            </div>)}
+          </div> : <p className="muted-text">No activity has been recorded yet.</p>}
+        </div>
+      </div>
+      <div className="panel" style={{padding:16,marginBottom:14}}>
+        <div className="panel-heading" style={{marginBottom:12}}>
+          <div><span className="eyebrow">INDIVIDUAL STAFF REPORT</span><h3>Staff performance overview</h3><p>Review activity totals and recent actions for one staff member.</p></div>
+          <select aria-label="Select staff for report" value={staffReportFilter} onChange={event => setStaffReportFilter(event.target.value)} style={{maxWidth:240}}>
+            <option value="">All staff members</option>{staffOptions.map(name => <option key={name} value={name}>{name}</option>)}
+          </select>
+        </div>
+        <div className="fees-grid" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(140px,1fr))',gap:10}}>
+          {[{label:'TOTAL ACTIVITIES',value:staffReportSummary.total},{label:'ACTIVITY TODAY',value:staffReportSummary.today},{label:'LAST 7 DAYS',value:staffReportSummary.lastSevenDays}].map(item =>
+            <div key={item.label} style={{padding:12,border:'1px solid var(--border-color, #e5e7eb)',borderRadius:10}}>
+              <span className="eyebrow">{item.label}</span><div style={{fontSize:24,fontWeight:750,marginTop:6}}>{item.value.toLocaleString()}</div>
+            </div>)}
+        </div>
+        <div className="fees-grid" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:16,marginTop:14}}>
+          <div><strong>Most frequent activities</strong>
+            {staffReportSummary.actions.length ? <div style={{display:'grid',gap:9,marginTop:10}}>{staffReportSummary.actions.map(([action,count]) =>
+              <div key={action}><div style={{display:'flex',justifyContent:'space-between',gap:8}}><span>{label(action)}</span><strong>{count}</strong></div>
+                <div style={{height:6,background:'var(--border-color, #e5e7eb)',borderRadius:8,marginTop:4,overflow:'hidden'}}><div style={{height:'100%',width:(count / Math.max(1,staffReportSummary.total) * 100)+'%',background:'var(--accent, #2563eb)'}}/></div>
+              </div>)}</div> : <p className="muted-text">No activity is available for this selection.</p>}
+          </div>
+          <div><strong>Most recent activity</strong>
+            {staffReportSummary.latest ? <div style={{marginTop:10,padding:12,background:'var(--surface-secondary, rgba(127,127,127,.08))',borderRadius:10}}>
+              <div><strong>{staffReportSummary.latest.actor_name}</strong> · {label(staffReportSummary.latest.action)}</div>
+              <div className="muted-text" style={{fontSize:12,marginTop:5}}>{dateTime(staffReportSummary.latest.created_at)}</div>
+              <div style={{marginTop:6}}>{label(staffReportSummary.latest.entity_type)}{staffReportSummary.latest.class_name ? ' · '+staffReportSummary.latest.class_name : ''}</div>
+            </div> : <p className="muted-text">No recent activity found.</p>}
+          </div>
+        </div>
+        <div style={{marginTop:14}}>
+          <strong>Recent activity timeline</strong>
+          {staffReportRows.length ? <div style={{display:'grid',gap:8,marginTop:9}}>
+            {staffReportRows.slice(0,8).map(row => <div key={row.id} style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'center',padding:'8px 0',borderBottom:'1px solid var(--border-color, #e5e7eb)'}}>
+              <div><strong>{label(row.action)}</strong><div className="muted-text" style={{fontSize:12}}>{label(row.entity_type)}{row.class_name ? ' · '+row.class_name : ''}</div></div>
+              <span className="muted-text" style={{fontSize:12,textAlign:'right'}}>{dateTime(row.created_at)}</span>
             </div>)}
           </div> : <p className="muted-text">No activity has been recorded yet.</p>}
         </div>
