@@ -51,11 +51,11 @@ export default function StaffFinancialBudgetForecast(){
   return [...map.values()].map(r=>({...r,total_budget:r.payroll_budget+r.expenses_budget,actual:r.payroll_actual+r.expenses_actual,remaining:r.payroll_budget+r.expenses_budget-r.payroll_actual-r.expenses_actual})).sort((a,b)=>a.month.localeCompare(b.month));
  },[budgets,payroll,expenses]);
  const totals=useMemo(()=>rows.reduce((a,r)=>({budget:a.budget+r.total_budget,actual:a.actual+r.actual,pending:a.pending+r.pending}),{budget:0,actual:0,pending:0}),[rows]);
- const elapsed=Math.max(1,Math.min(12,new Date().getMonth()+1));
- const projected=totals.actual/elapsed*12;
+ const currentYear=new Date().getFullYear();
+ const elapsed=Number(year)<currentYear?12:Number(year)>currentYear?0:new Date().getMonth()+1;
+ const projected=elapsed?totals.actual/elapsed*12:0;
  const yearBudget=totals.budget;
  const variance=yearBudget-projected;
- const selected=budgets.find(b=>b.budget_month.slice(0,7)===month);
  const save=async()=>{
   if(!month||month.slice(0,4)!==year||payrollBudget===''||expensesBudget===''||Number(payrollBudget)<0||Number(expensesBudget)<0){setError('Enter valid non-negative monthly budget amounts for the selected year.');return;}
   setBusy(true);setError('');setMessage('');
