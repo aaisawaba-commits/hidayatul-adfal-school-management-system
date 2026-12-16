@@ -127,6 +127,31 @@ export default function StaffActivityAudit() {
     };
   }, [staffReportRows]);
 
+  const staffPerformance = useMemo(() => {
+    const today = new Date();
+    const currentStartDate = new Date(today);
+    currentStartDate.setDate(currentStartDate.getDate() - 6);
+    const previousStartDate = new Date(today);
+    previousStartDate.setDate(previousStartDate.getDate() - 13);
+    const previousEndDate = new Date(today);
+    previousEndDate.setDate(previousEndDate.getDate() - 7);
+    const currentStart = dateKey(currentStartDate);
+    const previousStart = dateKey(previousStartDate);
+    const previousEnd = dateKey(previousEndDate);
+    const grouped = new Map<string, { id: string; name: string; current: number; previous: number; lastActive: string }>();
+    rows.forEach(row => {
+      if (!row.actor_id) return;
+      const day = dateKey(row.created_at);
+      if (day < previousStart) return;
+      const item = grouped.get(row.actor_id) || { id: row.actor_id, name: row.actor_name || 'Unknown staff', current: 0, previous: 0, lastActive: row.created_at };
+      if (day >= currentStart) item.current += 1;
+      else if (day <= previousEnd) item.previous += 1;
+      if (new Date(row.created_at).getTime() > new Date(item.lastActive).getTime()) item.lastActive = row.created_at;
+      grouped.set(row.actor_id, item);
+    });
+    return [...grouped.values()].sort((a, b) => b.current - a.current || b.previous - a.previous || a.name.localeCompare(b.name));
+  }, [rows]);
+
   const staffRanking = useMemo(() => {
     const today = dateKey(new Date());
     const startDate = new Date();
@@ -224,6 +249,28 @@ export default function StaffActivityAudit() {
           </table>
         </div>
         <p className="muted-text" style={{fontSize:12,marginTop:10}}>Ranking uses the latest {rows.length.toLocaleString()} audit records currently loaded. System-generated entries are excluded.</p>
+      </div>
+      <div className="panel" style={{padding:16,marginBottom:14}}>
+        <div className="panel-heading" style={{marginBottom:12}}>
+          <div><span className="eyebrow">STAFF PERFORMANCE SUMMARY</span><h3>Weekly activity comparison</h3><p>Compare each staff member's recorded activity over the last 7 days with the previous 7 days. This measures audit activity, not work quality.</p></div>
+        </div>
+        <div className="table-wrap">
+          <table><thead><tr><th>Staff Member</th><th>Last 7 Days</th><th>Previous 7 Days</th><th>Change</th><th>Last Active</th></tr></thead>
+            <tbody>{staffPerformance.map(staff => {
+              const difference = staff.current - staff.previous;
+              const change = staff.previous ? Math.round((difference / staff.previous) * 100) : staff.current ? null : 0;
+              return <tr key={staff.id}>
+                <td><strong>{staff.name}</strong></td>
+                <td>{staff.current.toLocaleString()}</td>
+                <td>{staff.previous.toLocaleString()}</td>
+                <td><strong>{difference > 0 ? '+' : ''}{difference.toLocaleString()}</strong>{change === null ? <span className="muted-text"> · New activity</span> : <span className="muted-text"> · {change > 0 ? '+' : ''}{change}%</span>}</td>
+                <td>{dateTime(staff.lastActive)}</td>
+              </tr>;
+            })}
+            {!staffPerformance.length && <tr><td colSpan={5}>No staff activity is available for the last 14 days.</td></tr>}</tbody>
+          </table>
+        </div>
+        <p className="muted-text" style={{fontSize:12,marginTop:10}}>Based on the latest {rows.length.toLocaleString()} audit records loaded. Staff without recorded activity in the last 14 days are not listed.</p>
       </div>
       <div className="panel" style={{padding:16,marginBottom:14}}>
         <div className="panel-heading" style={{marginBottom:12}}>
