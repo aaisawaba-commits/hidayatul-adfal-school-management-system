@@ -21,6 +21,7 @@ on:
       - fix/cloud-backup-updated-timestamp-and-description
       - feat/staff-attendance-punctuality
       - feature/staff-payroll-management
+      - feature/staff-expenses-management
       - export-reports-other-sections
       - feature/backup-restore-preview
     paths:
