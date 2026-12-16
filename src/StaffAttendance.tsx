@@ -31,9 +31,10 @@ export default function StaffAttendance({ isOwner }: { isOwner: boolean }) {
   const [rows, setRows] = useState<AttendanceRow[]>([]);
   const [reportLoaded, setReportLoaded] = useState(false);
   const [staffDirectory, setStaffDirectory] = useState<{staff_id:string;staff_name:string;staff_role:string}[]>([]);
-  const [holidays, setHolidays] = useState<{holiday_date:string;holiday_title:string}[]>([]);
+  const [holidays, setHolidays] = useState<{holiday_date:string;holiday_end_date:string;holiday_title:string}[]>([]);
   const [leaveRows, setLeaveRows] = useState<{leave_id:string;staff_id:string;staff_name:string;start_date:string;end_date:string;reason:string|null}[]>([]);
-  const [holidayDate, setHolidayDate] = useState(localDate());
+  const [holidayFrom, setHolidayFrom] = useState(localDate());
+  const [holidayTo, setHolidayTo] = useState(localDate());
   const [holidayTitle, setHolidayTitle] = useState('');
   const [leaveStaffId, setLeaveStaffId] = useState('');
   const [leaveFrom, setLeaveFrom] = useState(localDate());
@@ -155,11 +156,12 @@ export default function StaffAttendance({ isOwner }: { isOwner: boolean }) {
       <div className="panel" style={{padding:16,marginTop:18}}>
         <div className="panel-heading"><div><span className="eyebrow">SCHOOL CALENDAR</span><h3>Record a school holiday</h3><p>Dates recorded here will be marked School Holiday in the report.</p></div></div>
         <div className="attendance-controls">
-          <label>Date <input type="date" value={holidayDate} onChange={e=>setHolidayDate(e.target.value)}/></label>
+          <label>From Date <input type="date" value={holidayFrom} onChange={e=>setHolidayFrom(e.target.value)}/></label>
+          <label>To Date <input type="date" value={holidayTo} min={holidayFrom} onChange={e=>setHolidayTo(e.target.value)}/></label>
           <label>Holiday name <input value={holidayTitle} onChange={e=>setHolidayTitle(e.target.value)} placeholder="e.g. Public Holiday"/></label>
-          <button className="primary-btn" type="button" disabled={busy || !holidayDate || !holidayTitle.trim()} onClick={async()=>{setBusy(true);setError('');try{const {error:e}=await supabase.rpc('school_staff_add_holiday',{p_date:holidayDate,p_title:holidayTitle});if(e)throw e;setHolidayTitle('');await loadManagementData();if(reportLoaded)await loadReport();setMessage('School holiday saved.');}catch(e){setError(e instanceof Error?e.message:'Holiday could not be saved.');}finally{setBusy(false);}}}>Save Holiday</button>
+          <button className="primary-btn" type="button" disabled={busy || !holidayFrom || !holidayTo || holidayFrom>holidayTo || !holidayTitle.trim()} onClick={async()=>{setBusy(true);setError('');try{const {error:e}=await supabase.rpc('school_staff_add_holiday_range',{p_from:holidayFrom,p_to:holidayTo,p_title:holidayTitle});if(e)throw e;setHolidayTitle('');await loadManagementData();if(reportLoaded)await loadReport();setMessage('School holiday saved.');}catch(e){setError(e instanceof Error?e.message:'Holiday could not be saved.');}finally{setBusy(false);}}}>Save Holiday</button>
         </div>
-        {holidays.length>0&&<div className="table-wrap"><table><thead><tr><th>Date</th><th>Holiday</th><th>Action</th></tr></thead><tbody>{holidays.map(h=><tr key={h.holiday_date}><td>{h.holiday_date}</td><td>{h.holiday_title}</td><td><button className="quiet-btn" type="button" onClick={async()=>{setBusy(true);try{const {error:e}=await supabase.rpc('school_staff_remove_holiday',{p_date:h.holiday_date});if(e)throw e;await loadManagementData();if(reportLoaded)await loadReport();}catch(e){setError(e instanceof Error?e.message:'Holiday could not be removed.');}finally{setBusy(false);}}}>Remove</button></td></tr>)}</tbody></table></div>}
+        {holidays.length>0&&<div className="table-wrap"><table><thead><tr><th>From Date</th><th>To Date</th><th>Holiday</th><th>Action</th></tr></thead><tbody>{holidays.map(h=><tr key={h.holiday_date}><td>{h.holiday_date}</td><td>{h.holiday_end_date}</td><td>{h.holiday_title}</td><td><button className="quiet-btn" type="button" onClick={async()=>{setBusy(true);try{const {error:e}=await supabase.rpc('school_staff_remove_holiday',{p_date:h.holiday_date});if(e)throw e;await loadManagementData();if(reportLoaded)await loadReport();}catch(e){setError(e instanceof Error?e.message:'Holiday could not be removed.');}finally{setBusy(false);}}}>Remove</button></td></tr>)}</tbody></table></div>}
       </div>
       <div className="panel" style={{padding:16,marginTop:14}}>
         <div className="panel-heading"><div><span className="eyebrow">STAFF LEAVE</span><h3>Record approved staff leave</h3><p>Approved leave will appear separately instead of No Check-In.</p></div></div>
