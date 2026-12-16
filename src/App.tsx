@@ -25,6 +25,7 @@ import {
   PieChart,
   X,
   ChartNoAxesCombined,
+  TrendingUp,
   UserPlus,
   School,
   Bell,
