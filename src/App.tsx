@@ -51,6 +51,7 @@ import StaffAttendance from './StaffAttendance';
 import StaffPayroll from './StaffPayroll';
 import SchoolWideFinancialDashboard from './SchoolWideFinancialDashboard';
 import SchoolProfitLossReport from './SchoolProfitLossReport';
+import SchoolFeesFinancialAnalysis from './SchoolFeesFinancialAnalysis';
 
 
 function ReportVerificationQr({ studentId, session, term }: { studentId: string; session: string; term: string }) {
@@ -153,6 +154,7 @@ const nav = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'profile', label: 'My Profile', icon: UserPlus },
   { id: 'school-fees', label: 'School Fees', icon: FileSpreadsheet },
+  { id: 'school-fees-analysis', label: 'School Fees Financial Analysis', icon: ChartNoAxesCombined },
   { id: 'students', label: 'Students', icon: Users },
   { id: 'student-statistics', label: 'Student Statistics', icon: PieChart },
   { id: 'parent-accounts', label: 'Parent Accounts', icon: UserPlus },
@@ -2319,6 +2321,7 @@ if (passwordRecovery) {
               (n.id !== 'staff-attendance' || (role !== 'parent' && !accountantRoles.includes(role || ''))) &&
               (n.id !== 'overview' || !accountantRoles.includes(role || '')) &&
               (n.id !== 'school-fees' || [...accountantRoles, ...globalSchoolManagers, ...sectionLeadershipRoles].includes(role || '')) &&
+              (n.id !== 'school-fees-analysis' || [...accountantRoles, ...globalSchoolManagers, ...sectionLeadershipRoles].includes(role || '')) &&
               (n.id !== 'parent-accounts' || isManagementRole(role) || admissionOfficerRoles.includes(role || '')) &&
               (n.id !== 'account-requests' || isManagementRole(role)) &&
               (n.id !== 'team' || isManagementRole(role)) &&
@@ -2470,6 +2473,9 @@ if (passwordRecovery) {
         )}
         {tab === 'school-fees' && [...accountantRoles, ...globalSchoolManagers, ...sectionLeadershipRoles].includes(role || '') && (
           <SchoolFees classOptions={classList.length ? classList : classes} role={role || ''} />
+        )}
+        {tab === 'school-fees-analysis' && [...accountantRoles, ...globalSchoolManagers, ...sectionLeadershipRoles].includes(role || '') && (
+          <SchoolFeesFinancialAnalysis classOptions={classList.length ? classList : classes} role={role || ''} />
         )}
         {tab === 'activity-audit' && role === 'owner' && <StaffActivityAudit />}
         {tab === 'payroll' && role === 'owner' && <StaffPayroll />}
