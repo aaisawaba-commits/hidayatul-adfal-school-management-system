@@ -16,7 +16,7 @@ const normalizeNigeriaPhone = (value: string) => {
   return "+" + digits;
 };
 const parentLoginEmail = (phone: string) => "parent-" + phone.replace(/\D/g, "") + "@parents.hidayatuladfal.school";
-const isStrongParentPin = (value: string) => /^\\d{8}$/.test(value) && new Set(value).size >= 4 && value !== "12345678" && value !== "87654321";
+const isStrongParentPin = (value: string) => /^\d{8}$/.test(value) && new Set(value).size >= 4 && value !== "12345678" && value !== "87654321";
 const sectionForClass = (value: string) => {
   const name = value.trim().toLowerCase();
   if (name.startsWith("primary") || name.startsWith("pri")) return "primary";
