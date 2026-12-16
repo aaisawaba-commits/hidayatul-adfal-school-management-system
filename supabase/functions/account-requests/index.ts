@@ -299,10 +299,12 @@ Deno.serve(async (req) => {
         return reply({ error: "The selected student list contains an invalid record." }, 400);
       }
       const email = parentLoginEmail(phone);
-      const { data: existingParent, error: existingParentError } = await admin.from("profiles")
-        .select("id").eq("role", "parent").eq("phone", phone).maybeSingle();
+      const { data: existingParents, error: existingParentError } = await admin.from("profiles")
+        .select("id,phone").eq("role", "parent").not("phone", "is", null);
       if (existingParentError) throw existingParentError;
-      if (existingParent) return reply({ error: "A Parent Portal account already uses this phone number. Find that account in Manage Parent–Child Links instead." }, 409);
+      if ((existingParents || []).some((parent: any) => normalizeNigeriaPhone(String(parent.phone || "")) === phone)) {
+        return reply({ error: "A Parent Portal account already uses this phone number. Find that account in Manage Parent–Child Links instead." }, 409);
+      }
       const { data: emailProfile, error: emailProfileError } = await admin.from("profiles")
         .select("id").eq("email", email).maybeSingle();
       if (emailProfileError) throw emailProfileError;
