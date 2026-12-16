@@ -171,6 +171,8 @@ export function ParentLinkManager({ role }: { role: string }) {
   const [search, setSearch] = useState('');
   const [filterMode, setFilterMode] = useState<'unlinked' | 'not-linked-to-parent' | 'linked-to-parent' | 'all'>('unlinked');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [resetPin, setResetPin] = useState('');
+  const [resetBusy, setResetBusy] = useState(false);
   const [busyId, setBusyId] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -200,6 +202,16 @@ export function ParentLinkManager({ role }: { role: string }) {
   });
   const selectableStudents = filteredStudents.filter(student => !linkedIds.has(student.id));
   const selectedParent = parents.find(parent => parent.userId === parentId);
+  const resetParentPin = async () => {
+    if (!selectedParent || !/^\\d{8}$/.test(resetPin)) return;
+    setResetBusy(true); setError(''); setNotice('');
+    try {
+      const result = await invokeAccountRequests({ action: 'reset-parent-pin', parentId, pin: resetPin });
+      setResetPin('');
+      setNotice(result.message || 'The Parent Portal PIN has been reset. Share it with the parent privately.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'The Parent PIN could not be reset.'); }
+    finally { setResetBusy(false); }
+  };
   const updateLink = async (studentId: string, linked: boolean) => {
     setBusyId(studentId); setError(''); setNotice('');
     try {
@@ -252,6 +264,15 @@ export function ParentLinkManager({ role }: { role: string }) {
         {parents.length === 0 ? <p className="form-hint">No active Parent Accounts are available yet. Create a parent login above, then return here to link children.</p> : <>
           <Field label="Parent Account"><select value={parentId} onChange={e => { setParentId(e.target.value); setSelectedIds([]); }}>{parents.map(parent => <option key={parent.userId} value={parent.userId}>{parent.fullName} · {parent.phone || parent.email}</option>)}</select></Field>
           <p className="form-hint">{selectedParent?.fullName || 'Selected parent'} currently has {linkedIds.size} linked child(ren).</p>
+          {selectedParent?.phoneLogin && <div style={{ display: 'flex', alignItems: 'end', gap: 10, flexWrap: 'wrap', border: '1px solid var(--border-color, #e5e7eb)', borderRadius: 10, padding: 12, margin: '12px 0' }}>
+            <div style={{ minWidth: 180, flex: 1 }}>
+              <Field label="Reset Parent PIN (8 digits)">
+                <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={8} value={resetPin} onChange={event => setResetPin(event.target.value.replace(/\\D/g, '').slice(0, 8))} placeholder="Enter new 8-digit PIN" />
+              </Field>
+            </div>
+            <button type="button" className="quiet-btn" disabled={resetBusy || resetPin.length !== 8} onClick={() => void resetParentPin()}>{resetBusy ? 'Resetting PIN…' : 'Reset Parent PIN'}</button>
+            <p className="form-hint" style={{ width: '100%' }}>Share the new PIN with the parent privately. The old PIN will stop working.</p>
+          </div>}
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(150px, 220px)', gap: 10, margin: '14px 0' }}>
             <Field label="Find a student"><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, class or admission number" /></Field>
             <Field label="Student status"><select value={filterMode} onChange={e => { setFilterMode(e.target.value as typeof filterMode); setSelectedIds([]); }}><option value="unlinked">Unlinked students</option><option value="not-linked-to-parent">Not linked to this parent</option><option value="linked-to-parent">Linked to this parent</option><option value="all">All students</option></select></Field>
