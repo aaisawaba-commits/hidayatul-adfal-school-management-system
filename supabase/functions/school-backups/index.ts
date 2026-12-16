@@ -98,7 +98,7 @@ const exportBackup = async () => {
 
   return {
     format: "hidayatul-adfal-school-backup",
-    version: 3,
+    version: 4,
     createdAt: new Date().toISOString(),
     tables,
     staffDirectory,
@@ -115,7 +115,7 @@ const validateBackup = (backup: any) => {
   const version = Number(backup?.version);
   if (
     backup?.format !== "hidayatul-adfal-school-backup" ||
-    ![1, 2, 3].includes(version) ||
+    ![1, 2, 3, 4].includes(version) ||
     !backup?.tables ||
     typeof backup.tables !== "object" ||
     Array.isArray(backup.tables)
@@ -128,7 +128,7 @@ const validateBackup = (backup: any) => {
 
   // Version 3 backups include a complete manifest. Reject incomplete or
   // truncated files before preview or restore can add any records.
-  if (version >= 3) {
+  if (version >= 4) {
     if (!backup.createdAt || !Number.isFinite(Date.parse(backup.createdAt))) {
       throw new Error("The backup is missing a valid creation date. Create a fresh backup before restoring.");
     }
