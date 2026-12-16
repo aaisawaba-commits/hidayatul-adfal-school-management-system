@@ -191,7 +191,7 @@ export function ParentLinkManager({ role }: { role: string }) {
   const unlinkedCount = students.filter(student => !anyLinkedIds.has(student.id)).length;
   const linkedCount = students.length - unlinkedCount;
   const filteredStudents = students.filter(student => {
-    const matchesSearch = [student.full_name, student.class_name, student.admission_no].some(value => String(value || '').toLowerCase().includes(search.trim().toLowerCase()));
+    const matchesSearch = [student.full_name, student.guardian, student.phone, student.class_name, student.admission_no].some(value => String(value || '').toLowerCase().includes(search.trim().toLowerCase()));
     if (!matchesSearch) return false;
     if (filterMode === 'unlinked') return !anyLinkedIds.has(student.id);
     if (filterMode === 'not-linked-to-parent') return !linkedIds.has(student.id);
@@ -250,7 +250,7 @@ export function ParentLinkManager({ role }: { role: string }) {
           <div className="stat-card"><span>Not Yet Linked</span><strong>{unlinkedCount}</strong></div>
         </div>
         {parents.length === 0 ? <p className="form-hint">No active Parent Accounts are available yet. Create a parent login above, then return here to link children.</p> : <>
-          <Field label="Parent Account"><select value={parentId} onChange={e => { setParentId(e.target.value); setSelectedIds([]); }}>{parents.map(parent => <option key={parent.userId} value={parent.userId}>{parent.fullName} · {parent.email}</option>)}</select></Field>
+          <Field label="Parent Account"><select value={parentId} onChange={e => { setParentId(e.target.value); setSelectedIds([]); }}>{parents.map(parent => <option key={parent.userId} value={parent.userId}>{parent.fullName} · {parent.phone || parent.email}</option>)}</select></Field>
           <p className="form-hint">{selectedParent?.fullName || 'Selected parent'} currently has {linkedIds.size} linked child(ren).</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(150px, 220px)', gap: 10, margin: '14px 0' }}>
             <Field label="Find a student"><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, class or admission number" /></Field>
@@ -274,7 +274,7 @@ export function ParentLinkManager({ role }: { role: string }) {
               return <div className="parent-link-row" key={student.id}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
                   {!linked && filterMode !== 'linked-to-parent' && <input type="checkbox" aria-label={'Select ' + student.full_name} checked={selectedIds.includes(student.id)} onChange={event => toggleSelected(student.id, event.target.checked)} disabled={busyId === 'bulk'} />}
-                  <div><b>{student.full_name}</b><small>{student.class_name} · {student.admission_no}{linked ? ' · Linked to selected parent' : linkedElsewhere ? ' · Linked to another parent' : ' · No parent linked'}</small></div>
+                  <div><b>{student.full_name}</b><small>{student.guardian ? 'Guardian: ' + student.guardian + ' · ' : ''}{student.phone ? 'Phone: ' + student.phone + ' · ' : ''}{student.class_name} · {student.admission_no}{linked ? ' · Linked to selected parent' : linkedElsewhere ? ' · Linked to another parent' : ' · No parent linked'}</small></div>
                 </div>
                 <button type="button" className={linked ? 'quiet-btn' : 'primary-btn'} disabled={busyId === student.id || busyId === 'bulk' || !parentId} onClick={() => void updateLink(student.id, linked)}>{busyId === student.id ? 'Saving…' : linked ? 'Remove Link' : 'Add Child'}</button>
               </div>;
