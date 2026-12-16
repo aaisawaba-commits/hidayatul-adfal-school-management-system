@@ -274,7 +274,7 @@ export function ParentLinkManager({ role }: { role: string }) {
             <p className="form-hint" style={{ width: '100%' }}>Share the new PIN with the parent privately. The old PIN will stop working.</p>
           </div>}
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(150px, 220px)', gap: 10, margin: '14px 0' }}>
-            <Field label="Find a student"><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, class or admission number" /></Field>
+            <Field label="Find a student"><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search student, guardian, phone or admission number" /></Field>
             <Field label="Student status"><select value={filterMode} onChange={e => { setFilterMode(e.target.value as typeof filterMode); setSelectedIds([]); }}><option value="unlinked">Unlinked students</option><option value="not-linked-to-parent">Not linked to this parent</option><option value="linked-to-parent">Linked to this parent</option><option value="all">All students</option></select></Field>
           </div>
           {filterMode !== 'linked-to-parent' && selectableStudents.length > 0 && (
