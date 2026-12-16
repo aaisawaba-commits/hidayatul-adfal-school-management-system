@@ -26,6 +26,7 @@ export default function StaffActivityAudit() {
   const [search, setSearch] = useState('');
   const [staffFilter, setStaffFilter] = useState('');
   const [staffReportFilter, setStaffReportFilter] = useState('');
+  const [rankingPeriod, setRankingPeriod] = useState<'all' | 'today' | '7days'>('7days');
   const [actionFilter, setActionFilter] = useState('');
   const [classFilter, setClassFilter] = useState('');
   const [fromDate, setFromDate] = useState('');
@@ -126,6 +127,30 @@ export default function StaffActivityAudit() {
     };
   }, [staffReportRows]);
 
+  const staffRanking = useMemo(() => {
+    const today = dateKey(new Date());
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - 6);
+    const weekStart = dateKey(startDate);
+    const grouped = new Map<string, { id: string; name: string; count: number; lastActive: string }>();
+    rows.forEach(row => {
+      if (!row.actor_id) return;
+      const day = dateKey(row.created_at);
+      if (rankingPeriod === 'today' && day !== today) return;
+      if (rankingPeriod === '7days' && day < weekStart) return;
+      const current = grouped.get(row.actor_id) || {
+        id: row.actor_id,
+        name: row.actor_name || 'Unknown staff',
+        count: 0,
+        lastActive: row.created_at,
+      };
+      current.count += 1;
+      if (new Date(row.created_at).getTime() > new Date(current.lastActive).getTime()) current.lastActive = row.created_at;
+      grouped.set(row.actor_id, current);
+    });
+    return [...grouped.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)).slice(0, 10);
+  }, [rows, rankingPeriod]);
+
   const clearFilters = () => {
     setSearch(''); setStaffFilter(''); setActionFilter(''); setClassFilter('');
     setFromDate(''); setToDate(''); setExpandedId(null);
@@ -182,6 +207,23 @@ export default function StaffActivityAudit() {
             </div>)}
           </div> : <p className="muted-text">No activity has been recorded yet.</p>}
         </div>
+      </div>
+      <div className="panel" style={{padding:16,marginBottom:14}}>
+        <div className="panel-heading" style={{marginBottom:12}}>
+          <div><span className="eyebrow">STAFF ACTIVITY RANKING</span><h3>Most active staff members</h3><p>Ranked by recorded audit activity, not by work quality.</p></div>
+          <select aria-label="Ranking period" value={rankingPeriod} onChange={event => setRankingPeriod(event.target.value as 'all' | 'today' | '7days')} style={{maxWidth:180}}>
+            <option value="today">Today</option><option value="7days">Last 7 days</option><option value="all">All loaded records</option>
+          </select>
+        </div>
+        <div className="table-wrap">
+          <table><thead><tr><th>Rank</th><th>Staff Member</th><th>Activities</th><th>Last Active</th></tr></thead>
+            <tbody>{staffRanking.map((staff,index) => <tr key={staff.id}>
+              <td><strong>{index + 1}</strong></td><td>{staff.name}</td><td><strong>{staff.count.toLocaleString()}</strong></td><td>{dateTime(staff.lastActive)}</td>
+            </tr>)}
+            {!staffRanking.length && <tr><td colSpan={4}>No staff activity is available for this period.</td></tr>}</tbody>
+          </table>
+        </div>
+        <p className="muted-text" style={{fontSize:12,marginTop:10}}>Ranking uses the latest {rows.length.toLocaleString()} audit records currently loaded. System-generated entries are excluded.</p>
       </div>
       <div className="panel" style={{padding:16,marginBottom:14}}>
         <div className="panel-heading" style={{marginBottom:12}}>
