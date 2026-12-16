@@ -151,7 +151,7 @@ export default function StaffAttendance({ isOwner }: { isOwner: boolean }) {
         <button className="primary-btn" type="button" disabled={busy || !requestFrom || !requestTo || requestFrom>requestTo || !requestReason.trim()} onClick={async()=>{setBusy(true);setError('');setMessage('');try{const {error:e}=await supabase.rpc('school_staff_request_leave',{p_from:requestFrom,p_to:requestTo,p_reason:requestReason});if(e)throw e;setRequestReason('');await loadLeaveRequests();setMessage('Leave request submitted for approval.');}catch(e){setError(e instanceof Error?e.message:'Leave request could not be submitted.');}finally{setBusy(false);}}}>Submit Leave Request</button>
       </div>
       <div className="table-wrap"><table><thead><tr><th>From</th><th>To</th><th>Reason</th><th>Status</th><th>Review Note</th></tr></thead><tbody>
-        {leaveRequests.filter(l=>!isOwner ? l.staff_id===todayRecord?.staff_id || true : false).map(l=><tr key={l.leave_id}><td>{l.start_date}</td><td>{l.end_date}</td><td>{l.reason||'—'}</td><td><strong>{l.status}</strong></td><td>{l.review_note||'—'}</td></tr>)}
+        {leaveRequests.map(l=><tr key={l.leave_id}><td>{l.start_date}</td><td>{l.end_date}</td><td>{l.reason||'—'}</td><td><strong>{l.status}</strong></td><td>{l.review_note||'—'}</td></tr>)}
         {!leaveRequests.length&&<tr><td colSpan={5}>No leave requests yet.</td></tr>}
       </tbody></table></div>
     </div>
