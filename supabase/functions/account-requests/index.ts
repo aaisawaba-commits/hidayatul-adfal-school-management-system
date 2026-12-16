@@ -12,7 +12,7 @@ const normalizeNigeriaPhone = (value: string) => {
   let digits = value.replace(/\\D/g, "");
   if (digits.startsWith("0") && digits.length === 11) digits = "234" + digits.slice(1);
   else if (digits.length === 10) digits = "234" + digits;
-  if (!/^234[789][01]\\d{8}$/.test(digits)) return "";
+  if (!/^234[789]\\d{9}$/.test(digits)) return "";
   return "+" + digits;
 };
 const parentLoginEmail = (phone: string) => "parent-" + phone.replace(/\\D/g, "") + "@parents.hidayatuladfal.school";
