@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, Printer, RefreshCw, Wallet } from 'lucide-react';
+import { Download, Printer, RefreshCw, Wallet, ChartNoAxesCombined, TrendingUp } from 'lucide-react';
 import { supabase } from './supabase';
 import { exportRowsCsv, printRowsPdf, type ExportColumn } from './exportUtils';
 
@@ -9,6 +9,7 @@ type PayrollHistoryRow = { payroll_month:string; staff_count:number; gross_total
 const money = (value:number) => '₦' + Number(value||0).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});
 const monthToday = () => { const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); };
 const monthStart = (value:string) => value+'-01';
+const monthLabel = (value:string) => new Date(value+'T00:00:00').toLocaleDateString('en-NG',{month:'short',year:'numeric'});
 
 export default function StaffPayroll() {
   const [staff,setStaff]=useState<StaffSalary[]>([]);
@@ -22,8 +23,6 @@ export default function StaffPayroll() {
   const [allowance,setAllowance]=useState('0');
   const [deduction,setDeduction]=useState('0');
   const [effective,setEffective]=useState(new Date().toISOString().slice(0,10));
-  const [reference,setReference]=useState('');
-  const [note,setNote]=useState('');
   const [busy,setBusy]=useState(false);
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState('');
@@ -35,13 +34,43 @@ export default function StaffPayroll() {
   useEffect(()=>{void refresh();},[]);
   useEffect(()=>{const s=staff.find(x=>x.staff_id===selected);if(s){setBasic(String(s.basic_salary||0));setAllowance(String(s.allowance||0));setDeduction(String(s.deduction||0));setEffective(s.effective_from||new Date().toISOString().slice(0,10));}},[selected,staff]);
   const totals=useMemo(()=>rows.reduce((a,r)=>({gross:a.gross+Number(r.basic_salary)+Number(r.allowance),deductions:a.deductions+Number(r.deduction),net:a.net+Number(r.net_salary),paid:a.paid+(r.payment_status==='Paid'?Number(r.net_salary):0),pending:a.pending+(r.payment_status==='Pending'?Number(r.net_salary):0)}),{gross:0,deductions:0,net:0,paid:0,pending:0}),[rows]);
+  const analytics=useMemo(()=>history.reduce((a,r)=>({gross:a.gross+Number(r.gross_total||0),deductions:a.deductions+Number(r.deduction_total||0),net:a.net+Number(r.net_total||0),paid:a.paid+Number(r.paid_total||0),pending:a.pending+Number(r.pending_total||0),staffRecords:a.staffRecords+Number(r.staff_count||0)}),{gross:0,deductions:0,net:0,paid:0,pending:0,staffRecords:0}),[history]);
+  const maxMonthlyNet=Math.max(1,...history.map(r=>Number(r.net_total||0)));
   const columns:ExportColumn[]=[{label:'Staff Member',value:r=>r.staff_name},{label:'Role',value:r=>r.staff_role},{label:'Basic Salary',value:r=>r.basic_salary},{label:'Allowance',value:r=>r.allowance},{label:'Deduction',value:r=>r.deduction},{label:'Net Salary',value:r=>r.net_salary},{label:'Status',value:r=>r.payment_status},{label:'Paid At',value:r=>r.paid_at?new Date(r.paid_at).toLocaleString('en-NG'):'—'},{label:'Payment Reference',value:r=>r.payment_reference||'—'}];
+  const historyColumns:ExportColumn[]=[{label:'Payroll Month',value:r=>r.payroll_month.slice(0,7)},{label:'Staff Count',value:r=>r.staff_count},{label:'Gross Salary',value:r=>r.gross_total},{label:'Deductions',value:r=>r.deduction_total},{label:'Net Payroll',value:r=>r.net_total},{label:'Paid',value:r=>r.paid_total},{label:'Pending',value:r=>r.pending_total}];
   const saveSalary=async()=>{if(!selected){setError('Select a staff member.');return;}setBusy(true);setError('');setMessage('');try{const {error:e}=await supabase.rpc('school_payroll_save_salary',{p_staff_id:selected,p_basic_salary:Number(basic),p_allowance:Number(allowance),p_deduction:Number(deduction),p_effective_from:effective});if(e)throw e;await loadStaff();setMessage('Salary details saved.');}catch(e){setError(e instanceof Error?e.message:'Salary details could not be saved.');}finally{setBusy(false);}};
-  const generate=async()=>{setBusy(true);setError('');setMessage('');try{const {data,error:e}=await supabase.rpc('school_payroll_generate',{p_month:monthStart(month)});if(e)throw e;await loadPayroll();setMessage(String(data||0)+' payroll record(s) generated. Existing records were not changed.');}catch(e){setError(e instanceof Error?e.message:'Payroll could not be generated.');}finally{setBusy(false);}};
-  const markPaid=async(row:PayrollRow)=>{const ref=window.prompt('Enter payment reference (optional):')||'';const paymentNote=window.prompt('Enter payment note (optional):')||'';setBusy(true);setError('');setMessage('');try{const {error:e}=await supabase.rpc('school_payroll_mark_paid',{p_payroll_id:row.payroll_id,p_reference:ref,p_note:paymentNote});if(e)throw e;await loadPayroll();setMessage('Payment recorded for '+row.staff_name+'.');}catch(e){setError(e instanceof Error?e.message:'Payment could not be recorded.');}finally{setBusy(false);}};
+  const generate=async()=>{setBusy(true);setError('');setMessage('');try{const {data,error:e}=await supabase.rpc('school_payroll_generate',{p_month:monthStart(month)});if(e)throw e;await loadPayroll();await loadHistory();setMessage(String(data||0)+' payroll record(s) generated. Existing records were not changed.');}catch(e){setError(e instanceof Error?e.message:'Payroll could not be generated.');}finally{setBusy(false);}};
+  const markPaid=async(row:PayrollRow)=>{const ref=window.prompt('Enter payment reference (optional):')||'';const paymentNote=window.prompt('Enter payment note (optional):')||'';setBusy(true);setError('');setMessage('');try{const {error:e}=await supabase.rpc('school_payroll_mark_paid',{p_payroll_id:row.payroll_id,p_reference:ref,p_note:paymentNote});if(e)throw e;await loadPayroll();await loadHistory();setMessage('Payment recorded for '+row.staff_name+'.');}catch(e){setError(e instanceof Error?e.message:'Payment could not be recorded.');}finally{setBusy(false);}};
   return <section className="page-content">
     <div className="section-intro"><div><span className="eyebrow">STAFF FINANCE</span><h2>Staff Payroll Management</h2><p>Manage monthly salary records, allowances, deductions and payment status. All amounts are in Nigerian Naira.</p></div><span className="count-pill">OWNER ONLY</span></div>
     {error&&<div className="error-box">{error}</div>}{message&&<div className="notice-banner">{message}</div>}
+    <div className="panel form-panel" style={{marginTop:16}}>
+      <div className="panel-heading"><div><span className="eyebrow">PAYROLL ANALYTICS</span><h3>Payroll Analytics Dashboard</h3><p>Financial overview for the selected history period: {fromMonth} to {toMonth}.</p></div><ChartNoAxesCombined/></div>
+      <div className="stats-grid" style={{marginTop:12}}>
+        <div className="stat-card"><span className="eyebrow">TOTAL GROSS PAYROLL</span><h3>{money(analytics.gross)}</h3><small>Before deductions</small></div>
+        <div className="stat-card"><span className="eyebrow">TOTAL NET PAYROLL</span><h3>{money(analytics.net)}</h3><small>Across {history.length} payroll month(s)</small></div>
+        <div className="stat-card"><span className="eyebrow">TOTAL PAID</span><h3>{money(analytics.paid)}</h3><small>Payments recorded</small></div>
+        <div className="stat-card"><span className="eyebrow">OUTSTANDING</span><h3>{money(analytics.pending)}</h3><small>Pending payment</small></div>
+      </div>
+      <div className="stats-grid" style={{marginTop:12}}>
+        <div className="stat-card"><span className="eyebrow">TOTAL DEDUCTIONS</span><h3>{money(analytics.deductions)}</h3></div>
+        <div className="stat-card"><span className="eyebrow">STAFF-MONTH RECORDS</span><h3>{analytics.staffRecords.toLocaleString('en-NG')}</h3><small>Sum of monthly staff counts</small></div>
+        <div className="stat-card"><span className="eyebrow">MONTHS WITH PAYROLL</span><h3>{history.length}</h3></div>
+        <div className="stat-card"><span className="eyebrow">CURRENT MONTH NET</span><h3>{money(totals.net)}</h3><small>{month}</small></div>
+      </div>
+      <div style={{marginTop:22}}>
+        <div className="panel-heading"><div><span className="eyebrow">MONTH-BY-MONTH</span><h3>Net Payroll Comparison</h3><p>Each bar compares paid and pending amounts for that month.</p></div><TrendingUp/></div>
+        {!history.length?<div className="empty-cell">Run a history report to view payroll analytics.</div>:<div style={{display:'grid',gap:16,marginTop:14}}>
+          {history.map(item=>{const net=Number(item.net_total||0);const paid=Number(item.paid_total||0);const pending=Number(item.pending_total||0);const width=net/maxMonthlyNet*100;const paidWidth=net>0?paid/net*width:0;const pendingWidth=net>0?pending/net*width:0;return <div key={item.payroll_month} style={{display:'grid',gap:6}}>
+            <div style={{display:'flex',justifyContent:'space-between',gap:12,flexWrap:'wrap'}}><b>{monthLabel(item.payroll_month)}</b><strong>{money(net)}</strong></div>
+            <div style={{height:13,background:'var(--border-color, #e5e7eb)',borderRadius:20,overflow:'hidden',width:'100%'}}><div style={{height:'100%',width:width+'%',display:'flex',borderRadius:20,overflow:'hidden'}}><div style={{height:'100%',width:(paidWidth/Math.max(width,0.0001)*100)+'%',background:'#16a34a'}}/><div style={{height:'100%',flex:1,background:'#d97706'}}/></div></div>
+            <div style={{display:'flex',justifyContent:'space-between',gap:12,flexWrap:'wrap'}}><small>Paid: {money(paid)}</small><small>Pending: {money(pending)}</small><small>{item.staff_count} staff</small></div>
+          </div>;})}
+        </div>}
+        <div style={{display:'flex',gap:16,flexWrap:'wrap',marginTop:18}}><span><i style={{display:'inline-block',width:10,height:10,borderRadius:10,background:'#16a34a',marginRight:6}}/>Paid</span><span><i style={{display:'inline-block',width:10,height:10,borderRadius:10,background:'#d97706',marginRight:6}}/>Pending</span></div>
+      </div>
+      <div className="table-actions" style={{marginTop:18}}><button type="button" className="quiet-btn" disabled={!history.length} onClick={()=>exportRowsCsv('Payroll Analytics','payroll-analytics-'+fromMonth+'-to-'+toMonth,history,historyColumns)}><Download size={16}/> Export Analytics CSV</button><button type="button" className="quiet-btn" disabled={!history.length} onClick={()=>printRowsPdf('Payroll Analytics · '+fromMonth+' to '+toMonth,history,historyColumns)}><Printer size={16}/> Print / Save PDF</button></div>
+    </div>
     <div className="panel form-panel">
       <div className="panel-heading"><div><span className="eyebrow">SALARY SETUP</span><h3>Staff Salary Details</h3><p>Save each staff member's monthly salary before generating payroll.</p></div><button type="button" className="quiet-btn" onClick={refresh} disabled={loading}><RefreshCw size={16}/> Refresh</button></div>
       <div className="attendance-controls">
@@ -69,8 +98,8 @@ export default function StaffPayroll() {
         <button type="button" className="primary-btn" disabled={loading||!fromMonth||!toMonth||fromMonth>toMonth} onClick={async()=>{setLoading(true);setError('');try{await loadHistory();}catch(e){setError(e instanceof Error?e.message:'Payroll history could not be loaded.');}finally{setLoading(false);}}}>Run History Report</button>
       </div>
       <div className="table-actions" style={{marginTop:14}}>
-        <button type="button" className="quiet-btn" disabled={!history.length} onClick={()=>exportRowsCsv('Payroll History','payroll-history-'+fromMonth+'-to-'+toMonth,history,[{label:'Payroll Month',value:r=>r.payroll_month.slice(0,7)},{label:'Staff Count',value:r=>r.staff_count},{label:'Gross Salary',value:r=>r.gross_total},{label:'Deductions',value:r=>r.deduction_total},{label:'Net Payroll',value:r=>r.net_total},{label:'Paid',value:r=>r.paid_total},{label:'Pending',value:r=>r.pending_total}])}><Download size={16}/> Export History CSV</button>
-        <button type="button" className="quiet-btn" disabled={!history.length} onClick={()=>printRowsPdf('Payroll History · '+fromMonth+' to '+toMonth,history,[{label:'Payroll Month',value:r=>r.payroll_month.slice(0,7)},{label:'Staff Count',value:r=>r.staff_count},{label:'Gross Salary',value:r=>r.gross_total},{label:'Deductions',value:r=>r.deduction_total},{label:'Net Payroll',value:r=>r.net_total},{label:'Paid',value:r=>r.paid_total},{label:'Pending',value:r=>r.pending_total}])}><Printer size={16}/> Print / Save PDF</button>
+        <button type="button" className="quiet-btn" disabled={!history.length} onClick={()=>exportRowsCsv('Payroll History','payroll-history-'+fromMonth+'-to-'+toMonth,history,historyColumns)}><Download size={16}/> Export History CSV</button>
+        <button type="button" className="quiet-btn" disabled={!history.length} onClick={()=>printRowsPdf('Payroll History · '+fromMonth+' to '+toMonth,history,historyColumns)}><Printer size={16}/> Print / Save PDF</button>
       </div>
       <div className="table-wrap"><table><thead><tr><th>Payroll Month</th><th>Staff</th><th>Gross Salary</th><th>Deductions</th><th>Net Payroll</th><th>Paid</th><th>Pending</th></tr></thead><tbody>{history.map(row=><tr key={row.payroll_month}><td><b>{new Date(row.payroll_month+'T00:00:00').toLocaleDateString('en-NG',{month:'long',year:'numeric'})}</b></td><td>{row.staff_count}</td><td>{money(row.gross_total)}</td><td>{money(row.deduction_total)}</td><td><b>{money(row.net_total)}</b></td><td>{money(row.paid_total)}</td><td>{money(row.pending_total)}</td></tr>)}</tbody></table>{!history.length&&<div className="empty-cell">No payroll history found for this date range.</div>}</div>
     </div>
