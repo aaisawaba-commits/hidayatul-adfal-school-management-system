@@ -1203,7 +1203,7 @@ export const api = {
     if (path === '/api/students' && typeof navigator !== 'undefined' && !navigator.onLine) {
       const userId = await currentOfflineUserId();
       if (!userId) throw new Error('Sign in while connected to the internet before registering students offline.');
-      const localId = 'offline-student-' + crypto.randomUUID();
+      const localId = String(body.localId);
       const student = {
         id: localId, admissionNo: 'PENDING SYNC', fullName: String(body.fullName || '').trim(),
         className: String(body.className || '').trim(), gender: String(body.gender || 'Male'),
