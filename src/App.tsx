@@ -565,7 +565,7 @@ function App() {
           const todayCloudBackup = cloudBackups.find(item => new Date(item.createdAt).toLocaleDateString() === today);
           if (todayCloudBackup) {
             const existingCloudBackup = await downloadCloudBackup(user.userId, todayCloudBackup.path);
-            cloudIsCurrent = Number(existingCloudBackup?.version) >= 3;
+            cloudIsCurrent = Number(existingCloudBackup?.version) >= 4;
           }
         } catch (cloudError) {
           cloudReady = false;
