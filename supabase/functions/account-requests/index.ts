@@ -298,6 +298,19 @@ Deno.serve(async (req) => {
       if (!String(parent.email || "").toLowerCase().endsWith("@parents.hidayatuladfal.school")) {
         return reply({ error: "This is an email-based Parent Account. Its password must be changed through the existing email recovery process." }, 400);
       }
+      if (actorSection) {
+        const { data: parentLinks, error: parentLinksError } = await admin.from("school_parent_links")
+          .select("student_id").eq("parent_user_id", parentId);
+        if (parentLinksError) throw parentLinksError;
+        const linkedStudentIds = (parentLinks || []).map((link: any) => String(link.student_id));
+        const { data: linkedStudents, error: linkedStudentsError } = linkedStudentIds.length
+          ? await admin.from("school_students").select("class_name").in("id", linkedStudentIds)
+          : { data: [], error: null } as any;
+        if (linkedStudentsError) throw linkedStudentsError;
+        if (!(linkedStudents || []).some((student: any) => sectionForClass(String(student.class_name || "")) === actorSection)) {
+          return reply({ error: "You can reset PINs only for parent accounts linked to students in your own section." }, 403);
+        }
+      }
       const { error: updateError } = await admin.auth.admin.updateUserById(parentId, { password: pin });
       if (updateError) throw updateError;
       return reply({ updated: true, message: "The Parent Portal PIN has been reset." });
