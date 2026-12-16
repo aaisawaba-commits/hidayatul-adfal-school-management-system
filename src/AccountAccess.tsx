@@ -163,6 +163,8 @@ export function AccountApprovals({ role }: { role: string }) {
   );
 }
 
+const isStrongParentPin = (value: string) => /^\d{8}$/.test(value) && new Set(value).size >= 4 && value !== '12345678' && value !== '87654321';
+
 export function ParentLinkManager({ role }: { role: string }) {
   const [parents, setParents] = useState<any[]>([]);
   const [students, setStudents] = useState<any[]>([]);
@@ -203,7 +205,7 @@ export function ParentLinkManager({ role }: { role: string }) {
   const selectableStudents = filteredStudents.filter(student => !linkedIds.has(student.id));
   const selectedParent = parents.find(parent => parent.userId === parentId);
   const resetParentPin = async () => {
-    if (!selectedParent || !/^\d{8}$/.test(resetPin)) return;
+    if (!selectedParent || !isStrongParentPin(resetPin)) { setError('Choose an 8-digit PIN with at least 4 different digits; avoid simple sequences.'); return; }
     setResetBusy(true); setError(''); setNotice('');
     try {
       const result = await invokeAccountRequests({ action: 'reset-parent-pin', parentId, pin: resetPin });
@@ -270,7 +272,7 @@ export function ParentLinkManager({ role }: { role: string }) {
                 <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={8} value={resetPin} onChange={event => setResetPin(event.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="Enter new 8-digit PIN" />
               </Field>
             </div>
-            <button type="button" className="quiet-btn" disabled={resetBusy || resetPin.length !== 8} onClick={() => void resetParentPin()}>{resetBusy ? 'Resetting PIN…' : 'Reset Parent PIN'}</button>
+            <button type="button" className="quiet-btn" disabled={resetBusy || !isStrongParentPin(resetPin)} onClick={() => void resetParentPin()}>{resetBusy ? 'Resetting PIN…' : 'Reset Parent PIN'}</button>
             <p className="form-hint" style={{ width: '100%' }}>Share the new PIN with the parent privately. The old PIN will stop working.</p>
           </div>}
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(150px, 220px)', gap: 10, margin: '14px 0' }}>
