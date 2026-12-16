@@ -203,7 +203,7 @@ export function ParentLinkManager({ role }: { role: string }) {
   const selectableStudents = filteredStudents.filter(student => !linkedIds.has(student.id));
   const selectedParent = parents.find(parent => parent.userId === parentId);
   const resetParentPin = async () => {
-    if (!selectedParent || !/^\\d{8}$/.test(resetPin)) return;
+    if (!selectedParent || !/^\d{8}$/.test(resetPin)) return;
     setResetBusy(true); setError(''); setNotice('');
     try {
       const result = await invokeAccountRequests({ action: 'reset-parent-pin', parentId, pin: resetPin });
@@ -267,7 +267,7 @@ export function ParentLinkManager({ role }: { role: string }) {
           {selectedParent?.phoneLogin && <div style={{ display: 'flex', alignItems: 'end', gap: 10, flexWrap: 'wrap', border: '1px solid var(--border-color, #e5e7eb)', borderRadius: 10, padding: 12, margin: '12px 0' }}>
             <div style={{ minWidth: 180, flex: 1 }}>
               <Field label="Reset Parent PIN (8 digits)">
-                <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={8} value={resetPin} onChange={event => setResetPin(event.target.value.replace(/\\D/g, '').slice(0, 8))} placeholder="Enter new 8-digit PIN" />
+                <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={8} value={resetPin} onChange={event => setResetPin(event.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="Enter new 8-digit PIN" />
               </Field>
             </div>
             <button type="button" className="quiet-btn" disabled={resetBusy || resetPin.length !== 8} onClick={() => void resetParentPin()}>{resetBusy ? 'Resetting PIN…' : 'Reset Parent PIN'}</button>
