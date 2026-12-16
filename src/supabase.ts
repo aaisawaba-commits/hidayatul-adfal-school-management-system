@@ -600,7 +600,12 @@ const onlineApi = {
     }
 
     if (path === '/api/students') {
-      const { data, error } = await supabase.rpc('school_register_student_with_profile', {
+      const requestId = String(body.idempotencyKey || '');
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
+        throw new Error('Student registration request is missing a valid retry-protection key. Please try saving again.');
+      }
+      const { data, error } = await supabase.rpc('school_register_student_idempotent', {
+        p_request_id: requestId,
         p_full_name: body.fullName,
         p_class_name: body.className,
         p_gender: body.gender,
@@ -1190,23 +1195,30 @@ export const api = {
   },
 
   async post(path: string, body: AnyRow = {}): Promise<ApiResponse> {
+    // Give each student registration one stable key before the first network attempt.
+    // If the server commits but the response is lost, the queued retry reuses this key.
+    const legacyLocalKey = String(body.localId || '').match(/^offline-student-([0-9a-f-]{36})$/i)?.[1] || '';
+    const registrationBody = path === '/api/students'
+      ? { ...body, idempotencyKey: String(body.idempotencyKey || legacyLocalKey || crypto.randomUUID()) }
+      : body;
+
     if (path === '/api/students' && typeof navigator !== 'undefined' && !navigator.onLine) {
       const userId = await currentOfflineUserId();
       if (!userId) throw new Error('Sign in while connected to the internet before registering students offline.');
-      const localId = 'offline-student-' + crypto.randomUUID();
+      const localId = String(registrationBody.localId || ('offline-student-' + registrationBody.idempotencyKey));
       const student = {
-        id: localId, admissionNo: 'PENDING SYNC', fullName: String(body.fullName || '').trim(),
-        className: String(body.className || '').trim(), gender: String(body.gender || 'Male'),
-        guardian: String(body.guardian || ''), phone: String(body.phone || ''),
-        dateOfBirth: String(body.dateOfBirth || ''), homeAddress: String(body.homeAddress || ''),
+        id: localId, admissionNo: 'PENDING SYNC', fullName: String(registrationBody.fullName || '').trim(),
+        className: String(registrationBody.className || '').trim(), gender: String(registrationBody.gender || 'Male'),
+        guardian: String(registrationBody.guardian || ''), phone: String(registrationBody.phone || ''),
+        dateOfBirth: String(registrationBody.dateOfBirth || ''), homeAddress: String(registrationBody.homeAddress || ''),
         archivedAt: null,
       };
-      const queuedBody = { ...body, localId };
+      const queuedBody = { ...registrationBody, localId };
       await enqueueOfflineWrite({ id: 'student-register:' + localId, userId, method: 'POST', path, body: queuedBody, createdAt: Date.now() });
       const cacheKey = offlineCacheKey(userId, '/api/students');
       const cached = await readOfflineCache<ApiResponse>(cacheKey);
       if (cached?.data?.items) {
-        await writeOfflineCache({ key: cacheKey, userId, value: { data: { ...cached.data, items: [student, ...cached.data.items] } }, savedAt: Date.now() });
+        await writeOfflineCache({ key: cacheKey, userId, value: { data: { ...cached.data, items: [student, ...cached.data.items.filter((item: AnyRow) => item.id !== localId)] } }, savedAt: Date.now() });
       }
       window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
       return { data: { student, queued: true } };
@@ -1234,24 +1246,24 @@ export const api = {
       return { data: { ok: true, queued: true } };
     }
     try {
-      return await onlineApi.post(path, body);
+      return await onlineApi.post(path, registrationBody);
     } catch (error) {
       if (path === '/api/students' && isNetworkFailure(error)) {
         const userId = await currentOfflineUserId();
         if (!userId) throw error;
-        const localId = 'offline-student-' + crypto.randomUUID();
+        const localId = String(registrationBody.localId || ('offline-student-' + registrationBody.idempotencyKey));
         const student = {
-          id: localId, admissionNo: 'PENDING SYNC', fullName: String(body.fullName || '').trim(),
-          className: String(body.className || '').trim(), gender: String(body.gender || 'Male'),
-          guardian: String(body.guardian || ''), phone: String(body.phone || ''),
-          dateOfBirth: String(body.dateOfBirth || ''), homeAddress: String(body.homeAddress || ''),
+          id: localId, admissionNo: 'PENDING SYNC', fullName: String(registrationBody.fullName || '').trim(),
+          className: String(registrationBody.className || '').trim(), gender: String(registrationBody.gender || 'Male'),
+          guardian: String(registrationBody.guardian || ''), phone: String(registrationBody.phone || ''),
+          dateOfBirth: String(registrationBody.dateOfBirth || ''), homeAddress: String(registrationBody.homeAddress || ''),
           archivedAt: null,
         };
-        await enqueueOfflineWrite({ id: 'student-register:' + localId, userId, method: 'POST', path, body: { ...body, localId }, createdAt: Date.now() });
+        await enqueueOfflineWrite({ id: 'student-register:' + localId, userId, method: 'POST', path, body: { ...registrationBody, localId }, createdAt: Date.now() });
         const cacheKey = offlineCacheKey(userId, '/api/students');
         const cached = await readOfflineCache<ApiResponse>(cacheKey);
         if (cached?.data?.items) {
-          await writeOfflineCache({ key: cacheKey, userId, value: { data: { ...cached.data, items: [student, ...cached.data.items] } }, savedAt: Date.now() });
+          await writeOfflineCache({ key: cacheKey, userId, value: { data: { ...cached.data, items: [student, ...cached.data.items.filter((item: AnyRow) => item.id !== localId)] } }, savedAt: Date.now() });
         }
         window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
         return { data: { student, queued: true } };
