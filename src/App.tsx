@@ -1227,7 +1227,7 @@ if (passwordRecovery) {
     e.preventDefault();
     const email = loginEmail.trim().toLowerCase();
     if (!email) {
-      setErrorText('Enter your staff email address first.');
+      setErrorText('Enter your account email address first.');
       return;
     }
     setBusy(true);
@@ -2193,14 +2193,14 @@ if (passwordRecovery) {
               <>
                 <span className="eyebrow">ACCOUNT RECOVERY</span>
                 <h2>Reset password.</h2>
-                <p>Enter your staff email address. We will send a secure password reset link if an account matches it.</p>
+                <p>Enter your account email address. We will send a secure password reset link if an account matches it.</p>
                 {passwordResetRequested ? (
                   <div className="notice-banner">
                     If an account matches this email, a reset link has been sent. Check your inbox and spam folder.
                   </div>
                 ) : (
                   <form onSubmit={requestPasswordReset}>
-                    <Field label="Staff email address">
+                    <Field label="Account email address">
                       <input
                         type="email"
                         autoComplete="email"
@@ -2231,8 +2231,7 @@ if (passwordRecovery) {
                 <span className="eyebrow">YOUR SCHOOL, IN ONE PLACE</span>
                 <h2>Welcome back.</h2>
                 <p>
-                  Sign in with your school workspace account to manage students,
-                  attendance and results.
+                  Staff can manage school records, while parents can view their children’s results and school updates.
                 </p>
                 <div className="login-mode-switch" role="group" aria-label="Choose sign-in type">
                   <button type="button" className={loginMode === 'staff' ? 'active' : ''} onClick={() => { setLoginMode('staff'); setLoginPassword(''); setErrorText(''); }} >Email Login</button>
@@ -2278,7 +2277,7 @@ if (passwordRecovery) {
                 {errorText && <div className="error-box">{errorText}</div>}
                 {passwordResetNotice && <div className="notice-banner">{passwordResetNotice}</div>}
                 <div className="login-note">
-                  <ShieldCheck size={16} /> Secure staff access powered by Supabase Auth
+                  <ShieldCheck size={16} /> Secure school account access powered by Supabase Auth
                 </div>
               </>
             )}
