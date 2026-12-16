@@ -4292,7 +4292,7 @@ if (passwordRecovery) {
               {emailSettingsLoading ? <p className="form-hint">Loading parent accounts...</p> :
                 parentEmailParents.filter(parent => {
                   const term = parentEmailSearch.trim().toLowerCase();
-                  return !term || String(parent.name || '').toLowerCase().includes(term) || String(parent.email || '').toLowerCase().includes(term);
+                  return !term || String(parent.name || '').toLowerCase().includes(term) || String(parent.email || '').toLowerCase().includes(term) || String(parent.phone || '').toLowerCase().includes(term);
                 }).length === 0 ? <p className="form-hint">No parent accounts found.</p> :
                 <div style={{ display: 'grid', gap: 12 }}>
                   {parentEmailParents.filter(parent => {
@@ -4302,19 +4302,19 @@ if (passwordRecovery) {
                     <div key={parent.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap', border: '1px solid var(--border-color, #e5e7eb)', borderRadius: 12, padding: 14 }}>
                       <div style={{ minWidth: 220, flex: 1 }}>
                         <strong>{parent.name}</strong>
-                        <div className="form-hint">{parent.email || 'No email address'} · {parent.children?.length || 0} linked child(ren)</div>
+                        <div className="form-hint">{parent.email || (parent.phone ? 'Phone: ' + parent.phone : 'No email address')} · {parent.children?.length || 0} linked child(ren)</div>
                         {parent.children?.length > 0 && <div className="form-hint">{parent.children.map((child:any) => child.fullName + ' (' + child.className + ')').join(', ')}</div>}
                         {!parent.active && <span className="class-tag status-absent">INACTIVE ACCOUNT</span>}
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <span className={'class-tag ' + (parent.emailEnabled ? 'status-present' : 'status-absent')}>{parent.emailEnabled ? 'EMAIL ON' : 'EMAIL OFF'}</span>
+                        <span className={'class-tag ' + (parent.emailEnabled ? 'status-present' : 'status-absent')}>{parent.emailAvailable === false ? 'PORTAL ONLY' : parent.emailEnabled ? 'EMAIL ON' : 'EMAIL OFF'}</span>
                         <button
                           type="button"
                           className={parent.emailEnabled ? 'quiet-btn' : 'primary-btn'}
-                          disabled={!parent.active || emailSettingsLoading || emailSettingsSaving || emailSettingsSavingParentId === parent.id}
+                          disabled={!parent.active || parent.emailAvailable === false || emailSettingsLoading || emailSettingsSaving || emailSettingsSavingParentId === parent.id}
                           onClick={() => saveParentEmailPreference(parent.id, !parent.emailEnabled)}
                         >
-                          {emailSettingsSavingParentId === parent.id ? 'Saving…' : parent.emailEnabled ? 'Turn OFF' : 'Turn ON'}
+                          {parent.emailAvailable === false ? 'No email' : emailSettingsSavingParentId === parent.id ? 'Saving…' : parent.emailEnabled ? 'Turn OFF' : 'Turn ON'}
                         </button>
                       </div>
                     </div>
