@@ -2933,3 +2933,31 @@ tbody tr:last-child td {
  .parent-link-row{align-items:flex-start}
  .parent-link-row button{font-size:11px;padding-inline:10px}
 }
+
+
+/* Parent and staff sign-in selector */
+.login-mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 5px;
+  margin: 0 0 18px;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 12px;
+  background: var(--surface-muted, #f5f7fa);
+}
+.login-mode-switch button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary, #64748b);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.login-mode-switch button.active {
+  color: var(--text-primary, #172033);
+  background: var(--surface, #fff);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, .12);
+}

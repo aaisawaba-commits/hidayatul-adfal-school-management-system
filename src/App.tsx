@@ -438,7 +438,7 @@ function App() {
       role: string;
     }[]
   >([]);
-  const [parentForm, setParentForm] = useState({ fullName: '', email: '', studentIds: [] as string[] });
+  const [parentForm, setParentForm] = useState({ fullName: '', phone: '', pin: '', studentIds: [] as string[] });
   const [parentDashboard, setParentDashboard] = useState<any[]>([]);
   const [parentChildSearch, setParentChildSearch] = useState('');
   const [parentSelectedChildId, setParentSelectedChildId] = useState<string | null>(null);
@@ -495,6 +495,8 @@ function App() {
   const [archiveToDate, setArchiveToDate] = useState('');
   const [profilePhone, setProfilePhone] = useState('');
   const [loginEmail, setLoginEmail] = useState('');
+  const [loginMode, setLoginMode] = useState<'staff' | 'parent'>('staff');
+  const [loginPhone, setLoginPhone] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [passwordRecovery, setPasswordRecovery] = useState(
     () => new URLSearchParams(window.location.search).get('auth') === 'recovery'
@@ -1225,7 +1227,7 @@ if (passwordRecovery) {
     e.preventDefault();
     const email = loginEmail.trim().toLowerCase();
     if (!email) {
-      setErrorText('Enter your staff email address first.');
+      setErrorText('Enter your account email address first.');
       return;
     }
     setBusy(true);
@@ -1301,10 +1303,16 @@ if (passwordRecovery) {
     setBusy(true);
     setErrorText('');
     try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email: loginEmail.trim().toLowerCase(),
-        password: loginPassword,
-      });
+      let email = loginEmail.trim().toLowerCase();
+      if (loginMode === 'parent') {
+        let digits = loginPhone.replace(/\D/g, '');
+        if (digits.startsWith('0') && digits.length === 11) digits = '234' + digits.slice(1);
+        else if (digits.length === 10) digits = '234' + digits;
+        if (!/^234[789]\d{9}$/.test(digits)) throw new Error('Enter a valid Nigerian phone number.');
+        if (!/^\d{8}$/.test(loginPassword)) throw new Error('Enter your 8-digit Parent PIN.');
+        email = 'parent-' + digits + '@parents.hidayatuladfal.school';
+      }
+      const { error } = await supabase.auth.signInWithPassword({ email, password: loginPassword });
       if (error) throw error;
       window.location.reload();
     } catch (err) {
@@ -1630,9 +1638,18 @@ if (passwordRecovery) {
     setBusy(true);
     setErrorText('');
     try {
-      const { data } = await api.post('/api/parent/invite', parentForm);
-      setParentForm({ fullName: '', email: '', studentIds: [] });
-      flash(data.message || ('Parent account created for ' + data.email + '.'));
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error('Your session has expired. Sign in again.');
+      const { data, error } = await supabase.functions.invoke('account-requests', {
+        body: { action: 'create-parent-phone', fullName: parentForm.fullName, phone: parentForm.phone, pin: parentForm.pin, studentIds: parentForm.studentIds },
+        headers: { Authorization: 'Bearer ' + token },
+      });
+      if (error) throw new Error(error.message || 'The Parent Portal account could not be created.');
+      if (data?.error) throw new Error(data.error);
+      setParentForm({ fullName: '', phone: '', pin: '', studentIds: [] });
+      flash(data.message || 'Parent Portal account created.');
     } catch (err) {
       fail(err);
     } finally {
@@ -1651,7 +1668,7 @@ if (passwordRecovery) {
       else {
         flash('Test notification appeared in the Parent Portal.');
         if (data.emailError) setErrorText('Email delivery failed: ' + data.emailError);
-        else setErrorText('The test email was not sent. Please check the parent account email address.');
+        else setErrorText('Email was not sent. The in-app Parent Portal notification is still available.');
       }
     } catch (err) { fail(err); }
     finally { setParentTestBusy(false); }
@@ -2176,14 +2193,14 @@ if (passwordRecovery) {
               <>
                 <span className="eyebrow">ACCOUNT RECOVERY</span>
                 <h2>Reset password.</h2>
-                <p>Enter your staff email address. We will send a secure password reset link if an account matches it.</p>
+                <p>Enter your account email address. We will send a secure password reset link if an account matches it.</p>
                 {passwordResetRequested ? (
                   <div className="notice-banner">
                     If an account matches this email, a reset link has been sent. Check your inbox and spam folder.
                   </div>
                 ) : (
                   <form onSubmit={requestPasswordReset}>
-                    <Field label="Staff email address">
+                    <Field label="Account email address">
                       <input
                         type="email"
                         autoComplete="email"
@@ -2214,46 +2231,53 @@ if (passwordRecovery) {
                 <span className="eyebrow">YOUR SCHOOL, IN ONE PLACE</span>
                 <h2>Welcome back.</h2>
                 <p>
-                  Sign in with your school workspace account to manage students,
-                  attendance and results.
+                  Staff can manage school records, while parents can view their children’s results and school updates.
                 </p>
+                <div className="login-mode-switch" role="group" aria-label="Choose sign-in type">
+                  <button type="button" className={loginMode === 'staff' ? 'active' : ''} onClick={() => { setLoginMode('staff'); setLoginPassword(''); setErrorText(''); }} >Email Login</button>
+                  <button type="button" className={loginMode === 'parent' ? 'active' : ''} onClick={() => { setLoginMode('parent'); setLoginPassword(''); setErrorText(''); }}>Parent Login</button>
+                </div>
                 <form onSubmit={signIn}>
-                  <Field label="Staff email address">
-                    <input
-                      type="email"
-                      autoComplete="username"
-                      required
-                      value={loginEmail}
-                      onChange={e => setLoginEmail(e.target.value)}
-                      placeholder="name@example.com"
-                    />
-                  </Field>
-                  <Field label="Password">
+                  {loginMode === 'staff' ? (
+                    <Field label="Email address">
+                      <input type="email" autoComplete="username" required value={loginEmail} onChange={e => setLoginEmail(e.target.value)} placeholder="name@example.com" />
+                    </Field>
+                  ) : (
+                    <Field label="Parent phone number">
+                      <input type="tel" inputMode="tel" autoComplete="tel" required value={loginPhone} onChange={e => setLoginPhone(e.target.value)} placeholder="08012345678" />
+                    </Field>
+                  )}
+                  <Field label={loginMode === 'parent' ? '8-digit Parent PIN' : 'Password'}>
                     <input
                       type="password"
+                      inputMode={loginMode === 'parent' ? 'numeric' : undefined}
                       autoComplete="current-password"
                       required
+                      minLength={loginMode === 'parent' ? 8 : undefined}
+                      maxLength={loginMode === 'parent' ? 8 : undefined}
                       value={loginPassword}
-                      onChange={e => setLoginPassword(e.target.value)}
-                      placeholder="Enter your password"
+                      onChange={e => setLoginPassword(loginMode === 'parent' ? e.target.value.replace(/\D/g, '').slice(0, 8) : e.target.value)}
+                      placeholder={loginMode === 'parent' ? 'Enter 8-digit PIN' : 'Enter your password'}
                     />
                   </Field>
                   <button className="primary-btn full-btn" disabled={busy}>
-                    {busy ? 'Signing in…' : 'Sign in to your workspace'} <ArrowUpRight size={17} />
+                    {busy ? 'Signing in…' : loginMode === 'parent' ? 'Sign in to Parent Portal' : 'Sign in to your workspace'} <ArrowUpRight size={17} />
                   </button>
                 </form>
-                <a href="?signup=1" className="forgot-password-link">Request an account</a>
-                <button type="button" className="forgot-password-link" onClick={() => {
-                  setShowForgotPassword(true);
-                  setErrorText('');
-                  setPasswordResetRequested(false);
-                }}>
-                  Forgot password?
-                </button>
+                {loginMode === 'staff' && <>
+                  <a href="?signup=1" className="forgot-password-link">Request an account</a>
+                  <button type="button" className="forgot-password-link" onClick={() => {
+                    setShowForgotPassword(true);
+                    setErrorText('');
+                    setPasswordResetRequested(false);
+                  }}>
+                    Forgot password?
+                  </button>
+                </>}
                 {errorText && <div className="error-box">{errorText}</div>}
                 {passwordResetNotice && <div className="notice-banner">{passwordResetNotice}</div>}
                 <div className="login-note">
-                  <ShieldCheck size={16} /> Secure staff access powered by Supabase Auth
+                  <ShieldCheck size={16} /> Secure school account access powered by Supabase Auth
                 </div>
               </>
             )}
@@ -2686,27 +2710,30 @@ if (passwordRecovery) {
               <div className="panel-heading">
                 <div>
                   <span className="eyebrow">NEW FAMILY ACCOUNT</span>
-                  <h3>Create parent login</h3>
-                  <p>A password setup email will be sent to the parent’s email address.</p>
+                  <h3>Create Parent Portal Login</h3>
+                  <p>Create a login using the guardian’s phone number and an 8-digit PIN. No parent email address is required.</p>
                 </div>
                 <UserPlus />
               </div>
               <Field label="Parent / guardian full name">
-                <input required value={parentForm.fullName} onChange={e => setParentForm(prev => ({ ...prev, fullName: e.target.value }))} placeholder="Parent full name" />
+                <input required minLength={2} maxLength={120} value={parentForm.fullName} onChange={e => setParentForm(prev => ({ ...prev, fullName: e.target.value }))} placeholder="Parent full name" />
               </Field>
-              <Field label="Parent email address">
-                <input type="email" required value={parentForm.email} onChange={e => setParentForm(prev => ({ ...prev, email: e.target.value }))} placeholder="parent@example.com" />
+              <Field label="Parent phone number">
+                <input type="tel" inputMode="tel" required value={parentForm.phone} onChange={e => setParentForm(prev => ({ ...prev, phone: e.target.value }))} placeholder="08012345678" />
               </Field>
-              <Field label="Select child or children (hold Ctrl to select more than one)">
+              <Field label="Create 8-digit Parent PIN">
+                <input type="password" inputMode="numeric" autoComplete="new-password" required minLength={8} maxLength={8} value={parentForm.pin} onChange={e => setParentForm(prev => ({ ...prev, pin: e.target.value.replace(/\D/g, '').slice(0, 8) }))} placeholder="Enter 8 digits" />
+              </Field>
+              <Field label="Select child or children (up to 20)">
                 <select multiple required size={8} value={parentForm.studentIds} onChange={e => setParentForm(prev => ({ ...prev, studentIds: Array.from(e.target.selectedOptions).map(option => option.value) }))}>
                   {students.filter(student => !admissionOfficerRoles.includes(role || '') || admissionSectionForClassName(student.className) === admissionSectionForRole(role)).map(student => (
-                    <option key={student.id} value={student.id}>{student.fullName} · {student.className} · {student.admissionNo}</option>
+                    <option key={student.id} value={student.id}>{student.fullName} · {student.className} · {student.admissionNo} · Guardian: {student.guardian || 'Not recorded'} · Phone: {student.phone || 'Not recorded'}</option>
                   ))}
                 </select>
               </Field>
-              <p className="form-hint">{parentForm.studentIds.length} child(ren) selected. Parents will only see the children selected here.</p>
-              <button className="primary-btn" disabled={busy || !parentForm.fullName.trim() || !parentForm.email.trim() || !parentForm.studentIds.length}>
-                {busy ? 'Creating parent account…' : 'Create Parent Account & Send Email'}
+              <p className="form-hint">{parentForm.studentIds.length} child(ren) selected. Confirm the guardian’s identity and select only their children. Share the PIN with the parent privately.</p>
+              <button className="primary-btn" disabled={busy || parentForm.fullName.trim().length < 2 || !parentForm.phone.trim() || parentForm.pin.length !== 8 || !parentForm.studentIds.length}>
+                {busy ? 'Creating parent account…' : 'Create Parent Account'}
               </button>
             </form>
             <ParentLinkManager role={role || ''} />
@@ -4256,7 +4283,7 @@ if (passwordRecovery) {
                 <input
                   value={parentEmailSearch}
                   onChange={event => setParentEmailSearch(event.target.value)}
-                  placeholder="Search parent name or email..."
+                  placeholder="Search parent name, phone or email..."
                   aria-label="Search parent name or email"
                   style={{ width: '100%', maxWidth: 420 }}
                 />
@@ -4264,29 +4291,29 @@ if (passwordRecovery) {
               {emailSettingsLoading ? <p className="form-hint">Loading parent accounts...</p> :
                 parentEmailParents.filter(parent => {
                   const term = parentEmailSearch.trim().toLowerCase();
-                  return !term || String(parent.name || '').toLowerCase().includes(term) || String(parent.email || '').toLowerCase().includes(term);
+                  return !term || String(parent.name || '').toLowerCase().includes(term) || String(parent.email || '').toLowerCase().includes(term) || String(parent.phone || '').toLowerCase().includes(term);
                 }).length === 0 ? <p className="form-hint">No parent accounts found.</p> :
                 <div style={{ display: 'grid', gap: 12 }}>
                   {parentEmailParents.filter(parent => {
                     const term = parentEmailSearch.trim().toLowerCase();
-                    return !term || String(parent.name || '').toLowerCase().includes(term) || String(parent.email || '').toLowerCase().includes(term);
+                    return !term || String(parent.name || '').toLowerCase().includes(term) || String(parent.email || '').toLowerCase().includes(term) || String(parent.phone || '').toLowerCase().includes(term);
                   }).map(parent => (
                     <div key={parent.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap', border: '1px solid var(--border-color, #e5e7eb)', borderRadius: 12, padding: 14 }}>
                       <div style={{ minWidth: 220, flex: 1 }}>
                         <strong>{parent.name}</strong>
-                        <div className="form-hint">{parent.email || 'No email address'} · {parent.children?.length || 0} linked child(ren)</div>
+                        <div className="form-hint">{parent.email || (parent.phone ? 'Phone: ' + parent.phone : 'No email address')} · {parent.children?.length || 0} linked child(ren)</div>
                         {parent.children?.length > 0 && <div className="form-hint">{parent.children.map((child:any) => child.fullName + ' (' + child.className + ')').join(', ')}</div>}
                         {!parent.active && <span className="class-tag status-absent">INACTIVE ACCOUNT</span>}
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <span className={'class-tag ' + (parent.emailEnabled ? 'status-present' : 'status-absent')}>{parent.emailEnabled ? 'EMAIL ON' : 'EMAIL OFF'}</span>
+                        <span className={'class-tag ' + (parent.emailEnabled ? 'status-present' : 'status-absent')}>{parent.emailAvailable === false ? 'PORTAL ONLY' : parent.emailEnabled ? 'EMAIL ON' : 'EMAIL OFF'}</span>
                         <button
                           type="button"
                           className={parent.emailEnabled ? 'quiet-btn' : 'primary-btn'}
-                          disabled={!parent.active || emailSettingsLoading || emailSettingsSaving || emailSettingsSavingParentId === parent.id}
+                          disabled={!parent.active || parent.emailAvailable === false || emailSettingsLoading || emailSettingsSaving || emailSettingsSavingParentId === parent.id}
                           onClick={() => saveParentEmailPreference(parent.id, !parent.emailEnabled)}
                         >
-                          {emailSettingsSavingParentId === parent.id ? 'Saving…' : parent.emailEnabled ? 'Turn OFF' : 'Turn ON'}
+                          {parent.emailAvailable === false ? 'No email' : emailSettingsSavingParentId === parent.id ? 'Saving…' : parent.emailEnabled ? 'Turn OFF' : 'Turn ON'}
                         </button>
                       </div>
                     </div>

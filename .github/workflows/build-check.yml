@@ -1,6 +1,9 @@
 name: Build check (no deployment) # validates audit improvements
 
 on:
+  pull_request:
+    branches:
+      - main
   push:
     branches:
       - feature/accountant-role
@@ -27,6 +30,7 @@ on:
       - fix/school-finance-cashflow-dates
       - export-reports-other-sections
       - feature/backup-restore-preview
+      - feature/parent-phone-pin-login
     paths:
       - "src/**"
       - "supabase/migrations/**"

@@ -8,6 +8,14 @@ const cors = {
 const reply = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const clean = (value: unknown, max: number) => typeof value === "string" ? value.trim().slice(0, max) : "";
+const normalizeNigeriaPhone = (value: string) => {
+  let digits = value.replace(/\D/g, "");
+  if (digits.startsWith("0") && digits.length === 11) digits = "234" + digits.slice(1);
+  else if (digits.length === 10) digits = "234" + digits;
+  if (!/^234[789]\d{9}$/.test(digits)) return "";
+  return "+" + digits;
+};
+const parentLoginEmail = (phone: string) => "parent-" + phone.replace(/\D/g, "") + "@parents.hidayatuladfal.school";
 const sectionForClass = (value: string) => {
   const name = value.trim().toLowerCase();
   if (name.startsWith("primary") || name.startsWith("pri")) return "primary";
@@ -275,13 +283,111 @@ Deno.serve(async (req) => {
       return reply({ reviewed: true, status: "approved", assignedRole });
     }
 
+
+    if (action === "reset-parent-pin") {
+      if (!canManageLinks) return reply({ error: "Only authorized school management can reset Parent Portal PINs." }, 403);
+      const parentId = clean(body.parentId, 80);
+      const pin = clean(body.pin, 20);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(parentId) || !/^\d{8}$/.test(pin)) {
+        return reply({ error: "Choose a valid Parent Account and enter an 8-digit PIN." }, 400);
+      }
+      const { data: parent, error: parentError } = await admin.from("profiles")
+        .select("id,email,role,is_active").eq("id", parentId).maybeSingle();
+      if (parentError) throw parentError;
+      if (!parent || parent.role !== "parent" || parent.is_active !== true) return reply({ error: "The selected Parent Account is not active." }, 404);
+      if (!String(parent.email || "").toLowerCase().endsWith("@parents.hidayatuladfal.school")) {
+        return reply({ error: "This is an email-based Parent Account. Its password must be changed through the existing email recovery process." }, 400);
+      }
+      if (actorSection) {
+        const { data: parentLinks, error: parentLinksError } = await admin.from("school_parent_links")
+          .select("student_id").eq("parent_user_id", parentId);
+        if (parentLinksError) throw parentLinksError;
+        const linkedStudentIds = (parentLinks || []).map((link: any) => String(link.student_id));
+        const { data: linkedStudents, error: linkedStudentsError } = linkedStudentIds.length
+          ? await admin.from("school_students").select("class_name").in("id", linkedStudentIds)
+          : { data: [], error: null } as any;
+        if (linkedStudentsError) throw linkedStudentsError;
+        if (!(linkedStudents || []).some((student: any) => sectionForClass(String(student.class_name || "")) === actorSection)) {
+          return reply({ error: "You can reset PINs only for parent accounts linked to students in your own section." }, 403);
+        }
+      }
+      const { error: updateError } = await admin.auth.admin.updateUserById(parentId, { password: pin });
+      if (updateError) throw updateError;
+      return reply({ updated: true, message: "The Parent Portal PIN has been reset." });
+    }
+
+    if (action === "create-parent-phone") {
+      if (!canManageLinks) return reply({ error: "Only authorized school management can create Parent Portal accounts." }, 403);
+      const fullName = clean(body.fullName, 120).replace(/\s+/g, " ");
+      const phone = normalizeNigeriaPhone(clean(body.phone, 30));
+      const pin = clean(body.pin, 20);
+      const studentIds = Array.isArray(body.studentIds)
+        ? [...new Set(body.studentIds.map((id: unknown) => clean(id, 80)).filter(Boolean))]
+        : [];
+      if (fullName.length < 2 || !phone || !/^\d{8}$/.test(pin) || !studentIds.length || studentIds.length > 20) {
+        return reply({ error: "Enter the guardian name, a valid Nigerian phone number, an 8-digit PIN and select at least one child (maximum 20)." }, 400);
+      }
+      if (studentIds.some((id: string) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))) {
+        return reply({ error: "The selected student list contains an invalid record." }, 400);
+      }
+      const email = parentLoginEmail(phone);
+      const { data: existingParents, error: existingParentError } = await admin.from("profiles")
+        .select("id,phone").eq("role", "parent").not("phone", "is", null);
+      if (existingParentError) throw existingParentError;
+      if ((existingParents || []).some((parent: any) => normalizeNigeriaPhone(String(parent.phone || "")) === phone)) {
+        return reply({ error: "A Parent Portal account already uses this phone number. Find that account in Manage Parent–Child Links instead." }, 409);
+      }
+      const { data: emailProfile, error: emailProfileError } = await admin.from("profiles")
+        .select("id").eq("email", email).maybeSingle();
+      if (emailProfileError) throw emailProfileError;
+      if (emailProfile) return reply({ error: "This phone login is already registered. Contact the School Owner." }, 409);
+      const { data: selectedStudents, error: selectedStudentsError } = await admin.from("school_students")
+        .select("id,class_name,archived_at").in("id", studentIds);
+      if (selectedStudentsError) throw selectedStudentsError;
+      const selected = selectedStudents || [];
+      if (selected.length !== studentIds.length || selected.some((student: any) => student.archived_at)) {
+        return reply({ error: "One or more selected students are missing or archived. Refresh the list and try again." }, 400);
+      }
+      if (actorSection && selected.some((student: any) => sectionForClass(String(student.class_name || "")) !== actorSection)) {
+        return reply({ error: "You can create parent accounts only for students in your own school section." }, 403);
+      }
+      const { data: created, error: createError } = await admin.auth.admin.createUser({
+        email, password: pin, email_confirm: true,
+        user_metadata: { full_name: fullName, account_type: "parent", phone_login: true },
+      });
+      if (createError || !created.user) {
+        const message = String(createError?.message || "");
+        if (/already registered|already exists|user already/i.test(message)) {
+          return reply({ error: "This phone number already has a login. Find the existing parent account or contact the School Owner." }, 409);
+        }
+        return reply({ error: "The Parent Portal account could not be created. Please check the details and try again." }, 400);
+      }
+      const newUserId = created.user.id;
+      const { error: profileError } = await admin.from("profiles").upsert({
+        id: newUserId, email, full_name: fullName, phone, role: "parent", is_active: true,
+      }, { onConflict: "id" });
+      if (profileError) {
+        await admin.auth.admin.deleteUser(newUserId);
+        throw profileError;
+      }
+      const { error: linkError } = await admin.from("school_parent_links").insert(studentIds.map((studentId: string) => ({
+        parent_user_id: newUserId, student_id: studentId, linked_by: authData.user.id,
+      })));
+      if (linkError) {
+        await admin.from("profiles").delete().eq("id", newUserId);
+        await admin.auth.admin.deleteUser(newUserId);
+        throw linkError;
+      }
+      return reply({ created: true, phone, linkedChildren: selected.length, message: "Parent Portal account created. The parent can sign in with this phone number and PIN." });
+    }
+
     if (action === "management-data") {
       if (!canManageLinks) return reply({ error: "You do not have permission to manage parent-child links." }, 403);
       const { data: parents, error: parentError } = await admin.from("profiles")
-        .select("id,email,full_name").eq("role", "parent").eq("is_active", true).order("full_name");
+        .select("id,email,full_name,phone").eq("role", "parent").eq("is_active", true).order("full_name");
       if (parentError) throw parentError;
       let studentQuery = admin.from("school_students")
-        .select("id,full_name,admission_no,class_name,archived_at").is("archived_at", null).order("full_name");
+        .select("id,full_name,guardian,phone,admission_no,class_name,archived_at").is("archived_at", null).order("full_name");
       if (actorSection) {
         const { data: allStudents, error: studentError } = await studentQuery;
         if (studentError) throw studentError;
@@ -292,7 +398,7 @@ Deno.serve(async (req) => {
           : { data: [], error: null } as any;
         if (linksError) throw linksError;
         return reply({
-          parents: (parents || []).map((p: any) => ({ userId: p.id, fullName: p.full_name || "", email: p.email || "" })),
+          parents: (parents || []).map((p: any) => ({ userId: p.id, fullName: p.full_name || "", email: p.email || "", phone: p.phone || "", phoneLogin: String(p.email || "").toLowerCase().endsWith("@parents.hidayatuladfal.school") })),
           students, links: links || [],
         });
       }
@@ -302,7 +408,7 @@ Deno.serve(async (req) => {
         .select("parent_user_id,student_id");
       if (linksError) throw linksError;
       return reply({
-        parents: (parents || []).map((p: any) => ({ userId: p.id, fullName: p.full_name || "", email: p.email || "" })),
+        parents: (parents || []).map((p: any) => ({ userId: p.id, fullName: p.full_name || "", email: p.email || "", phone: p.phone || "", phoneLogin: String(p.email || "").toLowerCase().endsWith("@parents.hidayatuladfal.school") })),
         students: students || [], links: links || [],
       });
     }
