@@ -278,10 +278,10 @@ Deno.serve(async (req) => {
     if (action === "management-data") {
       if (!canManageLinks) return reply({ error: "You do not have permission to manage parent-child links." }, 403);
       const { data: parents, error: parentError } = await admin.from("profiles")
-        .select("id,email,full_name").eq("role", "parent").eq("is_active", true).order("full_name");
+        .select("id,email,full_name,phone").eq("role", "parent").eq("is_active", true).order("full_name");
       if (parentError) throw parentError;
       let studentQuery = admin.from("school_students")
-        .select("id,full_name,admission_no,class_name,archived_at").is("archived_at", null).order("full_name");
+        .select("id,full_name,guardian,phone,admission_no,class_name,archived_at").is("archived_at", null).order("full_name");
       if (actorSection) {
         const { data: allStudents, error: studentError } = await studentQuery;
         if (studentError) throw studentError;
@@ -292,7 +292,7 @@ Deno.serve(async (req) => {
           : { data: [], error: null } as any;
         if (linksError) throw linksError;
         return reply({
-          parents: (parents || []).map((p: any) => ({ userId: p.id, fullName: p.full_name || "", email: p.email || "" })),
+          parents: (parents || []).map((p: any) => ({ userId: p.id, fullName: p.full_name || "", email: p.email || "", phone: p.phone || "" })),
           students, links: links || [],
         });
       }
