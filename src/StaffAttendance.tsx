@@ -30,6 +30,9 @@ export default function StaffAttendance({ isOwner }: { isOwner: boolean }) {
   const [toDate, setToDate] = useState(localDate());
   const [rows, setRows] = useState<AttendanceRow[]>([]);
   const [reportLoaded, setReportLoaded] = useState(false);
+  const [summaryMonth, setSummaryMonth] = useState(localDate().slice(0,7));
+  const [monthlyRows, setMonthlyRows] = useState<AttendanceRow[]>([]);
+  const [monthlyLoaded, setMonthlyLoaded] = useState(false);
   const [staffDirectory, setStaffDirectory] = useState<{staff_id:string;staff_name:string;staff_role:string}[]>([]);
   const [holidays, setHolidays] = useState<{holiday_date:string;holiday_end_date:string;holiday_title:string}[]>([]);
   const [leaveRows, setLeaveRows] = useState<{leave_id:string;staff_id:string;staff_name:string;start_date:string;end_date:string;reason:string|null}[]>([]);
@@ -104,6 +107,31 @@ export default function StaffAttendance({ isOwner }: { isOwner: boolean }) {
     finally { setLoading(false); }
   };
 
+  const loadMonthlySummary = async () => {
+    setLoading(true); setError(''); setMonthlyLoaded(false);
+    try {
+      const [year, month] = summaryMonth.split('-').map(Number);
+      const start = `${summaryMonth}-01`;
+      const end = `${year}-${String(month).padStart(2,'0')}-${String(new Date(year, month, 0).getDate()).padStart(2,'0')}`;
+      const { data, error: rpcError } = await supabase.rpc('school_staff_attendance_report', { p_from: start, p_to: end });
+      if (rpcError) throw rpcError;
+      setMonthlyRows((data || []) as AttendanceRow[]); setMonthlyLoaded(true);
+    } catch (err) { setError(err instanceof Error ? err.message : 'The monthly attendance summary could not be loaded.'); }
+    finally { setLoading(false); }
+  };
+  const monthlySummary = useMemo(() => {
+    const grouped = new Map<string, {staff_id:string;staff_name:string;staff_role:string;present:number;late:number;noCheckIn:number;leave:number;holiday:number}>();
+    monthlyRows.forEach(row => {
+      const item = grouped.get(row.staff_id) || {staff_id:row.staff_id,staff_name:row.staff_name,staff_role:row.staff_role,present:0,late:0,noCheckIn:0,leave:0,holiday:0};
+      if (row.attendance_status === 'Present') item.present++; else if (row.attendance_status === 'Late') item.late++; else if (row.attendance_status === 'No Check-In') item.noCheckIn++; else if (row.attendance_status === 'Approved Leave') item.leave++; else if (row.attendance_status === 'School Holiday') item.holiday++;
+      grouped.set(row.staff_id,item);
+    });
+    return Array.from(grouped.values()).sort((a,b)=>a.staff_name.localeCompare(b.staff_name));
+  }, [monthlyRows]);
+  const monthlyColumns: ExportColumn[] = [
+    {label:'Staff Member',value:row=>row.staff_name},{label:'Role',value:row=>row.staff_role},{label:'Present',value:row=>row.present},{label:'Late',value:row=>row.late},{label:'No Check-In',value:row=>row.noCheckIn},{label:'Approved Leave',value:row=>row.leave},{label:'School Holiday',value:row=>row.holiday},{label:'Scheduled Weekdays',value:row=>row.present+row.late+row.noCheckIn+row.leave+row.holiday},
+  ];
+
   const totals = useMemo(() => ({
     present: rows.filter(row => row.attendance_status === 'Present').length,
     late: rows.filter(row => row.attendance_status === 'Late').length,
@@ -156,6 +184,21 @@ export default function StaffAttendance({ isOwner }: { isOwner: boolean }) {
         {!leaveRequests.length&&<tr><td colSpan={5}>No leave requests yet.</td></tr>}
       </tbody></table></div>
     </div>
+    {isOwner && <div className="panel form-panel" style={{marginBottom:14}}>
+      <div className="panel-heading"><div><span className="eyebrow">MONTHLY OVERVIEW</span><h3>Staff Monthly Attendance Summary</h3><p>Review each staff member's attendance totals for a selected month.</p></div></div>
+      <div className="attendance-controls"><label>Month <input type="month" value={summaryMonth} onChange={e=>{setSummaryMonth(e.target.value);setMonthlyLoaded(false);}}/></label><button className="primary-btn" type="button" onClick={loadMonthlySummary} disabled={loading || !summaryMonth}><CalendarCheck size={16}/> {loading ? 'Loading…' : 'Generate Monthly Summary'}</button></div>
+      {monthlyLoaded && <>
+        <div className="fees-grid" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))',gap:10,margin:'14px 0'}}>
+          {[['PRESENT',monthlySummary.reduce((n,r)=>n+r.present,0)],['LATE',monthlySummary.reduce((n,r)=>n+r.late,0)],['NO CHECK-IN',monthlySummary.reduce((n,r)=>n+r.noCheckIn,0)],['APPROVED LEAVE',monthlySummary.reduce((n,r)=>n+r.leave,0)],['SCHOOL HOLIDAY',monthlySummary.reduce((n,r)=>n+r.holiday,0)]].map(([label,value])=><div className="panel" style={{padding:14}} key={String(label)}><span className="eyebrow">{label}</span><div style={{fontSize:26,fontWeight:750,marginTop:6}}>{value}</div></div>)}
+        </div>
+        <div style={{display:'flex',gap:8,flexWrap:'wrap',marginBottom:12}}><button type="button" className="quiet-btn" onClick={()=>exportRowsCsv('Staff Monthly Attendance Summary','staff-monthly-attendance-summary',monthlySummary,monthlyColumns)}><Download size={16}/> Export CSV</button><button type="button" className="quiet-btn" onClick={()=>printRowsPdf('Staff Monthly Attendance Summary',monthlySummary,monthlyColumns,summaryMonth)}><Download size={16}/> Print / Save PDF</button></div>
+        <div className="table-wrap"><table><thead><tr><th>Staff Member</th><th>Role</th><th>Present</th><th>Late</th><th>No Check-In</th><th>Approved Leave</th><th>School Holiday</th><th>Scheduled Weekdays</th></tr></thead><tbody>
+          {monthlySummary.map(row=><tr key={row.staff_id}><td><strong>{row.staff_name}</strong></td><td>{row.staff_role.replaceAll('_',' ')}</td><td>{row.present}</td><td>{row.late}</td><td>{row.noCheckIn}</td><td>{row.leave}</td><td>{row.holiday}</td><td>{row.present+row.late+row.noCheckIn+row.leave+row.holiday}</td></tr>)}
+          {!monthlySummary.length&&<tr><td colSpan={8}>No staff records were found for this month.</td></tr>}
+        </tbody></table></div>
+      </>}
+      <p className="form-hint">Only Monday–Friday are included. No Check-In means no attendance check-in was recorded; it is not automatically treated as a confirmed absence.</p>
+    </div>}
     {isOwner && <div className="panel form-panel">
       <div className="panel-heading"><div><span className="eyebrow">OWNER REPORT</span><h3>Staff attendance report</h3><p>Missing check-ins are shown separately. Approved leave and school holidays are excluded from absence counts.</p></div><CalendarCheck size={22}/></div>
       <div className="attendance-controls">
