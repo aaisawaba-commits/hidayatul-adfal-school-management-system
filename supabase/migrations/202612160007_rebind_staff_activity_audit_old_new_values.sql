@@ -112,7 +112,7 @@ begin
     'term', coalesce(v_new->>'term', v_old->>'term'),
     'attendance_date', coalesce(v_new->>'attendance_date', v_old->>'attendance_date'),
     'role', coalesce(v_new->>'role', v_old->>'role')
-  ));
+  );
 
   insert into public.school_activity_audit_logs
     (actor_id, action, entity_type, entity_id, section, class_name, details)
