@@ -27,6 +27,7 @@ on:
       - fix/school-finance-cashflow-dates
       - export-reports-other-sections
       - feature/backup-restore-preview
+      - feature/parent-phone-pin-login
     paths:
       - "src/**"
       - "supabase/migrations/**"
