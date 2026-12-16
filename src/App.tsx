@@ -1668,7 +1668,7 @@ if (passwordRecovery) {
       else {
         flash('Test notification appeared in the Parent Portal.');
         if (data.emailError) setErrorText('Email delivery failed: ' + data.emailError);
-        else setErrorText('The test email was not sent. Please check the parent account email address.');
+        else setErrorText('Email was not sent. The in-app Parent Portal notification is still available.');
       }
     } catch (err) { fail(err); }
     finally { setParentTestBusy(false); }
