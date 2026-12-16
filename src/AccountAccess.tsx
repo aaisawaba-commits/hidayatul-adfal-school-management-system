@@ -169,6 +169,8 @@ export function ParentLinkManager({ role }: { role: string }) {
   const [links, setLinks] = useState<any[]>([]);
   const [parentId, setParentId] = useState('');
   const [search, setSearch] = useState('');
+  const [filterMode, setFilterMode] = useState<'unlinked' | 'not-linked-to-parent' | 'linked-to-parent' | 'all'>('unlinked');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [busyId, setBusyId] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -179,44 +181,112 @@ export function ParentLinkManager({ role }: { role: string }) {
       const data = await invokeAccountRequests({ action: 'management-data' });
       setParents(data.parents || []); setStudents(data.students || []); setLinks(data.links || []);
       setParentId(previous => previous && (data.parents || []).some((item: any) => item.userId === previous) ? previous : data.parents?.[0]?.userId || '');
+      setSelectedIds([]);
     } catch (err) { setError(err instanceof Error ? err.message : 'Parent and student records could not be loaded.'); }
     finally { setLoading(false); }
   };
   useEffect(() => { void load(); }, [role]);
   const linkedIds = useMemo(() => new Set(links.filter(item => item.parent_user_id === parentId).map(item => item.student_id)), [links, parentId]);
-  const filteredStudents = students.filter(student => [student.full_name, student.class_name, student.admission_no].some(value => String(value || '').toLowerCase().includes(search.trim().toLowerCase())));
+  const anyLinkedIds = useMemo(() => new Set(links.map(item => item.student_id)), [links]);
+  const unlinkedCount = students.filter(student => !anyLinkedIds.has(student.id)).length;
+  const linkedCount = students.length - unlinkedCount;
+  const filteredStudents = students.filter(student => {
+    const matchesSearch = [student.full_name, student.class_name, student.admission_no].some(value => String(value || '').toLowerCase().includes(search.trim().toLowerCase()));
+    if (!matchesSearch) return false;
+    if (filterMode === 'unlinked') return !anyLinkedIds.has(student.id);
+    if (filterMode === 'not-linked-to-parent') return !linkedIds.has(student.id);
+    if (filterMode === 'linked-to-parent') return linkedIds.has(student.id);
+    return true;
+  });
+  const selectableStudents = filteredStudents.filter(student => !linkedIds.has(student.id));
+  const selectedParent = parents.find(parent => parent.userId === parentId);
   const updateLink = async (studentId: string, linked: boolean) => {
     setBusyId(studentId); setError(''); setNotice('');
     try {
       await invokeAccountRequests({ action: linked ? 'unlink-child' : 'link-child', parentId, studentId });
       setLinks(previous => linked ? previous.filter(item => !(item.parent_user_id === parentId && item.student_id === studentId)) : [...previous, { parent_user_id: parentId, student_id: studentId }]);
+      setSelectedIds(previous => previous.filter(id => id !== studentId));
       setNotice(linked ? 'Child removed from this Parent Account. The student record was not deleted.' : 'Child successfully linked to this Parent Account.');
     } catch (err) { setError(err instanceof Error ? err.message : 'The parent-child link could not be updated.'); }
     finally { setBusyId(''); }
   };
+  const toggleSelected = (studentId: string, checked: boolean) => {
+    setSelectedIds(previous => checked ? [...new Set([...previous, studentId])] : previous.filter(id => id !== studentId));
+  };
+  const toggleAllVisible = (checked: boolean) => {
+    setSelectedIds(previous => checked
+      ? [...new Set([...previous, ...selectableStudents.map(student => student.id)])]
+      : previous.filter(id => !selectableStudents.some(student => student.id === id)));
+  };
+  const bulkLink = async () => {
+    if (!parentId || !selectedIds.length) return;
+    setBusyId('bulk'); setError(''); setNotice('');
+    const successful: string[] = [];
+    const failed: string[] = [];
+    for (const studentId of selectedIds) {
+      try {
+        await invokeAccountRequests({ action: 'link-child', parentId, studentId });
+        successful.push(studentId);
+      } catch {
+        failed.push(studentId);
+      }
+    }
+    if (successful.length) {
+      setLinks(previous => [...previous, ...successful.map(studentId => ({ parent_user_id: parentId, student_id: studentId }))]);
+    }
+    setSelectedIds([]);
+    if (successful.length) setNotice(successful.length + ' student(s) successfully linked to ' + (selectedParent?.fullName || 'the selected Parent Account') + '.');
+    if (failed.length) setError(failed.length + ' student(s) could not be linked. Refresh the list and try again.');
+    setBusyId('');
+  };
   return (
     <div className="panel form-panel parent-link-manager">
-      <div className="panel-heading"><div><span className="eyebrow">FAMILY RELATIONSHIPS</span><h3>Manage Parent–Child Links</h3><p>Add an existing student to a Parent Account or remove the link without deleting any school records.</p></div><Link2 /></div>
+      <div className="panel-heading"><div><span className="eyebrow">FAMILY RELATIONSHIPS</span><h3>Manage Parent–Child Links</h3><p>Find students without a Parent Account and connect several children to one guardian at once.</p></div><Link2 /></div>
       {error && <div className="error-box">{error}</div>}{notice && <div className="notice-banner">{notice}</div>}
-      {loading ? <p className="form-hint">Loading Parent Accounts…</p> : parents.length === 0 ? <p className="form-hint">No active Parent Accounts are available yet. Approve a Parent request or create a parent login first.</p> : <>
-        <Field label="Parent Account"><select value={parentId} onChange={e => setParentId(e.target.value)}>{parents.map(parent => <option key={parent.userId} value={parent.userId}>{parent.fullName} · {parent.email}</option>)}</select></Field>
-        <Field label="Find a student"><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, class or admission number" /></Field>
-        <div className="parent-link-list">
-          {filteredStudents.map(student => {
-            const linked = linkedIds.has(student.id);
-            return <div className="parent-link-row" key={student.id}>
-              <div><b>{student.full_name}</b><small>{student.class_name} · {student.admission_no}</small></div>
-              <button type="button" className={linked ? 'quiet-btn' : 'primary-btn'} disabled={busyId === student.id || !parentId} onClick={() => void updateLink(student.id, linked)}>{busyId === student.id ? 'Saving…' : linked ? 'Remove Link' : 'Add Child'}</button>
-            </div>;
-          })}
-          {!filteredStudents.length && <p className="form-hint">No students match your search.</p>}
+      {loading ? <p className="form-hint">Loading Parent Accounts…</p> : <>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: 10, marginBottom: 16 }}>
+          <div className="stat-card"><span>Active Students</span><strong>{students.length}</strong></div>
+          <div className="stat-card"><span>Linked to a Parent</span><strong>{linkedCount}</strong></div>
+          <div className="stat-card"><span>Not Yet Linked</span><strong>{unlinkedCount}</strong></div>
         </div>
+        {parents.length === 0 ? <p className="form-hint">No active Parent Accounts are available yet. Create a parent login above, then return here to link children.</p> : <>
+          <Field label="Parent Account"><select value={parentId} onChange={e => { setParentId(e.target.value); setSelectedIds([]); }}>{parents.map(parent => <option key={parent.userId} value={parent.userId}>{parent.fullName} · {parent.email}</option>)}</select></Field>
+          <p className="form-hint">{selectedParent?.fullName || 'Selected parent'} currently has {linkedIds.size} linked child(ren).</p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(150px, 220px)', gap: 10, margin: '14px 0' }}>
+            <Field label="Find a student"><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, class or admission number" /></Field>
+            <Field label="Student status"><select value={filterMode} onChange={e => { setFilterMode(e.target.value as typeof filterMode); setSelectedIds([]); }}><option value="unlinked">Unlinked students</option><option value="not-linked-to-parent">Not linked to this parent</option><option value="linked-to-parent">Linked to this parent</option><option value="all">All students</option></select></Field>
+          </div>
+          {filterMode !== 'linked-to-parent' && selectableStudents.length > 0 && (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', border: '1px solid var(--border-color, #e5e7eb)', borderRadius: 10, padding: 12, marginBottom: 10 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <input type="checkbox" checked={selectableStudents.every(student => selectedIds.includes(student.id))} onChange={event => toggleAllVisible(event.target.checked)} />
+                <span>Select all {selectableStudents.length} available student(s)</span>
+              </label>
+              <button type="button" className="primary-btn" disabled={!selectedIds.length || busyId === 'bulk'} onClick={() => void bulkLink()}>
+                {busyId === 'bulk' ? 'Linking students…' : 'Link Selected (' + selectedIds.length + ')'}
+              </button>
+            </div>
+          )}
+          <div className="parent-link-list">
+            {filteredStudents.map(student => {
+              const linked = linkedIds.has(student.id);
+              const linkedElsewhere = anyLinkedIds.has(student.id) && !linked;
+              return <div className="parent-link-row" key={student.id}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+                  {!linked && filterMode !== 'linked-to-parent' && <input type="checkbox" aria-label={'Select ' + student.full_name} checked={selectedIds.includes(student.id)} onChange={event => toggleSelected(student.id, event.target.checked)} disabled={busyId === 'bulk'} />}
+                  <div><b>{student.full_name}</b><small>{student.class_name} · {student.admission_no}{linked ? ' · Linked to selected parent' : linkedElsewhere ? ' · Linked to another parent' : ' · No parent linked'}</small></div>
+                </div>
+                <button type="button" className={linked ? 'quiet-btn' : 'primary-btn'} disabled={busyId === student.id || busyId === 'bulk' || !parentId} onClick={() => void updateLink(student.id, linked)}>{busyId === student.id ? 'Saving…' : linked ? 'Remove Link' : 'Add Child'}</button>
+              </div>;
+            })}
+            {!filteredStudents.length && <p className="form-hint">No students match this filter or search.</p>}
+          </div>
+        </>}
       </>}
-      <button type="button" className="quiet-btn" onClick={() => void load()} disabled={loading}><RefreshCw size={15} /> Refresh Parent Accounts</button>
+      <button type="button" className="quiet-btn" onClick={() => void load()} disabled={loading || busyId === 'bulk'}><RefreshCw size={15} /> Refresh Parent Accounts</button>
     </div>
   );
 }
-
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="field"><span>{label}</span>{children}</label>;
 }
