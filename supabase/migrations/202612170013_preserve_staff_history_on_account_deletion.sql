@@ -254,3 +254,17 @@ grant execute on function public.school_staff_attendance_report(date,date) to au
 grant execute on function public.school_staff_request_leave(date,date,text) to authenticated;
 grant execute on function public.school_staff_list_leave_requests() to authenticated;
 grant execute on function public.school_staff_list_leave() to authenticated;
+
+-- Creator/editor references are optional audit metadata; null them rather than blocking account removal.
+alter table public.school_staff_salary drop constraint if exists school_staff_salary_updated_by_fkey;
+alter table public.school_staff_salary
+  add constraint school_staff_salary_updated_by_fkey
+  foreign key (updated_by) references auth.users(id) on delete set null;
+alter table public.school_staff_payroll drop constraint if exists school_staff_payroll_created_by_fkey;
+alter table public.school_staff_payroll
+  add constraint school_staff_payroll_created_by_fkey
+  foreign key (created_by) references auth.users(id) on delete set null;
+alter table public.school_staff_expenses drop constraint if exists school_staff_expenses_created_by_fkey;
+alter table public.school_staff_expenses
+  add constraint school_staff_expenses_created_by_fkey
+  foreign key (created_by) references auth.users(id) on delete set null;
