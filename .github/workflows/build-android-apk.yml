@@ -33,8 +33,8 @@ jobs:
       - name: Install web dependencies
         run: npm ci
 
-      - name: Install Capacitor Android and native export tools
-        run: npm install --no-save @capacitor/core@7 @capacitor/android@7 @capacitor/cli@7 @capacitor/filesystem@7 @bcyesil/capacitor-plugin-printer@0.0.6 @capacitor/assets@4.0.0
+      - name: Install and register Capacitor Android plugins
+        run: npm install --save-exact @capacitor/core@7 @capacitor/android@7 @capacitor/cli@7 @capacitor/filesystem@7 @bcyesil/capacitor-plugin-printer@0.0.6 @capacitor/assets@4.0.0
 
       - name: Build website
         run: npm run build
@@ -48,8 +48,14 @@ jobs:
           cp public/resources/school-logo.png assets/logo.png
           npx @capacitor/assets generate --android --iconBackgroundColor '#123b2b' --splashBackgroundColor '#f7f3df' --logoSplashScale 0.25
 
-      - name: Sync Android project
-        run: npx cap sync android
+      - name: Sync Android project and register native plugins
+        run: |
+          npx cap sync android
+          echo "Checking native plugin registration..."
+          test -f android/app/src/main/assets/capacitor.plugins.json
+          grep -q 'Filesystem' android/app/src/main/assets/capacitor.plugins.json
+          grep -q 'Printer' android/app/src/main/assets/capacitor.plugins.json
+          cat android/app/src/main/assets/capacitor.plugins.json
 
       - name: Build Android APK
         working-directory: android
