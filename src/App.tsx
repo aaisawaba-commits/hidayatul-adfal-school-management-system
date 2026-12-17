@@ -2097,6 +2097,7 @@ if (passwordRecovery) {
     const reportRows = publishedRows.filter((row: any) => (row.session || '—') === publicReportSession && (row.term || '1st Term') === publicReportTerm);
     const reportTotal = reportRows.reduce((sum: number, row: any) => sum + Number(row.total || 0), 0);
     const reportAverage = reportRows.length ? reportTotal / reportRows.length : 0;
+    const publicReportStats = (publicPortalResult?.reportStats || []).find((item: any) => item.session === publicReportSession && item.term === publicReportTerm);
     return (
       <main className="access-page">
         <div className="access-card">
@@ -2151,6 +2152,8 @@ if (passwordRecovery) {
                         <span><b>Class:</b> {publicPortalResult.student.className}</span>
                         <span><b>Session:</b> {publicReportSession}</span>
                         <span><b>Term:</b> {publicReportTerm}</span>
+
+                        <span><b>Number of Students:</b> {publicReportStats?.classSize ?? 'Not available'}</span>
                       </div>
                       <div className="table-wrap">
                         <table>
@@ -2161,6 +2164,7 @@ if (passwordRecovery) {
                       <div className="report-summary">
                         <span><b>Total:</b> {reportTotal}</span>
                         <span><b>Average:</b> {reportAverage.toFixed(1)}%</span>
+                        <span><b>Position:</b> {publicReportStats?.position ? publicReportStats.position + (publicReportStats.position === 1 ? 'st' : publicReportStats.position === 2 ? 'nd' : publicReportStats.position === 3 ? 'rd' : 'th') : 'Not available'}</span>
                         <span><b>Overall Grade:</b> {gradeFor(reportAverage)}</span>
                       </div>
                       <div className="report-remarks">
@@ -3050,6 +3054,7 @@ if (passwordRecovery) {
                   const total = rows.reduce((sum: number, result: any) => sum + Number(result.total || 0), 0);
                   const average = rows.length ? total / rows.length : 0;
                   const position = Number(child.positions?.[parentReportSession + '|' + parentReportTerm] || 0);
+                   const classSize = Number(child.classSizes?.[parentReportSession + '|' + parentReportTerm] || 0);
                   return rows.length ? (
                     <div className="report-sheet" id="print-report">
                       <div className="report-school-heading">
@@ -3068,6 +3073,8 @@ if (passwordRecovery) {
                         <span><b>Class:</b> {child.className}</span>
                         <span><b>Session:</b> {parentReportSession}</span>
                         <span><b>Term:</b> {parentReportTerm}</span>
+
+                        <span><b>Number of Students:</b> {classSize || 'Not available'}</span>
                       </div>
                       <div className="table-wrap">
                         <table>

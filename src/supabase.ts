@@ -961,7 +961,7 @@ if (path === '/api/team/invite') {
         .eq('id', decodeURIComponent(restoreMatch[1]))
         .select('id,admission_no,full_name,class_name,gender,guardian,phone,date_of_birth,home_address,archived_at,created_at')
         .single();
-      return { data: { student: mapStudent(unwrap(data, error)) } };
+      return { data: { student: mapStudent(unwrap(data, error) as AnyRow) } };
     }
 
     const studentMatch = path.match(/^\/api\/students\/([^/]+)$/);
@@ -981,7 +981,7 @@ if (path === '/api/team/invite') {
         .eq('id', studentId)
         .select('id,admission_no,full_name,class_name,gender,guardian,phone,date_of_birth,home_address,archived_at,created_at')
         .single();
-      return { data: { student: mapStudent(unwrap(data, error)) } };
+      return { data: { student: mapStudent(unwrap(data, error) as AnyRow) } };
     }
 
     if (path === '/api/attendance') {
