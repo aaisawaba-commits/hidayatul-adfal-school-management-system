@@ -1,5 +1,3 @@
-import React from 'react';
-
 type FeePayment = {
   id: string;
   receipt_number: string;

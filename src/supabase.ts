@@ -12,7 +12,7 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   },
 });
 
-type ApiResponse<T = any> = { data: T };
+type ApiResponse<T = any> = { data: T; updated?: boolean };
 type AnyRow = Record<string, any>;
 
 const unwrap = <T,>(data: T, error: { message?: string } | null): T => {
@@ -134,6 +134,7 @@ const onlineApi = {
       }
       const { data, error } = await supabase.from('school_parent_email_settings').select('email_enabled').eq('id', 1).single();
       const setting = unwrap(data, error);
+      if (!setting) throw new Error('Parent email settings were not found.');
       return { data: { emailEnabled: setting.email_enabled === true } };
     }
 
@@ -244,26 +245,6 @@ const onlineApi = {
       };
     }
 
-    if (path === '/api/students/promote') {
-      const sourceClass = String(body.sourceClass || '').trim();
-      const moves = Array.isArray(body.moves) ? body.moves : [];
-      if (!sourceClass || !moves.length) throw new Error('Choose a source class and at least one student to promote.');
-      if (moves.length > 500) throw new Error('Promote no more than 500 students in one operation.');
-      const normalizedMoves = moves.map((move: AnyRow) => ({
-        studentId: String(move.studentId || ''),
-        targetClass: String(move.targetClass || '').trim(),
-      }));
-      if (normalizedMoves.some((move: AnyRow) => !move.studentId || !move.targetClass) ||
-          new Set(normalizedMoves.map((move: AnyRow) => move.studentId)).size !== normalizedMoves.length) {
-        throw new Error('The promotion list contains an invalid or duplicate student.');
-      }
-      const { data, error } = await supabase.rpc('school_promote_students', {
-        p_source_class: sourceClass,
-        p_moves: normalizedMoves,
-      });
-      const result = unwrap(data, error) as AnyRow;
-      return { data: { count: Number(result?.count || normalizedMoves.length), message: result?.message || ('Successfully promoted ' + normalizedMoves.length + ' student(s).') } };
-    }
 
     if (path === '/api/students') {
       const { data, error } = await supabase
@@ -519,6 +500,27 @@ const onlineApi = {
   },
 
   async post(path: string, body: AnyRow = {}): Promise<ApiResponse> {
+    if (path === '/api/students/promote') {
+      const sourceClass = String(body.sourceClass || '').trim();
+      const moves = Array.isArray(body.moves) ? body.moves : [];
+      if (!sourceClass || !moves.length) throw new Error('Choose a source class and at least one student to promote.');
+      if (moves.length > 500) throw new Error('Promote no more than 500 students in one operation.');
+      const normalizedMoves = moves.map((move: AnyRow) => ({
+        studentId: String(move.studentId || ''),
+        targetClass: String(move.targetClass || '').trim(),
+      }));
+      if (normalizedMoves.some((move: AnyRow) => !move.studentId || !move.targetClass) ||
+          new Set(normalizedMoves.map((move: AnyRow) => move.studentId)).size !== normalizedMoves.length) {
+        throw new Error('The promotion list contains an invalid or duplicate student.');
+      }
+      const { data, error } = await supabase.rpc('school_promote_students', {
+        p_source_class: sourceClass,
+        p_moves: normalizedMoves,
+      });
+      const result = unwrap(data, error) as AnyRow;
+      return { data: { count: Number(result?.count || normalizedMoves.length), message: result?.message || ('Successfully promoted ' + normalizedMoves.length + ' student(s).') } };
+    }
+
     if (path === '/api/settings/parent-email-parent') {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (sessionError) throw sessionError;
@@ -547,6 +549,7 @@ const onlineApi = {
         .select('email_enabled')
         .single();
       const setting = unwrap(data, error);
+      if (!setting) throw new Error('Parent email settings were not found.');
       return { data: { emailEnabled: setting.email_enabled === true } };
     }
     if (path === '/api/parent/notification/test') {
@@ -768,6 +771,7 @@ if (path === '/api/team/invite') {
         .select('id,class_name')
         .single();
       const row = unwrap(data, error);
+      if (!row) throw new Error('Class could not be created.');
       return { data: { id: row.id, className: row.class_name } };
     }
 
@@ -805,6 +809,7 @@ if (path === '/api/team/invite') {
         .select('id,user_id,email,class_name,subject,kind')
         .single();
       const row = unwrap(data, error);
+      if (!row) throw new Error('Staff assignment could not be saved.');
       return { data: { ...mapAssignment(row), replaced: oldRows.length > 0 } };
     }
 
@@ -821,7 +826,9 @@ if (path === '/api/team/invite') {
         })
         .select('id')
         .single();
-      return { data: { id: unwrap(data, error).id, ok: true } };
+      const message = unwrap(data, error);
+      if (!message) throw new Error('Message could not be saved.');
+      return { data: { id: message.id, ok: true } };
     }
 
     const pinMatch = path.match(/^\/api\/students\/([^/]+)\/pin\/generate$/);
@@ -833,6 +840,7 @@ if (path === '/api/team/invite') {
         .eq('id', studentId)
         .single();
       const student = unwrap(studentData, studentError);
+      if (!student) throw new Error('Student not found.');
       let token = '';
       let saved = false;
       for (let attempt = 0; attempt < 5 && !saved; attempt++) {
@@ -966,7 +974,9 @@ if (path === '/api/team/invite') {
         }, { onConflict: 'attendance_date,class_name' })
         .select('updated_at')
         .single();
-      return { data: { ok: true, updatedAt: unwrap(data, error).updated_at } };
+      const saved = unwrap(data, error);
+      if (!saved) throw new Error('Attendance could not be saved.');
+      return { data: { ok: true, updatedAt: saved.updated_at } };
     }
 
     throw new Error('This Supabase update operation is not available: ' + path);
@@ -1405,7 +1415,8 @@ export const api = {
       if (!userId) throw new Error('Sign in while connected to the internet before editing marks offline.');
       const resultId = decodeURIComponent(resultPathMatch[1]);
       const cached = await readOfflineCache<ApiResponse>(offlineCacheKey(userId, '/api/results'));
-      const existing = cached?.data?.items?.find((item: AnyRow) => String(item.id) === resultId);
+      if (!cached || !cached.data?.items) throw new Error('Open the results list while online before editing marks offline.');
+      const existing = cached.data.items.find((item: AnyRow) => String(item.id) === resultId);
       const ca1 = Number(body.ca1), ca2 = Number(body.ca2), exam = Number(body.exam);
       if (![ca1, ca2, exam].every(Number.isFinite) || ca1 < 0 || ca1 > 20 || ca2 < 0 || ca2 > 20 || exam < 0 || exam > 60) {
         throw new Error('Enter valid marks: CA1 and CA2 must be 0–20, Exam must be 0–60.');
@@ -1476,7 +1487,8 @@ export const api = {
         if (!userId) throw error;
         const resultId = decodeURIComponent(resultPathMatch[1]);
         const cached = await readOfflineCache<ApiResponse>(offlineCacheKey(userId, '/api/results'));
-        const existing = cached?.data?.items?.find((item: AnyRow) => String(item.id) === resultId);
+        if (!cached?.data?.items) throw new Error('Open the results list while online before editing marks offline.');
+        const existing = cached.data.items.find((item: AnyRow) => String(item.id) === resultId);
         const ca1 = Number(body.ca1), ca2 = Number(body.ca2), exam = Number(body.exam);
         if (![ca1, ca2, exam].every(Number.isFinite) || ca1 < 0 || ca1 > 20 || ca2 < 0 || ca2 > 20 || exam < 0 || exam > 60) throw error;
         const updatedResult = { ...(existing || {}), ...body, id: resultId, ca1, ca2, exam, total: ca1 + ca2 + exam };
