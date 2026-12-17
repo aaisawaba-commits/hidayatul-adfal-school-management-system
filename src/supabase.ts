@@ -184,7 +184,7 @@ const onlineApi = {
       // Student rows are included as a read-only roster snapshot for future recovery.
       const students: AnyRow[] = [];
       for (let start = 0; ; start += 1000) {
-        const { data, error } = await supabase.from('school_students').select('*').order('id').range(start, start + 999);
+        const { data, error } = await supabase.from('school_students').select('id,admission_no,full_name,class_name,gender,guardian,phone,date_of_birth,home_address,archived_at,created_at').order('id').range(start, start + 999);
         students.push(...(unwrap(data, error) || []));
         if (!data || data.length < 1000) break;
       }
@@ -249,7 +249,7 @@ const onlineApi = {
     if (path === '/api/students') {
       const { data, error } = await supabase
         .from('school_students')
-        .select('*')
+        .select('id,admission_no,full_name,class_name,gender,guardian,phone,date_of_birth,home_address,archived_at,created_at')
         .is('archived_at', null)
         .order('created_at', { ascending: false });
       return { data: { items: (unwrap(data, error) || []).map(mapStudent) } };
@@ -268,7 +268,7 @@ const onlineApi = {
     if (path === '/api/students/archive') {
       const { data, error } = await supabase
         .from('school_students')
-        .select('*')
+        .select('id,admission_no,full_name,class_name,gender,guardian,phone,date_of_birth,home_address,archived_at,created_at')
         .not('archived_at', 'is', null)
         .order('archived_at', { ascending: false });
       return { data: { items: (unwrap(data, error) || []).map(mapStudent) } };
