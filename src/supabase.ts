@@ -509,7 +509,18 @@ const onlineApi = {
         body,
         headers: { Authorization: `Bearer ${accessToken}` },
       });
-      if (error) throw new Error(error.message || 'Account details could not be updated.');
+      if (error) {
+        let message = error.message || 'Account details could not be updated.';
+        const context = (error as any).context;
+        if (context && typeof context.clone === 'function') {
+          try {
+            const payload = await context.clone().json();
+            if (typeof payload?.error === 'string' && payload.error.trim()) message = payload.error;
+            else if (typeof payload?.message === 'string' && payload.message.trim()) message = payload.message;
+          } catch { /* Keep the original Functions error when no JSON response is available. */ }
+        }
+        throw new Error(message);
+      }
       if (data?.error) throw new Error(data.error);
       return { data };
     }
