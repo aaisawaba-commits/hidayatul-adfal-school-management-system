@@ -184,7 +184,8 @@ export function ParentLinkManager({ role }: { role: string }) {
     try {
       const data = await invokeAccountRequests({ action: 'management-data' });
       setParents(data.parents || []); setStudents(data.students || []); setLinks(data.links || []);
-      setParentId(previous => previous && (data.parents || []).some((item: any) => item.userId === previous) ? previous : data.parents?.[0]?.userId || '');
+      const activeParents = (data.parents || []).filter((item: any) => item.isActive !== false);
+      setParentId(previous => previous && activeParents.some((item: any) => item.userId === previous) ? previous : activeParents[0]?.userId || '');
       setSelectedIds([]);
     } catch (err) { setError(err instanceof Error ? err.message : 'Parent and student records could not be loaded.'); }
     finally { setLoading(false); }
@@ -203,6 +204,7 @@ export function ParentLinkManager({ role }: { role: string }) {
     return true;
   });
   const selectableStudents = filteredStudents.filter(student => !linkedIds.has(student.id));
+  const activeParents = parents.filter(parent => parent.isActive !== false);
   const selectedParent = parents.find(parent => parent.userId === parentId);
   const deleteParentAccount = async (targetParent: any) => {
     if (!targetParent || !['owner', 'principal', 'headmaster'].includes(role)) return;
@@ -278,13 +280,15 @@ export function ParentLinkManager({ role }: { role: string }) {
           <div className="stat-card"><span>Linked to a Parent</span><strong>{linkedCount}</strong></div>
           <div className="stat-card"><span>Not Yet Linked</span><strong>{unlinkedCount}</strong></div>
         </div>
-        {parents.length === 0 ? <p className="form-hint">No active Parent Accounts are available yet. Create a parent login above, then return here to link children.</p> : <>
+        {parents.length === 0 ? <p className="form-hint">No Parent Accounts are available yet. Create a parent login above, then return here to link children.</p> : <>
+          {activeParents.length === 0 && <p className="form-hint">There are no active Parent Accounts available for linking. Disabled accounts remain visible below for account management.</p>}
           {['owner', 'principal', 'headmaster'].includes(role) && <div className="approved-invitations" style={{ marginBottom: 18 }}>
-            <div className="panel-heading"><div><span className="eyebrow">PARENT ACCOUNT MANAGEMENT</span><h3>Active Parent Accounts</h3><p>Each Parent Account has its own permanent deletion control.</p></div></div>
+            <div className="panel-heading"><div><span className="eyebrow">PARENT ACCOUNT MANAGEMENT</span><h3>All Parent Accounts</h3><p>Active and disabled Parent Accounts are listed here. Disabled accounts can also be permanently deleted.</p></div></div>
             {parents.map(parent => <article className="account-request-row" key={parent.userId}>
               <div className="account-request-details">
                 <b>{parent.fullName || 'Parent Account'}</b>
                 <span>{parent.email || parent.phone || 'Contact details unavailable'}</span>
+                <small>{parent.isActive === false ? 'Disabled' : 'Active'}</small>
                 <small>{parent.phone && parent.email ? parent.phone : ''}</small>
               </div>
               <div className="account-request-actions">
@@ -293,7 +297,7 @@ export function ParentLinkManager({ role }: { role: string }) {
             </article>)}
             <p className="form-hint">Deleting a Parent Account removes its sign-in and parent links. Student, result, attendance and fee records are not selected for deletion. This action cannot be undone.</p>
           </div>}
-          <Field label="Parent Account"><select value={parentId} onChange={e => { setParentId(e.target.value); setSelectedIds([]); }}>{parents.map(parent => <option key={parent.userId} value={parent.userId}>{parent.fullName} · {parent.phone || parent.email}</option>)}</select></Field>
+          <Field label="Parent Account"><select value={parentId} onChange={e => { setParentId(e.target.value); setSelectedIds([]); }}>{activeParents.map(parent => <option key={parent.userId} value={parent.userId}>{parent.fullName} · {parent.phone || parent.email}</option>)}</select></Field>
           <p className="form-hint">{selectedParent?.fullName || 'Selected parent'} currently has {linkedIds.size} linked child(ren).</p>
           {selectedParent?.phoneLogin && <div style={{ display: 'flex', alignItems: 'end', gap: 10, flexWrap: 'wrap', border: '1px solid var(--border-color, #e5e7eb)', borderRadius: 10, padding: 12, margin: '12px 0' }}>
             <div style={{ minWidth: 180, flex: 1 }}>
