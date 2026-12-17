@@ -3237,3 +3237,164 @@ input, select, textarea, button {
     place-items: center;
   }
 }
+
+
+/* Refined phone layout: compact dashboard, clear actions and fixed app navigation. */
+@media (max-width: 780px) {
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 8;
+    height: auto;
+    min-height: 64px;
+    padding: 10px 12px;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 9px;
+    background: #153e34;
+    color: #f5f8f4;
+    border-bottom: 2px solid #d6b65f;
+    box-shadow: 0 4px 16px rgba(15, 45, 34, .12);
+  }
+  .topbar-left {
+    width: 100%;
+    min-width: 0;
+    gap: 10px;
+  }
+  .topbar .breadcrumb { color: #c0d0c5; }
+  .topbar h1 {
+    color: #fff;
+    font-size: 17px;
+    margin-top: 2px;
+  }
+  .topbar .menu-btn {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    border-color: #ffffff55;
+    background: #ffffff12;
+    color: #fff;
+  }
+  .topbar-right {
+    width: 100%;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 6px;
+  }
+  .topbar-right .sync-now-button {
+    min-height: 34px;
+    flex: 0 1 auto;
+    padding: 0 9px;
+    border-color: #ffffff45;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #174c3d;
+    font-size: 11px;
+  }
+  .topbar-right .sync-status-chip {
+    min-height: 32px;
+    flex: 1 1 135px;
+    padding: 0 9px;
+    font-size: 10px;
+  }
+  .topbar-right .date-chip {
+    min-height: 28px;
+    gap: 5px;
+    color: #e3eee6;
+    font-size: 9px;
+  }
+  .topbar-right .date-chip svg { color: #e4c878; }
+  .topbar-right .top-avatar {
+    width: 29px;
+    height: 29px;
+    margin-left: auto;
+    background: #e5eddf;
+    color: #285440;
+  }
+  .page-content {
+    padding: 15px 12px calc(88px + env(safe-area-inset-bottom));
+  }
+  .dashboard-school-brand {
+    gap: 11px;
+    padding: 10px 12px;
+    margin-bottom: 16px;
+    border-radius: 14px;
+  }
+  .dashboard-school-brand img {
+    width: 46px;
+    height: 46px;
+    flex-basis: 46px;
+  }
+  .dashboard-school-brand strong { font-size: 12px; line-height: 1.35; }
+  .dashboard-school-brand span { font-size: 10px; }
+  .welcome-row {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 17px;
+  }
+  .welcome-row h2,
+  .section-intro h2 {
+    font-size: 21px;
+    line-height: 1.2;
+    letter-spacing: -.6px;
+    margin: 7px 0 5px;
+  }
+  .welcome-row p,
+  .section-intro p {
+    font-size: 11px;
+    line-height: 1.5;
+  }
+  .session-pill { font-size: 9px; padding: 7px 10px; }
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .stat-card {
+    min-height: 112px;
+    padding: 11px 12px;
+    border-radius: 13px;
+  }
+  .stat-icon {
+    width: 31px;
+    height: 31px;
+    margin-bottom: 9px;
+  }
+  .stat-card > span { font-size: 10px; line-height: 1.35; }
+  .stat-card strong { font-size: 23px; margin-top: 2px; }
+  .stat-card small { font-size: 9px; margin-top: 2px; }
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 11px;
+    margin-top: 12px;
+  }
+  .quick-panel,
+  .snapshot-panel { padding: 14px; border-radius: 13px; }
+  .panel-heading { margin-bottom: 11px; }
+  .mobile-bottom-nav {
+    min-height: 68px;
+    padding: 6px 5px calc(6px + env(safe-area-inset-bottom));
+    gap: 2px;
+  }
+  .mobile-bottom-nav button {
+    min-height: 50px;
+    gap: 3px;
+    font-size: 9px;
+    border-radius: 9px;
+  }
+  .mobile-bottom-nav button svg { width: 20px; height: 20px; }
+}
+@media (max-width: 480px) {
+  .topbar { padding: 9px 10px; gap: 8px; }
+  .topbar-right { gap: 5px; }
+  .topbar-right .sync-now-button { min-height: 32px; padding: 0 8px; font-size: 10px; }
+  .topbar-right .sync-status-chip { flex-basis: 120px; font-size: 9px; }
+  .topbar-right .date-chip { font-size: 8px; }
+  .page-content { padding-inline: 10px; }
+  .dashboard-school-brand strong { font-size: 11px; }
+  .mobile-bottom-nav button { font-size: 8px; }
+}
