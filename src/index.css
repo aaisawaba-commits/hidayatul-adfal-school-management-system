@@ -2961,3 +2961,196 @@ tbody tr:last-child td {
   background: var(--surface, #fff);
   box-shadow: 0 1px 4px rgba(15, 23, 42, .12);
 }
+
+
+/* Mobile layout hardening: keep the app viewport-sized without hiding table controls. */
+html, body, #root {
+  width: 100%;
+  max-width: 100%;
+}
+body {
+  overflow-x: hidden;
+}
+.app-shell,
+.main-area,
+.page-content {
+  min-width: 0;
+  max-width: 100%;
+}
+.page-content > *,
+.page-content .panel,
+.page-content section,
+.page-content form,
+.page-content .dashboard-grid > *,
+.page-content .students-layout > *,
+.page-content .results-layout > *,
+.page-content .team-layout > * {
+  min-width: 0;
+}
+img, video, canvas, svg {
+  max-width: 100%;
+}
+input, select, textarea, button {
+  max-width: 100%;
+}
+.table-wrap,
+.results-table-scroll,
+.backup-preview-table-wrap {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 780px) {
+  .main-area {
+    width: 100%;
+    margin-left: 0;
+  }
+  .topbar {
+    width: 100%;
+    min-width: 0;
+    gap: 8px;
+    padding-inline: 12px;
+  }
+  .topbar-left {
+    min-width: 0;
+    flex: 1 1 auto;
+    gap: 8px;
+  }
+  .topbar-left > div {
+    min-width: 0;
+  }
+  .topbar h1 {
+    max-width: min(56vw, 360px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: clamp(14px, 3.8vw, 17px);
+  }
+  .topbar-right {
+    min-width: 0;
+    flex: 0 0 auto;
+    gap: 7px;
+  }
+  .page-content {
+    width: 100%;
+    padding: 18px 12px 14px;
+  }
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dashboard-grid,
+  .students-layout,
+  .results-layout,
+  .team-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dashboard-grid > *,
+  .students-layout > *,
+  .results-layout > *,
+  .team-layout > * {
+    width: 100%;
+    min-width: 0;
+  }
+  .section-intro,
+  .welcome-row {
+    min-width: 0;
+  }
+  .section-intro > *,
+  .welcome-row > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .panel-heading {
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  .panel-heading > * {
+    min-width: 0;
+  }
+  .search-box {
+    width: min(100%, 220px);
+  }
+  .attendance-controls,
+  .attendance-heading,
+  .attendance-history-heading,
+  .history-detail-heading {
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  .attendance-controls > *,
+  .attendance-heading > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .report-controls,
+  .fees-grid,
+  .promotion-controls {
+    width: 100%;
+    max-width: 100%;
+  }
+  .backup-grid,
+  .fees-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-footer {
+    min-width: 0;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 480px) {
+  .page-content {
+    padding-inline: 10px;
+  }
+  .topbar {
+    padding-inline: 10px;
+  }
+  .topbar h1 {
+    max-width: 48vw;
+  }
+  .top-avatar {
+    width: 30px;
+    height: 30px;
+  }
+  .panel,
+  .table-panel,
+  .form-panel,
+  .attendance-panel,
+  .quick-panel,
+  .snapshot-panel {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .form-two,
+  .form-three {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stats-grid {
+    gap: 8px;
+  }
+  .stat-card {
+    min-width: 0;
+    padding: 11px;
+  }
+  .stat-card strong {
+    overflow-wrap: anywhere;
+  }
+  .status-options {
+    flex-wrap: wrap;
+  }
+  .sync-now-button,
+  .sync-status-chip {
+    max-width: 100%;
+    white-space: normal;
+  }
+  .table-wrap {
+    border-radius: 8px;
+  }
+  .report-builder,
+  .parent-child-card,
+  .backup-preview-modal,
+  .student-profile-modal {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
