@@ -460,7 +460,6 @@ function App() {
   const [parentTestBusy, setParentTestBusy] = useState(false);
   const [parentReportSession, setParentReportSession] = useState('2026/2027');
   const [parentReportTerm, setParentReportTerm] = useState('1st Term');
-  const [parentPrintStudentId, setParentPrintStudentId] = useState('');
   const [parentEmailEnabled, setParentEmailEnabled] = useState(true);
   const [parentEmailParents, setParentEmailParents] = useState<any[]>([]);
   const [parentEmailSearch, setParentEmailSearch] = useState('');
@@ -3044,7 +3043,7 @@ if (passwordRecovery) {
                 </div>
                 <div className="panel-heading" id={'parent-results-' + child.id} style={{ marginTop: 18, scrollMarginTop: 90 }}>
                   <div><span className="eyebrow">PUBLISHED ACADEMIC RECORD</span><h4>Student report sheet</h4><p>{parentReportSession} · {parentReportTerm}</p></div>
-                  <button type="button" className="primary-btn" disabled={!child.results?.some((result: any) => result.session === parentReportSession && (result.term || '1st Term') === parentReportTerm)} onClick={() => { setParentPrintStudentId(child.id); window.setTimeout(() => window.print(), 180); }}><Download size={15} /> Print / Save PDF</button>
+                  <button type="button" className="primary-btn" disabled={!child.results?.some((result: any) => result.session === parentReportSession && (result.term || '1st Term') === parentReportTerm)} onClick={() => window.print()}><Download size={15} /> Print / Save PDF</button>
                 </div>
                 {(() => {
                   const rows = (child.results || []).filter((result: any) => result.session === parentReportSession && (result.term || '1st Term') === parentReportTerm);
@@ -3052,7 +3051,7 @@ if (passwordRecovery) {
                   const average = rows.length ? total / rows.length : 0;
                   const position = Number(child.positions?.[parentReportSession + '|' + parentReportTerm] || 0);
                   return rows.length ? (
-                    <div className="report-sheet" id={parentPrintStudentId === child.id ? 'print-report' : undefined}>
+                    <div className="report-sheet" id="print-report">
                       <div className="report-school-heading">
                         <img className="report-school-logo" src={import.meta.env.BASE_URL + 'resources/school-logo.png'} alt="Hidayatul Adfal School crest" />
                         <div>
