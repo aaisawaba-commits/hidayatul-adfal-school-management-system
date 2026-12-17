@@ -86,7 +86,7 @@ Deno.serve(async (req) => {
     const { data: authData, error: authError } = await admin.auth.getUser(token);
     if (authError || !authData.user) return reply({ error: "Your school account could not be verified. Sign in again." }, 401);
     const { data: actor, error: actorError } = await admin.from("profiles")
-      .select("role,is_active").eq("id", authData.user.id).maybeSingle();
+      .select("role,is_active,full_name").eq("id", authData.user.id).maybeSingle();
     if (actorError || !actor?.is_active) return reply({ error: "Your school account is not active." }, 403);
 
     const actorRole = String(actor.role || "");
@@ -382,6 +382,15 @@ Deno.serve(async (req) => {
       return reply({ created: true, phone, linkedChildren: selected.length, message: "Parent Portal account created. The parent can sign in with this phone number and PIN." });
     }
 
+    if (action === "list-deletion-history") {
+      if (!isGlobal) return reply({ error: "Only the Owner, Principal or Headmaster can view account deletion history." }, 403);
+      const { data, error } = await admin.from("school_account_deletion_audit")
+        .select("id,account_type,deleted_account_name,deleted_account_email,deleted_account_role,deleted_account_id,actor_name,deleted_at")
+        .order("deleted_at", { ascending: false }).limit(200);
+      if (error) throw error;
+      return reply({ history: data || [] });
+    }
+
     if (action === "delete-account") {
       if (!isGlobal) return reply({ error: "Only the Owner, Principal or Headmaster can permanently delete accounts." }, 403);
       const targetId = clean(body.targetId, 80);
@@ -415,15 +424,20 @@ Deno.serve(async (req) => {
         console.error("Permanent account deletion failed:", deleteError);
         return reply({ error: "The account could not be permanently deleted. No school records were intentionally removed. Check linked records and try again." }, 409);
       }
-      const { error: auditError } = await admin.from("school_activity_audit_logs").insert({
+      const { error: auditError } = await admin.from("school_account_deletion_audit").insert({
+        account_type: accountType,
+        deleted_account_id: targetId,
+        deleted_account_name: target.full_name || "Unnamed account",
+        deleted_account_email: target.email || null,
+        deleted_account_role: target.role || null,
         actor_id: authData.user.id,
-        action: "account_permanently_deleted",
-        entity_type: accountType + "_account",
-        entity_id: targetId,
-        details: { full_name: target.full_name || null, email: target.email || null, role: target.role || null },
+        actor_name: actor.full_name || authData.user.email || "School management",
       });
-      if (auditError) console.error("Account deletion audit could not be written:", auditError);
-      return reply({ deleted: true, accountType, message: "The account was permanently deleted from school sign-in." });
+      if (auditError) {
+        console.error("Account deletion history could not be saved:", auditError);
+        return reply({ deleted: true, accountType, auditWarning: true, message: "The account was deleted, but its history entry could not be saved. Please contact technical support." });
+      }
+      return reply({ deleted: true, accountType, message: "The account was permanently deleted and recorded in Account Deletion History." });
     }
 
     if (action === "management-data") {
