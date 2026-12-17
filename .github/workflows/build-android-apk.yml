@@ -34,13 +34,19 @@ jobs:
         run: npm ci
 
       - name: Install Capacitor Android and native export tools
-        run: npm install --no-save @capacitor/core@7 @capacitor/android@7 @capacitor/cli@7 @capacitor/filesystem@7 @bcyesil/capacitor-plugin-printer@0.0.6
+        run: npm install --no-save @capacitor/core@7 @capacitor/android@7 @capacitor/cli@7 @capacitor/filesystem@7 @bcyesil/capacitor-plugin-printer@0.0.6 @capacitor/assets@4.0.0
 
       - name: Build website
         run: npm run build
 
       - name: Create Android project
         run: npx cap add android
+
+      - name: Generate Android app icons from the official school logo
+        run: |
+          mkdir -p assets
+          cp public/resources/school-logo.svg assets/logo.svg
+          npx @capacitor/assets generate --android --iconBackgroundColor '#123b2b' --splashBackgroundColor '#f7f3df' --logoSplashScale 0.25
 
       - name: Sync Android project
         run: npx cap sync android
