@@ -156,6 +156,48 @@ Deno.serve(async (req) => {
       if (resultsError) throw resultsError;
 
       const classNames = [...new Set(activeStudents.map((student: any) => student.class_name))];
+
+      // Calculate class positions on the server and return only each linked child's
+      // own position. Other students' marks and identities are never sent to parents.
+      const { data: classResults, error: classResultsError } = await admin.from("school_results")
+        .select("student_id,class_name,session,term,total")
+        .in("class_name", classNames).eq("published", true);
+      if (classResultsError) throw classResultsError;
+      const groupedScores = new Map<string, { total: number; count: number }>();
+      for (const row of classResults || []) {
+        const key = [row.student_id, row.class_name, row.session || "—", row.term || "1st Term"].join("|");
+        const current = groupedScores.get(key) || { total: 0, count: 0 };
+        current.total += Number(row.total || 0);
+        current.count += 1;
+        groupedScores.set(key, current);
+      }
+      const rankings = new Map<string, number>();
+      const rankingGroups = new Map<string, Array<{ studentId: string; average: number }>>();
+      for (const [key, score] of groupedScores) {
+        const [studentId, className, session, term] = key.split("|");
+        const groupKey = [className, session, term].join("|");
+        const group = rankingGroups.get(groupKey) || [];
+        group.push({ studentId, average: score.total / Math.max(1, score.count) });
+        rankingGroups.set(groupKey, group);
+      }
+      for (const [groupKey, group] of rankingGroups) {
+        const distinctAverages = [...new Set(group.map(item => item.average))].sort((a, b) => b - a);
+        for (const item of group) {
+          rankings.set(groupKey + "|" + item.studentId, distinctAverages.indexOf(item.average) + 1);
+        }
+      }
+      const positionsByStudent = new Map<string, Record<string, number>>();
+      for (const student of activeStudents) {
+        const positions: Record<string, number> = {};
+        for (const [groupKey, group] of rankingGroups) {
+          if (!group.some(item => item.studentId === student.id)) continue;
+          const [, session, term] = groupKey.split("|");
+          const position = rankings.get(groupKey + "|" + student.id);
+          if (position) positions[session + "|" + term] = position;
+        }
+        positionsByStudent.set(student.id, positions);
+      }
+
       const { data: attendanceRows, error: attendanceError } = await admin.from("school_attendance")
         .select("attendance_date,class_name,entries").in("class_name", classNames)
         .order("attendance_date", { ascending: false });
@@ -232,6 +274,7 @@ Deno.serve(async (req) => {
           fullName: student.full_name,
           className: student.class_name,
           gender: student.gender,
+          positions: positionsByStudent.get(student.id) || {},
           results: (results || []).filter((row: any) => row.student_id === student.id),
           attendance,
           fees: feesByStudent.get(student.id) || [],
