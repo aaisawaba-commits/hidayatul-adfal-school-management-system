@@ -447,7 +447,9 @@ function App() {
       role: string;
     }[]
   >([]);
-  const [parentForm, setParentForm] = useState({ fullName: '', phone: '', pin: '', studentIds: [] as string[] });
+  const [parentForm, setParentForm] = useState({ fullName: '', email: '', phone: '', pin: '', studentIds: [] as string[] });
+  const [parentLoginMethod, setParentLoginMethod] = useState<'phone' | 'email'>('phone');
+  const [parentStudentSearch, setParentStudentSearch] = useState('');
   const [parentDashboard, setParentDashboard] = useState<any[]>([]);
   const [parentChildSearch, setParentChildSearch] = useState('');
   const [parentSelectedChildId, setParentSelectedChildId] = useState<string | null>(null);
@@ -1670,7 +1672,14 @@ if (passwordRecovery) {
   };
   const inviteParent = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isStrongParentPin(parentForm.pin)) { setErrorText('Choose an 8-digit PIN with at least 4 different digits. Avoid simple sequences such as 12345678.'); return; }
+    if (parentLoginMethod === 'phone' && !isStrongParentPin(parentForm.pin)) {
+      setErrorText('Choose an 8-digit PIN with at least 4 different digits. Avoid simple sequences such as 12345678.');
+      return;
+    }
+    if (parentLoginMethod === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(parentForm.email.trim())) {
+      setErrorText('Enter a valid parent email address.');
+      return;
+    }
     setBusy(true);
     setErrorText('');
     try {
@@ -1678,13 +1687,18 @@ if (passwordRecovery) {
       if (sessionError) throw sessionError;
       const token = sessionData.session?.access_token;
       if (!token) throw new Error('Your session has expired. Sign in again.');
-      const { data, error } = await supabase.functions.invoke('account-requests', {
-        body: { action: 'create-parent-phone', fullName: parentForm.fullName, phone: parentForm.phone, pin: parentForm.pin, studentIds: parentForm.studentIds },
+      const functionName = parentLoginMethod === 'phone' ? 'account-requests' : 'parent-portal';
+      const body = parentLoginMethod === 'phone'
+        ? { action: 'create-parent-phone', fullName: parentForm.fullName, phone: parentForm.phone, pin: parentForm.pin, studentIds: parentForm.studentIds }
+        : { action: 'invite', fullName: parentForm.fullName, email: parentForm.email.trim(), studentIds: parentForm.studentIds };
+      const { data, error } = await supabase.functions.invoke(functionName, {
+        body,
         headers: { Authorization: 'Bearer ' + token },
       });
       if (error) throw new Error(error.message || 'The Parent Portal account could not be created.');
       if (data?.error) throw new Error(data.error);
-      setParentForm({ fullName: '', phone: '', pin: '', studentIds: [] });
+      setParentForm({ fullName: '', email: '', phone: '', pin: '', studentIds: [] });
+      setParentStudentSearch('');
       flash(data.message || 'Parent Portal account created.');
     } catch (err) {
       fail(err);
@@ -2836,29 +2850,61 @@ if (passwordRecovery) {
                 <div>
                   <span className="eyebrow">NEW FAMILY ACCOUNT</span>
                   <h3>Create Parent Portal Login</h3>
-                  <p>Create a login using the guardian’s phone number and an 8-digit PIN. No parent email address is required.</p>
+                  <p>Choose whether the parent will sign in with a phone number and PIN or an email address and password.</p>
                 </div>
                 <UserPlus />
               </div>
               <Field label="Parent / guardian full name">
                 <input required minLength={2} maxLength={120} value={parentForm.fullName} onChange={e => setParentForm(prev => ({ ...prev, fullName: e.target.value }))} placeholder="Parent full name" />
               </Field>
-              <Field label="Parent phone number">
-                <input type="tel" inputMode="tel" required value={parentForm.phone} onChange={e => setParentForm(prev => ({ ...prev, phone: e.target.value }))} placeholder="08012345678" />
-              </Field>
-              <Field label="Create 8-digit Parent PIN">
-                <input type="password" inputMode="numeric" autoComplete="new-password" required minLength={8} maxLength={8} value={parentForm.pin} onChange={e => setParentForm(prev => ({ ...prev, pin: e.target.value.replace(/\D/g, '').slice(0, 8) }))} placeholder="Enter 8 digits" />
-              </Field>
-              <p className="form-hint">Use at least 4 different digits. Avoid repeated digits or simple sequences.</p>
-              <Field label="Select child or children (up to 20)">
-                <select multiple required size={8} value={parentForm.studentIds} onChange={e => setParentForm(prev => ({ ...prev, studentIds: Array.from(e.target.selectedOptions).map(option => option.value) }))}>
-                  {students.filter(student => !admissionOfficerRoles.includes(role || '') || admissionSectionForClassName(student.className) === admissionSectionForRole(role)).map(student => (
-                    <option key={student.id} value={student.id}>{student.fullName} · {student.className} · {student.admissionNo} · Guardian: {student.guardian || 'Not recorded'} · Phone: {student.phone || 'Not recorded'}</option>
-                  ))}
+              <Field label="Parent login method">
+                <select value={parentLoginMethod} onChange={e => setParentLoginMethod(e.target.value as 'phone' | 'email')}>
+                  <option value="phone">Phone number + PIN</option>
+                  <option value="email">Email address + password</option>
                 </select>
               </Field>
-              <p className="form-hint">{parentForm.studentIds.length} child(ren) selected. Confirm the guardian’s identity and select only their children. Share the PIN with the parent privately.</p>
-              <button className="primary-btn" disabled={busy || parentForm.fullName.trim().length < 2 || !parentForm.phone.trim() || !isStrongParentPin(parentForm.pin) || !parentForm.studentIds.length}>
+              {parentLoginMethod === 'phone' ? (
+                <>
+                  <Field label="Parent phone number">
+                    <input type="tel" inputMode="tel" required value={parentForm.phone} onChange={e => setParentForm(prev => ({ ...prev, phone: e.target.value }))} placeholder="08012345678" />
+                  </Field>
+                  <Field label="Create 8-digit Parent PIN">
+                    <input type="password" inputMode="numeric" autoComplete="new-password" required minLength={8} maxLength={8} value={parentForm.pin} onChange={e => setParentForm(prev => ({ ...prev, pin: e.target.value.replace(/\D/g, '').slice(0, 8) }))} placeholder="Enter 8 digits" />
+                  </Field>
+                  <p className="form-hint">Use at least 4 different digits. Avoid repeated digits or simple sequences. Share the PIN privately.</p>
+                </>
+              ) : (
+                <>
+                  <Field label="Parent email address">
+                    <input type="email" autoComplete="email" required value={parentForm.email} onChange={e => setParentForm(prev => ({ ...prev, email: e.target.value }))} placeholder="parent@example.com" />
+                  </Field>
+                  <p className="form-hint">A secure password setup email will be sent to this address.</p>
+                </>
+              )}
+              <Field label="Search student by name or admission number">
+                <input type="search" value={parentStudentSearch} onChange={e => setParentStudentSearch(e.target.value)} placeholder="Type student name, admission number, class or guardian" />
+              </Field>
+              <div style={{ border: '1px solid var(--border-color, #e5e7eb)', borderRadius: 10, maxHeight: 300, overflowY: 'auto', padding: 8 }}>
+                {students
+                  .filter(student => !admissionOfficerRoles.includes(role || '') || admissionSectionForClassName(student.className) === admissionSectionForRole(role))
+                  .filter(student => [student.fullName, student.admissionNo, student.className, student.guardian, student.phone].some(value => String(value || '').toLowerCase().includes(parentStudentSearch.trim().toLowerCase())))
+                  .map(student => (
+                    <label key={student.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '9px 6px', borderBottom: '1px solid var(--border-color, #e5e7eb)', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={parentForm.studentIds.includes(student.id)}
+                        disabled={parentForm.studentIds.length >= 20 && !parentForm.studentIds.includes(student.id)}
+                        onChange={e => setParentForm(prev => ({ ...prev, studentIds: e.target.checked ? [...prev.studentIds, student.id] : prev.studentIds.filter(id => id !== student.id) }))}
+                      />
+                      <span><b>{student.fullName}</b><small style={{ display: 'block', color: 'var(--muted-text, #64748b)' }}>{student.className} · {student.admissionNo}{student.guardian ? ' · Guardian: ' + student.guardian : ''}</small></span>
+                    </label>
+                  ))}
+                {!students.some(student => (!admissionOfficerRoles.includes(role || '') || admissionSectionForClassName(student.className) === admissionSectionForRole(role)) && [student.fullName, student.admissionNo, student.className, student.guardian, student.phone].some(value => String(value || '').toLowerCase().includes(parentStudentSearch.trim().toLowerCase()))) && (
+                  <p className="form-hint">No students match your search.</p>
+                )}
+              </div>
+              <p className="form-hint">{parentForm.studentIds.length} of 20 child(ren) selected. Selected children remain selected when you change the search.</p>
+              <button className="primary-btn" disabled={busy || parentForm.fullName.trim().length < 2 || (parentLoginMethod === 'phone' ? !parentForm.phone.trim() || !isStrongParentPin(parentForm.pin) : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(parentForm.email.trim())) || !parentForm.studentIds.length}>
                 {busy ? 'Creating parent account…' : 'Create Parent Account'}
               </button>
             </form>
