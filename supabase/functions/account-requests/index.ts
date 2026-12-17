@@ -419,6 +419,10 @@ Deno.serve(async (req) => {
           return reply({ error: "Staff-history protection is not installed yet. Apply migration 202612170013_preserve_staff_history_on_account_deletion.sql in the production Supabase SQL Editor before deleting staff accounts. No account was deleted." }, 409);
         }
       }
+      const { error: auditTableCheckError } = await admin.from("school_account_deletion_audit").select("id").limit(1);
+      if (auditTableCheckError) {
+        return reply({ error: "Account deletion history is not installed yet. Run migration 202612170014_account_deletion_history.sql in the production Supabase SQL Editor before deleting accounts. No account was deleted." }, 409);
+      }
       const { error: deleteError } = await admin.auth.admin.deleteUser(targetId);
       if (deleteError) {
         console.error("Permanent account deletion failed:", deleteError);
