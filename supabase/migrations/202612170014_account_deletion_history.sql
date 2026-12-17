@@ -14,3 +14,4 @@ create index if not exists school_account_deletion_audit_deleted_at_idx
   on public.school_account_deletion_audit (deleted_at desc);
 alter table public.school_account_deletion_audit enable row level security;
 revoke all on public.school_account_deletion_audit from anon, authenticated;
+grant all on public.school_account_deletion_audit to service_role;
