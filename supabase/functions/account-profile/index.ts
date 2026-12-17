@@ -63,7 +63,7 @@ Deno.serve(async (req) => {
 
     const nextPhone = requestedPhone ? normalizedPhone : String(profile.phone || "");
     const nextEmail = requestedEmail || (phoneLogin ? String(authUser.user_metadata?.contact_email || "") : String(authUser.email || profile.email || ""));
-    const authUpdates: Record<string, unknown> = {
+    const authUpdates: any = {
       user_metadata: {
         ...(authUser.user_metadata || {}),
         full_name: fullName,
@@ -77,7 +77,9 @@ Deno.serve(async (req) => {
       authUpdates.email_confirm = true;
     }
 
-    const nextProfileEmail = phoneLogin ? (requestedEmail || profile.email) : (requestedEmail || profile.email || authUser.email);
+    const nextProfileEmail = phoneLogin
+      ? (requestedEmail || (requestedPhone ? phoneLoginEmail(normalizedPhone) : profile.email))
+      : (requestedEmail || profile.email || authUser.email);
     const { error: profileUpdateError } = await admin.from("profiles").update({
       full_name: fullName,
       email: nextProfileEmail,
