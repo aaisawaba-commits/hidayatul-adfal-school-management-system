@@ -46,6 +46,7 @@ import SchoolFees from './SchoolFees';
 import ParentFeeLedger from './ParentFeeLedger';
 import { AccountApprovals, ParentLinkManager, PublicAccountSignup } from './AccountAccess';
 import StaffActivityAudit from './StaffActivityAudit';
+import AccountDeletionHistory from './AccountDeletionHistory';
 import StaffAttendance from './StaffAttendance';
 import StaffPayroll from './StaffPayroll';
 import SchoolWideFinancialDashboard from './SchoolWideFinancialDashboard';
@@ -165,6 +166,7 @@ const nav = [
   { id: 'results', label: 'Results & scores', icon: ChartNoAxesCombined },
   { id: 'team', label: 'Staff & teachers', icon: ShieldCheck },
   { id: 'activity-audit', label: 'Staff Activity Audit', icon: Activity },
+  { id: 'account-deletion-history', label: 'Account Deletion History', icon: Trash2 },
   { id: 'staff-attendance', label: 'Staff Attendance', icon: CalendarCheck },
   { id: 'payroll', label: 'Staff Payroll', icon: Wallet },
   { id: 'school-finance-dashboard', label: 'School Financial Dashboard', icon: ChartNoAxesCombined },
@@ -2434,6 +2436,7 @@ if (passwordRecovery) {
               (n.id !== 'account-requests' || isManagementRole(role)) &&
               (n.id !== 'team' || isManagementRole(role)) &&
               (n.id !== 'activity-audit' || role === 'owner') &&
+              (n.id !== 'account-deletion-history' || ['owner', 'principal', 'headmaster'].includes(role || '')) &&
               (n.id !== 'payroll' || role === 'owner') &&
               (n.id !== 'school-finance-dashboard' || role === 'owner') &&
               (n.id !== 'school-profit-loss' || role === 'owner') &&
@@ -2684,6 +2687,7 @@ if (passwordRecovery) {
           <StudentFeePaymentHistory classOptions={classList.length ? classList : classes} role={role || ''} />
         )}
         {tab === 'activity-audit' && role === 'owner' && <StaffActivityAudit />}
+        {tab === 'account-deletion-history' && ['owner', 'principal', 'headmaster'].includes(role || '') && <AccountDeletionHistory />}
         {tab === 'payroll' && role === 'owner' && <StaffPayroll />}
         {tab === 'school-finance-dashboard' && role === 'owner' && <SchoolWideFinancialDashboard />}
         {tab === 'school-profit-loss' && role === 'owner' && <SchoolProfitLossReport />}
