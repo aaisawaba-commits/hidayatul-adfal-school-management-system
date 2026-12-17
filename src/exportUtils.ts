@@ -23,7 +23,7 @@ export function downloadBlobFile(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-export function exportRowsCsv(title: string, filename: string, rows: any[], columns: ExportColumn[]) {
+export function exportRowsCsv(_title: string, filename: string, rows: any[], columns: ExportColumn[]) {
   if (!rows.length) throw new Error('There are no records to export.');
   const csv = '\\uFEFF' + [columns.map(column => cell(column.label)).join(','), ...rows.map(row => columns.map(column => cell(column.value(row))).join(','))].join('\\r\\n');
   downloadBlobFile(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), filename + '-' + new Date().toISOString().slice(0, 10) + '.csv');
