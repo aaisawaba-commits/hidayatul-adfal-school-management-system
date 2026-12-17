@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, supabase, syncOfflineWrites } from './supabase';
-import { exportRowsCsv, printRowsPdf, type ExportColumn } from './exportUtils';
+import { downloadBlobFile, exportRowsCsv, printRowsPdf, type ExportColumn } from './exportUtils';
 import { clearUserOfflineCache, countOfflineWrites, getOfflineCacheSummary, listOfflineWrites, requestPersistentOfflineStorage, restoreOfflineWrites, type OfflineWrite } from './offlineStore';
 import { getLatestLocalBackup, listLocalBackups, saveLocalBackup } from './backupStore';
 import { downloadCloudBackup, listCloudBackups, saveCloudBackup } from './cloudBackup';
@@ -660,14 +660,7 @@ function App() {
         pendingWrites: writes,
       };
       const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'hidayatul-adfal-offline-backup-' + new Date().toISOString().slice(0, 10) + '.json';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      downloadBlobFile(blob, 'hidayatul-adfal-offline-backup-' + new Date().toISOString().slice(0, 10) + '.json');
       flash('The pending offline data backup has been downloaded. Save it in a secure location.');
     } catch (err) { fail(err); }
   };
@@ -759,14 +752,7 @@ function App() {
         setAutoBackupStatus('Your latest backup is saved on this device.');
       }
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'hidayatul-adfal-backup-' + new Date().toISOString().slice(0, 10) + '.json';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      downloadBlobFile(blob, 'hidayatul-adfal-backup-' + new Date().toISOString().slice(0, 10) + '.json');
       setBackupReport({ title: 'Backup prepared successfully', message: 'Your version ' + data.version + ' backup has been downloaded. It includes a staff directory reference (' + (data.staffDirectory?.length || 0) + ' staff record(s)); login accounts and passwords are not included. Store the file securely.', tables: Object.entries(data.tables || {}).map(([name, rows]:any) => ({ name, count: rows.length })) });
       flash('School backup downloaded successfully.');
     } catch (err) { fail(err); } finally { setBackupBusy(false); }
@@ -851,14 +837,7 @@ function App() {
         params: { session: archiveSession, fromDate: archiveFromDate, toDate: archiveToDate },
       });
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'hidayatul-adfal-session-archive-' + archiveSession.replace('/', '-') + '.json';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      downloadBlobFile(blob, 'hidayatul-adfal-session-archive-' + archiveSession.replace('/', '-') + '.json');
       setBackupReport({
         title: 'Academic session archive prepared',
         message: 'A separate archive file for ' + archiveSession + ' has been downloaded. No school records were closed, moved, or deleted.',
@@ -2520,6 +2499,18 @@ if (passwordRecovery) {
             </div>
           </div>
           <div className="topbar-right">
+            <button
+              type="button"
+              className="sync-now-button refresh-app-button"
+              onClick={() => {
+                if (window.confirm('Refresh the school app now? Any information not yet saved may be lost.')) {
+                  window.location.reload();
+                }
+              }}
+              title="Refresh the school app"
+            >
+              <RotateCcw size={15} /> Refresh
+            </button>
             <button type="button" className="sync-now-button" onClick={restoreOfflineSafetyBackup} title="Restore data from backup">
               <Upload size={15} /> Restore
             </button>
