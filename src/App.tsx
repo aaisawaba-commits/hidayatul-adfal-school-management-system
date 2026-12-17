@@ -2446,6 +2446,11 @@ if (passwordRecovery) {
                 <LayoutDashboard size={19} /><span>Dashboard</span>
               </button>
             )}
+            {(isManagementRole(role) || examOfficerRoles.includes(role || '') || admissionOfficerRoles.includes(role || '') || role === 'teacher') && (
+              <button className={tab === 'students' ? 'active' : ''} onClick={() => setTab('students')}>
+                <Users size={19} /><span>Students</span>
+              </button>
+            )}
             {(isManagementRole(role) || role === 'teacher') && (
               <button className={tab === 'results' ? 'active' : ''} onClick={() => setTab('results')}>
                 <ChartNoAxesCombined size={19} /><span>Results</span>
