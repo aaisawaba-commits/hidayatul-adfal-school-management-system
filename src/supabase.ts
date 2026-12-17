@@ -27,6 +27,31 @@ const getCurrentUser = async () => {
   return data.user;
 };
 
+const validateResultMarks = (body: AnyRow): void => {
+  const ca1 = Number(body.ca1), ca2 = Number(body.ca2), exam = Number(body.exam);
+  if (![ca1, ca2, exam].every(Number.isFinite) || ca1 < 0 || ca1 > 20 || ca2 < 0 || ca2 > 20 || exam < 0 || exam > 60) {
+    throw new Error('Enter valid marks: CA1 and CA2 must be 0–20, Exam must be 0–60.');
+  }
+};
+
+const validateAttendancePayload = (body: AnyRow): void => {
+  const date = String(body.date || '');
+  const className = String(body.className || '').trim();
+  const entries = body.entries;
+  const validDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(date) &&
+    (() => { const [y, m, d] = date.split('-').map(Number); const parsed = new Date(Date.UTC(y, m - 1, d)); return parsed.getUTCFullYear() === y && parsed.getUTCMonth() === m - 1 && parsed.getUTCDate() === d; })();
+  if (!validDate || !className) throw new Error('Choose a valid attendance date and class.');
+  if (!Array.isArray(entries) || entries.length === 0) throw new Error('Attendance cannot be saved without student records.');
+  const seen = new Set<string>();
+  for (const entry of entries) {
+    const studentId = String(entry?.studentId || '').trim();
+    const status = String(entry?.status || '');
+    if (!studentId || seen.has(studentId)) throw new Error('Attendance contains a missing or duplicate student. Review the sheet before saving.');
+    if (!['Present', 'Absent', 'Late'].includes(status)) throw new Error('Mark every student as Present, Absent or Late before saving attendance.');
+    seen.add(studentId);
+  }
+};
+
 const normalizeStudentId = (value: any): string => {
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     return String(value.id || '');
@@ -928,6 +953,7 @@ if (path === '/api/team/invite') {
     }
 
     if (path === '/api/attendance') {
+      validateAttendancePayload(body);
       const user = await getCurrentUser();
       const { data, error } = await supabase
         .from('school_attendance')
@@ -1230,6 +1256,7 @@ export const api = {
   },
 
   async post(path: string, body: AnyRow = {}): Promise<ApiResponse> {
+    if (path === '/api/results') validateResultMarks(body);
     if (path === '/api/students') {
       const localId = String(body.localId || ('offline-student-' + crypto.randomUUID()));
       body = { ...body, localId };
@@ -1323,6 +1350,8 @@ export const api = {
   },
 
   async put(path: string, body: AnyRow = {}): Promise<ApiResponse> {
+    if (path === '/api/attendance') validateAttendancePayload(body);
+    if (/^\/api\/results\/[^/]+$/.test(path)) validateResultMarks(body);
     const studentPathMatch = path.match(/^\/api\/students\/([^/]+)$/);
     if (studentPathMatch && typeof navigator !== 'undefined' && !navigator.onLine) {
       const userId = await currentOfflineUserId();
