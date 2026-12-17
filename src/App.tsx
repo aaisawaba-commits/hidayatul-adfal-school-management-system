@@ -551,16 +551,25 @@ function App() {
     const createDailyBackup = async () => {
       if (!navigator.onLine || running || !active) return;
       running = true;
+      const today = new Date().toLocaleDateString();
+      let localIsCurrent = false;
+      let cloudIsCurrent = false;
+      let localReady = true;
+      let cloudReady = true;
       try {
-        const today = new Date().toLocaleDateString();
-        const latestLocal = await getLatestLocalBackup(user.userId);
-        const localIsCurrent = Boolean(
-          latestLocal &&
-          new Date(latestLocal.createdAt).toLocaleDateString() === today &&
-          Number(latestLocal.payload?.version) >= 4
-        );
-        let cloudIsCurrent = false;
-        let cloudReady = true;
+        try {
+          const latestLocal = await getLatestLocalBackup(user.userId);
+          localIsCurrent = Boolean(
+            latestLocal &&
+            new Date(latestLocal.createdAt).toLocaleDateString() === today &&
+            Number(latestLocal.payload?.version) >= 4
+          );
+        } catch (localError) {
+          localReady = false;
+          console.warn('Local backup storage is unavailable; cloud backup will still be attempted:', localError);
+          if (active) setAutoBackupStatus('Device backup is unavailable. Private cloud backup will still be attempted.');
+        }
+
         try {
           const cloudBackups = await listCloudBackups(user.userId);
           const todayCloudBackup = cloudBackups.find(item => new Date(item.createdAt).toLocaleDateString() === today);
@@ -570,35 +579,57 @@ function App() {
           }
         } catch (cloudError) {
           cloudReady = false;
+          console.warn('Cloud backup is unavailable; local backup will still be attempted:', cloudError);
           if (active) setCloudBackupStatus(cloudError instanceof Error ? cloudError.message : 'Cloud backup is not configured yet.');
         }
+
         if (localIsCurrent && active) setAutoBackupStatus('Today’s automatic backup is saved on this device.');
         if (cloudIsCurrent && active) setCloudBackupStatus('Today’s automatic cloud backup is saved privately in Supabase.');
-        if (localIsCurrent && (cloudIsCurrent || !cloudReady)) {
+        if ((localIsCurrent || !localReady) && (cloudIsCurrent || !cloudReady)) {
           await refreshHistory();
           if (cloudReady) await refreshCloudHistory();
           return;
         }
-        if (active && !localIsCurrent) setAutoBackupStatus('Creating today’s secure local backup…');
+
+        if (active && localReady && !localIsCurrent) setAutoBackupStatus('Creating today’s secure local backup…');
         if (active && cloudReady && !cloudIsCurrent) setCloudBackupStatus('Preparing today’s private cloud backup…');
-        const { data } = await api.get('/api/backup/export');
-        if (!localIsCurrent) {
-          await saveLocalBackup(user.userId, data);
-          if (active) setAutoBackupStatus('Today’s automatic backup was saved on this device.');
+
+        let backupData: any = null;
+        try {
+          const response = await api.get('/api/backup/export');
+          backupData = response.data;
+        } catch (exportError) {
+          const message = exportError instanceof Error ? exportError.message : 'Please try again.';
+          if (active && localReady && !localIsCurrent) setAutoBackupStatus('Device backup is waiting: ' + message);
+          if (active && cloudReady && !cloudIsCurrent) setCloudBackupStatus('Cloud backup is waiting: ' + message);
+          return;
         }
+
+        if (localReady && !localIsCurrent) {
+          try {
+            await saveLocalBackup(user.userId, backupData);
+            if (active) setAutoBackupStatus('Today’s automatic backup was saved on this device.');
+          } catch (localError) {
+            console.warn('Local backup failed; cloud backup will still be attempted:', localError);
+            if (active) setAutoBackupStatus('Device backup failed. Check device storage; private cloud backup is being attempted separately.');
+          }
+        }
+
         if (cloudReady && !cloudIsCurrent) {
-          await saveCloudBackup(user.userId, data);
-          if (active) setCloudBackupStatus('Today’s automatic cloud backup was saved privately in Supabase.');
+          try {
+            await saveCloudBackup(user.userId, backupData);
+            if (active) setCloudBackupStatus('Today’s automatic cloud backup is saved privately in Supabase.');
+          } catch (cloudError) {
+            console.warn('Cloud backup failed; the local backup remains available where saved:', cloudError);
+            if (active) setCloudBackupStatus('Cloud backup is waiting: ' + (cloudError instanceof Error ? cloudError.message : 'Please try again.'));
+          }
         }
+
         await refreshHistory();
         if (cloudReady) await refreshCloudHistory();
       } catch (error) {
-        console.warn('Automatic backup could not be created:', error);
-        if (active) {
-          const message = error instanceof Error ? error.message : 'Please try again.';
-          setCloudBackupStatus('Cloud backup is waiting: ' + message);
-          setAutoBackupStatus('Automatic backup is waiting. Open the app online again to retry.');
-        }
+        console.warn('Automatic backup check could not be completed:', error);
+        if (active) setAutoBackupStatus('Automatic backup check is waiting. Open the app online again to retry.');
       } finally {
         running = false;
       }
@@ -612,7 +643,6 @@ function App() {
       window.removeEventListener('online', createDailyBackup);
     };
   }, [user?.userId, role]);
-
   const flash = (message: string) => {
     setNotice(message);
     window.setTimeout(() => setNotice(''), 3200);
