@@ -447,7 +447,7 @@ function App() {
       role: string;
     }[]
   >([]);
-  const [parentForm, setParentForm] = useState({ fullName: '', phone: '', pin: '', studentIds: [] as string[] });
+  const [parentForm, setParentForm] = useState({ fullName: '', email: '', phone: '', pin: '', studentIds: [] as string[] });
   const [parentLoginMethod, setParentLoginMethod] = useState<'phone' | 'email'>('phone');
   const [parentStudentSearch, setParentStudentSearch] = useState('');
   const [parentDashboard, setParentDashboard] = useState<any[]>([]);
