@@ -794,11 +794,11 @@ function App() {
       setRestorePreview(null);
       setBackupReport({
         title: 'Restore finished',
-        message: 'Added ' + data.inserted + ' record(s); skipped ' + data.skipped + ' record(s) were deleted. Existing records were not overwritten or deleted.',
+        message: 'Added ' + data.inserted + ' record(s); skipped ' + data.skipped + ' existing record(s). Existing records were not overwritten or deleted.',
         tables: (data.tables || []).map((item: any) => ({ name: item.name, count: item.count, skipped: item.skipped })),
       });
       await loadCore(role);
-      flash('Backup restore finished. Added ' + data.inserted + ' record(s) were deleted.');
+      flash('Backup restore finished. ' + data.inserted + ' record(s) were added. Existing records were not overwritten or deleted.');
     } catch (error) {
       fail(error);
     } finally {
