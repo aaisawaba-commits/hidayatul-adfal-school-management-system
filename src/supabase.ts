@@ -549,6 +549,7 @@ const onlineApi = {
         .select('email_enabled')
         .single();
       const setting = unwrap(data, error);
+      if (!setting) throw new Error('Parent email settings were not found.');
       return { data: { emailEnabled: setting.email_enabled === true } };
     }
     if (path === '/api/parent/notification/test') {
@@ -839,6 +840,7 @@ if (path === '/api/team/invite') {
         .eq('id', studentId)
         .single();
       const student = unwrap(studentData, studentError);
+      if (!student) throw new Error('Student not found.');
       let token = '';
       let saved = false;
       for (let attempt = 0; attempt < 5 && !saved; attempt++) {
@@ -1413,7 +1415,7 @@ export const api = {
       if (!userId) throw new Error('Sign in while connected to the internet before editing marks offline.');
       const resultId = decodeURIComponent(resultPathMatch[1]);
       const cached = await readOfflineCache<ApiResponse>(offlineCacheKey(userId, '/api/results'));
-      if (!cached?.data?.items) throw new Error('Open the results list while online before editing marks offline.');
+      if (!cached || !cached.data?.items) throw new Error('Open the results list while online before editing marks offline.');
       const existing = cached.data.items.find((item: AnyRow) => String(item.id) === resultId);
       const ca1 = Number(body.ca1), ca2 = Number(body.ca2), exam = Number(body.exam);
       if (![ca1, ca2, exam].every(Number.isFinite) || ca1 < 0 || ca1 > 20 || ca2 < 0 || ca2 > 20 || exam < 0 || exam > 60) {
