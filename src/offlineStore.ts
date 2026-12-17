@@ -182,12 +182,15 @@ export const restoreOfflineWrites = async (userId: string, value: unknown): Prom
     if (!item || typeof item !== 'object') return false;
     const write = item as Partial<OfflineWrite>;
     return typeof write.id === 'string' && Boolean(write.id) &&
+      typeof write.userId === 'string' && write.userId === userId &&
       (write.method === 'POST' || write.method === 'PUT') &&
       typeof write.path === 'string' && /^\/api\/(students|attendance|results)(\/[A-Za-z0-9_-]+)?$/.test(write.path) &&
       Boolean(write.body) && typeof write.body === 'object' && !Array.isArray(write.body) &&
       Number.isFinite(write.createdAt);
   });
-  if (valid.length !== value.length) throw new Error('Some backup records are invalid. Nothing was imported.');
+  if (valid.length !== value.length) {
+    throw new Error('This backup contains invalid records or belongs to a different account. Nothing was imported.');
+  }
   const db = await openDb();
   return await new Promise<number>((resolve, reject) => {
     const tx = db.transaction(QUEUE_STORE, 'readwrite');
