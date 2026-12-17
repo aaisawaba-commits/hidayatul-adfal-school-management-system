@@ -57,6 +57,24 @@ const withStore = async <T,>(storeName: string, mode: IDBTransactionMode, run: (
   });
 };
 
+export type OfflineStorageEstimate = { usage: number | null; quota: number | null; percentUsed: number | null };
+
+export const getOfflineStorageEstimate = async (): Promise<OfflineStorageEstimate | null> => {
+  if (typeof navigator === 'undefined' || !navigator.storage?.estimate) return null;
+  try {
+    const estimate = await navigator.storage.estimate();
+    const usage = typeof estimate.usage === 'number' ? estimate.usage : null;
+    const quota = typeof estimate.quota === 'number' ? estimate.quota : null;
+    return {
+      usage,
+      quota,
+      percentUsed: usage !== null && quota !== null && quota > 0 ? Math.min(100, Math.round((usage / quota) * 100)) : null,
+    };
+  } catch {
+    return null;
+  }
+};
+
 export type OfflineCacheSummary = { count: number; latestSavedAt: number | null };
 
 export const getOfflineCacheSummary = async (userId: string): Promise<OfflineCacheSummary> => {
