@@ -16,9 +16,9 @@ const sectionForClass = (value: string) => {
   return "";
 };
 const sectionForRole = (role: string) =>
-  role === "admission_officer_primary" ? "primary" :
-  role === "admission_officer_junior" ? "junior" :
-  role === "admission_officer_senior" ? "senior" : "";
+  role === "admission_officer_primary" || role === "headmaster_primary" ? "primary" :
+  role === "admission_officer_junior" || role === "principal_junior" ? "junior" :
+  role === "admission_officer_senior" || role === "principal_senior" ? "senior" : "";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -48,7 +48,8 @@ Deno.serve(async (req) => {
       const actorRole = String(actor.role || "");
       const globalAccess = ["owner", "principal", "headmaster"].includes(actorRole);
       const actorSection = sectionForRole(actorRole);
-      if (!globalAccess && !actorSection) return reply({ error: "Only the School Owner or an Admission Officer can create parent accounts." }, 403);
+      const canCreateParents = globalAccess || ["principal_junior", "principal_senior", "headmaster_primary"].includes(actorRole) || actorRole.startsWith("admission_officer_");
+      if (!canCreateParents) return reply({ error: "You do not have permission to create Parent Portal accounts." }, 403);
 
       const email = clean(body.email, 200).toLowerCase();
       const fullName = clean(body.fullName, 120);
