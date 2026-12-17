@@ -1067,30 +1067,39 @@ const runOfflineSyncQueue = async (isLockValid: () => boolean = () => true): Pro
         if (write.path === '/api/students') {
           const userIdForCache = write.userId;
           const cacheKey = offlineCacheKey(userIdForCache, '/api/students');
-          const cached = await readOfflineCache<ApiResponse>(cacheKey);
           const localId = String(write.body.localId || '');
-          if (cached?.data?.items) {
-            await writeOfflineCache({
-              key: cacheKey, userId: userIdForCache,
-              value: { data: { ...cached.data, items: cached.data.items.filter((item: AnyRow) => item.id !== localId) } },
-              savedAt: Date.now(),
-            });
+          try {
+            const cached = await readOfflineCache<ApiResponse>(cacheKey);
+            if (cached?.data?.items) {
+              await writeOfflineCache({
+                key: cacheKey, userId: userIdForCache,
+                value: { data: { ...cached.data, items: cached.data.items.filter((item: AnyRow) => item.id !== localId) } },
+                savedAt: Date.now(),
+              });
+            }
+          } catch (cacheError) {
+            // The server has accepted the student; cache maintenance must not replay registration.
+            console.warn('Student synced, but its offline cache could not be refreshed:', cacheError);
           }
           window.dispatchEvent(new CustomEvent('school-student-synced', { detail: { localId, student: synced.data?.student } }));
         }
         if (write.path === '/api/results' && synced.data?.result) {
           const cacheKey = offlineCacheKey(write.userId, '/api/results');
-          const cached = await readOfflineCache<ApiResponse>(cacheKey);
-          if (cached?.data?.items) {
-            const result = synced.data.result;
-            const exists = cached.data.items.some((item: AnyRow) => item.id === result.id);
-            await writeOfflineCache({
-              key: cacheKey, userId: write.userId,
-              value: { data: { ...cached.data, items: exists
-                ? cached.data.items.map((item: AnyRow) => item.id === result.id ? result : item)
-                : [result, ...cached.data.items] } },
-              savedAt: Date.now(),
-            });
+          try {
+            const cached = await readOfflineCache<ApiResponse>(cacheKey);
+            if (cached?.data?.items) {
+              const result = synced.data.result;
+              const exists = cached.data.items.some((item: AnyRow) => item.id === result.id);
+              await writeOfflineCache({
+                key: cacheKey, userId: write.userId,
+                value: { data: { ...cached.data, items: exists
+                  ? cached.data.items.map((item: AnyRow) => item.id === result.id ? result : item)
+                  : [result, ...cached.data.items] } },
+                savedAt: Date.now(),
+              });
+            }
+          } catch (cacheError) {
+            console.warn('Results synced, but the offline cache could not be refreshed:', cacheError);
           }
           window.dispatchEvent(new CustomEvent('school-result-synced', { detail: { result: synced.data.result } }));
         }
@@ -1098,25 +1107,33 @@ const runOfflineSyncQueue = async (isLockValid: () => boolean = () => true): Pro
         const synced = await onlineApi.put(write.path, write.body);
         if (write.path.startsWith('/api/students/')) {
           const cacheKey = offlineCacheKey(write.userId, '/api/students');
-          const cached = await readOfflineCache<ApiResponse>(cacheKey);
-          if (cached?.data?.items && synced.data?.student) {
-            await writeOfflineCache({
-              key: cacheKey, userId: write.userId,
-              value: { data: { ...cached.data, items: cached.data.items.map((item: AnyRow) => item.id === synced.data.student.id ? synced.data.student : item) } },
-              savedAt: Date.now(),
-            });
+          try {
+            const cached = await readOfflineCache<ApiResponse>(cacheKey);
+            if (cached?.data?.items && synced.data?.student) {
+              await writeOfflineCache({
+                key: cacheKey, userId: write.userId,
+                value: { data: { ...cached.data, items: cached.data.items.map((item: AnyRow) => item.id === synced.data.student.id ? synced.data.student : item) } },
+                savedAt: Date.now(),
+              });
+            }
+          } catch (cacheError) {
+            console.warn('Student edit synced, but the offline cache could not be refreshed:', cacheError);
           }
           window.dispatchEvent(new CustomEvent('school-student-synced', { detail: { localId: String(write.body._offlineLocalId || ''), student: synced.data?.student } }));
         }
         if (write.path.startsWith('/api/results/') && synced.data?.result) {
           const cacheKey = offlineCacheKey(write.userId, '/api/results');
-          const cached = await readOfflineCache<ApiResponse>(cacheKey);
-          if (cached?.data?.items) {
-            await writeOfflineCache({
-              key: cacheKey, userId: write.userId,
-              value: { data: { ...cached.data, items: cached.data.items.map((item: AnyRow) => item.id === synced.data.result.id ? synced.data.result : item) } },
-              savedAt: Date.now(),
-            });
+          try {
+            const cached = await readOfflineCache<ApiResponse>(cacheKey);
+            if (cached?.data?.items) {
+              await writeOfflineCache({
+                key: cacheKey, userId: write.userId,
+                value: { data: { ...cached.data, items: cached.data.items.map((item: AnyRow) => item.id === synced.data.result.id ? synced.data.result : item) } },
+                savedAt: Date.now(),
+              });
+            }
+          } catch (cacheError) {
+            console.warn('Result edit synced, but the offline cache could not be refreshed:', cacheError);
           }
           window.dispatchEvent(new CustomEvent('school-result-synced', { detail: { result: synced.data.result } }));
         }
@@ -1175,12 +1192,17 @@ export const api = {
     try {
       const result = await onlineApi.get(path, config);
       if (cacheable && userId) {
-        await writeOfflineCache({
-          key: offlineCacheKey(userId, path, config),
-          userId,
-          value: result,
-          savedAt: Date.now(),
-        });
+        try {
+          await writeOfflineCache({
+            key: offlineCacheKey(userId, path, config),
+            userId,
+            value: result,
+            savedAt: Date.now(),
+          });
+        } catch (cacheError) {
+          // The live server response is still valid when local storage is full or unavailable.
+          console.warn('Could not refresh the offline cache; the online response will still be returned:', cacheError);
+        }
       }
       return result;
     } catch (error) {
