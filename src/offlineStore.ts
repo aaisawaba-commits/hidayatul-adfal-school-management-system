@@ -118,12 +118,13 @@ export const requestPersistentOfflineStorage = async (): Promise<boolean | null>
 
 // IndexedDB-backed cross-tab lock for browsers that do not support Web Locks.
 // Read/write transactions serialize lock acquisition across tabs on the same device.
-export const withOfflineSyncLock = async (run: () => Promise<void>): Promise<boolean> => {
+export const withOfflineSyncLock = async (run: (isLockValid: () => boolean) => Promise<void>): Promise<boolean> => {
   const owner = typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID()
     : String(Date.now()) + '-' + Math.random().toString(36).slice(2);
   const lockId = 'global-offline-sync';
-  const leaseMs = 120_000;
+  const leaseMs = 300_000;
+  let lockLost = false;
 
   const acquireOrRenew = async (allowExpired: boolean): Promise<boolean> => {
     const db = await openDb();
@@ -165,10 +166,15 @@ export const withOfflineSyncLock = async (run: () => Promise<void>): Promise<boo
 
   if (!await acquireOrRenew(true)) return false;
   const heartbeat = window.setInterval(() => {
-    void acquireOrRenew(false).catch(error => console.warn('Offline sync lock renewal failed:', error));
-  }, 30_000);
+    void acquireOrRenew(false).then(renewed => {
+      if (!renewed) lockLost = true;
+    }).catch(error => {
+      lockLost = true;
+      console.warn('Offline sync lock renewal failed; this tab will stop before processing another queued record:', error);
+    });
+  }, 20_000);
   try {
-    await run();
+    await run(() => !lockLost);
     return true;
   } finally {
     window.clearInterval(heartbeat);
