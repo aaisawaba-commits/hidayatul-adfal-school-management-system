@@ -399,6 +399,17 @@ Deno.serve(async (req) => {
       if (accountType === "staff" && (target.role === "parent" || globalRoles.includes(String(target.role || "")))) {
         return reply({ error: "This staff account is protected or belongs to a different account category." }, 403);
       }
+      if (accountType === "staff") {
+        const safetyChecks = await Promise.all([
+          admin.from("school_staff_payroll").select("staff_name_snapshot").limit(1),
+          admin.from("school_staff_expenses").select("staff_name_snapshot").limit(1),
+          admin.from("school_staff_attendance").select("staff_name_snapshot").limit(1),
+          admin.from("school_staff_leave").select("staff_name_snapshot").limit(1),
+        ]);
+        if (safetyChecks.some(check => check.error)) {
+          return reply({ error: "Staff-history protection is not installed yet. Apply migration 202612170013_preserve_staff_history_on_account_deletion.sql in the production Supabase SQL Editor before deleting staff accounts. No account was deleted." }, 409);
+        }
+      }
       const { error: deleteError } = await admin.auth.admin.deleteUser(targetId);
       if (deleteError) {
         console.error("Permanent account deletion failed:", deleteError);
