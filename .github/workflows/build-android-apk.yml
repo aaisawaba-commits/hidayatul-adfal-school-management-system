@@ -42,10 +42,10 @@ jobs:
       - name: Create Android project
         run: npx cap add android
 
-      - name: Generate Android app icons from the official school logo
+      - name: Generate Android app icons from the exact report-sheet logo
         run: |
           mkdir -p assets
-          cp public/resources/school-logo.svg assets/logo.svg
+          cp public/resources/school-logo.png assets/logo.png
           npx @capacitor/assets generate --android --iconBackgroundColor '#123b2b' --splashBackgroundColor '#f7f3df' --logoSplashScale 0.25
 
       - name: Sync Android project
