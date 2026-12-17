@@ -1048,8 +1048,28 @@ const offlineCachePaths = new Set([
 ]);
 
 const currentOfflineUserId = async (): Promise<string | null> => {
-  const { data } = await supabase.auth.getSession();
-  return data.session?.user?.id || null;
+  try {
+    const { data, error } = await supabase.auth.getSession();
+    if (!error && data.session?.user?.id) return data.session.user.id;
+  } catch (error) {
+    console.warn('Could not read the current session through Supabase; checking the saved local session.', error);
+  }
+
+  // A failed network request can interrupt session refresh. Use the locally
+  // persisted identity only to associate this device's offline queue. The
+  // server still verifies the real access token when queued writes are synced.
+  try {
+    const storageKey = 'sb-kpendnweidrocsnrgjyg-auth-token';
+    const rawSession = typeof localStorage !== 'undefined' ? localStorage.getItem(storageKey) : null;
+    if (!rawSession) return null;
+    const savedSession = JSON.parse(rawSession);
+    const userId = savedSession?.user?.id;
+    const accessToken = savedSession?.access_token;
+    if (typeof userId === 'string' && userId && typeof accessToken === 'string' && accessToken) return userId;
+  } catch (error) {
+    console.warn('Could not read the saved local school session.', error);
+  }
+  return null;
 };
 
 const offlineCacheKey = (userId: string, path: string, config?: { params?: Record<string, any> }) =>
