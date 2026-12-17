@@ -114,7 +114,13 @@ export function printReportElement(elementId: string, title: string) {
     if (cloneImages[index]) cloneImages[index].src = image.currentSrc || image.src;
   });
 
+  // Parent Portal wraps the report in a responsive child card that applies
+  // max-width: 100%. That screen constraint is copied inline above, so clear
+  // it for the standalone A4 print document or the report remains phone-width.
   clone.style.setProperty('width', '190mm', 'important');
+  clone.style.setProperty('max-width', 'none', 'important');
+  clone.style.setProperty('min-width', '0', 'important');
+  clone.style.setProperty('flex', 'none', 'important');
   clone.style.setProperty('min-height', '277mm', 'important');
   clone.style.setProperty('height', 'auto', 'important');
   clone.style.setProperty('margin', '0 auto', 'important');
@@ -123,7 +129,7 @@ export function printReportElement(elementId: string, title: string) {
   const html = '<!doctype html><html><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<title>' + escapeHtml(title) + '</title>' +
-    '<style>@page{size:A4 portrait;margin:5mm}html,body{margin:0!important;padding:0!important;background:#fff!important}body{font-family:Arial,sans-serif;color:#111}#print-report{width:190mm!important;min-height:277mm!important;margin:0 auto!important;box-sizing:border-box!important;break-inside:avoid!important;page-break-inside:avoid!important}img{max-width:100%}</style>' +
+    '<style>@page{size:A4 portrait;margin:5mm}html,body{margin:0!important;padding:0!important;background:#fff!important}body{font-family:Arial,sans-serif;color:#111}#print-report{width:190mm!important;max-width:none!important;min-width:0!important;min-height:277mm!important;margin:0 auto!important;box-sizing:border-box!important;break-inside:avoid!important;page-break-inside:avoid!important}img{max-width:100%}</style>' +
     '</head><body>' + clone.outerHTML + '</body></html>';
 
   void Printer.print({
