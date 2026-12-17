@@ -188,8 +188,24 @@ export const restoreOfflineWrites = async (userId: string, value: unknown): Prom
       Number.isFinite(write.createdAt);
   });
   if (valid.length !== value.length) throw new Error('Some backup records are invalid. Nothing was imported.');
-  for (const write of valid) {
-    await enqueueOfflineWrite({ ...write, userId });
-  }
-  return valid.length;
+  const db = await openDb();
+  return await new Promise<number>((resolve, reject) => {
+    const tx = db.transaction(QUEUE_STORE, 'readwrite');
+    const store = tx.objectStore(QUEUE_STORE);
+    let restored = 0;
+
+    for (const write of valid) {
+      const existing = store.get(write.id);
+      existing.onsuccess = () => {
+        // A backup must never replace a newer pending write already on this device.
+        if (existing.result) return;
+        const add = store.add({ ...write, userId });
+        add.onsuccess = () => { restored += 1; };
+      };
+    }
+
+    tx.oncomplete = () => { db.close(); resolve(restored); };
+    tx.onerror = () => { db.close(); reject(tx.error || new Error('Could not restore the offline backup.')); };
+    tx.onabort = () => { db.close(); reject(tx.error || new Error('Offline backup restore was aborted.')); };
+  });
 };
