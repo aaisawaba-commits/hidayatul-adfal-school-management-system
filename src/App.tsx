@@ -2434,6 +2434,34 @@ if (passwordRecovery) {
           aria-label="Close menu"
         />
       )}
+      <nav className="mobile-bottom-nav" aria-label="Primary navigation">
+        {role === 'parent' ? (
+          <button className={tab === 'parent-portal-home' ? 'active' : ''} onClick={() => setTab('parent-portal-home')}>
+            <Users size={19} /><span>My Children</span>
+          </button>
+        ) : (
+          <>
+            {!accountantRoles.includes(role || '') && (
+              <button className={tab === 'overview' ? 'active' : ''} onClick={() => setTab('overview')}>
+                <LayoutDashboard size={19} /><span>Dashboard</span>
+              </button>
+            )}
+            {(isManagementRole(role) || role === 'teacher') && (
+              <button className={tab === 'results' ? 'active' : ''} onClick={() => setTab('results')}>
+                <ChartNoAxesCombined size={19} /><span>Results</span>
+              </button>
+            )}
+            {(isManagementRole(role) || (role === 'teacher' && assignments.some(a => a.kind === 'class'))) && (
+              <button className={tab === 'attendance' ? 'active' : ''} onClick={() => setTab('attendance')}>
+                <CalendarCheck size={19} /><span>Attendance</span>
+              </button>
+            )}
+          </>
+        )}
+        <button className={mobileNav ? 'active' : ''} onClick={() => setMobileNav(true)}>
+          <Menu size={19} /><span>More</span>
+        </button>
+      </nav>
       <main className="main-area">
         <header className="topbar">
           <div className="topbar-left">

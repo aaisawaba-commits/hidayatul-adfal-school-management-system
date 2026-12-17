@@ -3154,3 +3154,58 @@ input, select, textarea, button {
     max-width: 100%;
   }
 }
+
+
+/* Professional mobile bottom navigation for frequently used school modules. */
+.mobile-bottom-nav {
+  display: none;
+}
+@media (max-width: 780px) {
+  .mobile-bottom-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 25;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 3px;
+    min-height: 64px;
+    padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
+    border-top: 1px solid #e5e9e2;
+    background: rgba(255,255,255,.97);
+    box-shadow: 0 -8px 28px rgba(25,55,42,.09);
+    backdrop-filter: blur(14px);
+  }
+  .mobile-bottom-nav button {
+    min-width: 0;
+    min-height: 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 4px 2px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: #718078;
+    font: inherit;
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .mobile-bottom-nav button.active {
+    color: #174c3d;
+    background: #edf4ef;
+  }
+  .mobile-bottom-nav button.active svg {
+    stroke-width: 2.5;
+  }
+  .page-content {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+  .app-footer {
+    margin-bottom: 76px;
+  }
+}
