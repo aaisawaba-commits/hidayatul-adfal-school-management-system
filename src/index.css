@@ -3160,7 +3160,7 @@ input, select, textarea, button {
 .mobile-bottom-nav {
   display: none;
 }
-@media (max-width: 780px) {
+@media (max-width: 1100px) {
   .mobile-bottom-nav {
     position: fixed;
     inset: auto 0 0;
@@ -3207,5 +3207,33 @@ input, select, textarea, button {
   }
   .app-footer {
     margin-bottom: 76px;
+  }
+}
+
+
+/* Keep the mobile drawer and bottom navigation active on narrow tablets and phones using desktop-width browser layouts. */
+@media (max-width: 1100px) {
+  .sidebar {
+    transform: translateX(-100%);
+    transition: transform 0.25s;
+    width: 260px;
+  }
+  .sidebar.sidebar-open {
+    transform: translateX(0);
+  }
+  .nav-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: #0d211b80;
+    border: 0;
+    z-index: 9;
+  }
+  .main-area {
+    margin-left: 0;
+  }
+  .menu-btn {
+    display: grid;
+    place-items: center;
   }
 }
