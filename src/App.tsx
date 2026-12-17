@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, supabase, syncOfflineWrites } from './supabase';
 import { exportRowsCsv, printRowsPdf, type ExportColumn } from './exportUtils';
-import { clearUserOfflineCache, countOfflineWrites, getOfflineCacheSummary, listOfflineWrites, requestPersistentOfflineStorage, restoreOfflineWrites } from './offlineStore';
+import { clearUserOfflineCache, countOfflineWrites, getOfflineCacheSummary, listOfflineWrites, requestPersistentOfflineStorage, restoreOfflineWrites, type OfflineWrite } from './offlineStore';
 import { getLatestLocalBackup, listLocalBackups, saveLocalBackup } from './backupStore';
 import { downloadCloudBackup, listCloudBackups, saveCloudBackup } from './cloudBackup';
 import {
@@ -296,6 +296,8 @@ function App() {
   const [notice, setNotice] = useState('');
   const [pendingOfflineWrites, setPendingOfflineWrites] = useState(0);
   const [pendingOfflineBreakdown, setPendingOfflineBreakdown] = useState('');
+  const [offlineSyncIssues, setOfflineSyncIssues] = useState<OfflineWrite[]>([]);
+  const [showOfflineSyncDetails, setShowOfflineSyncDetails] = useState(false);
   const [offlineCacheSummary, setOfflineCacheSummary] = useState<{ count: number; latestSavedAt: number | null }>({ count: 0, latestSavedAt: null });
   const [offlineStoragePersistent, setOfflineStoragePersistent] = useState<boolean | null>(null);
   const [syncingOffline, setSyncingOffline] = useState(false);
@@ -319,6 +321,7 @@ function App() {
       }
       listOfflineWrites(user.userId).then(writes => {
         setPendingOfflineWrites(writes.length);
+        setOfflineSyncIssues(writes.filter(write => Boolean(write.lastSyncError)).sort((a, b) => (b.lastSyncAttemptAt || 0) - (a.lastSyncAttemptAt || 0)));
         const labels: Record<string, string> = {
           '/api/students': 'Students',
           '/api/results': 'Results',
@@ -2575,6 +2578,37 @@ if (passwordRecovery) {
             </div>
           </div>
         </header>
+        {pendingOfflineWrites > 0 && (
+          <section className="offline-sync-monitor" aria-label="Offline sync monitoring">
+            <div className="offline-sync-monitor-heading">
+              <div>
+                <strong>{offlineSyncIssues.length ? 'Sync needs attention' : 'Offline changes waiting'}</strong>
+                <span>{pendingOfflineWrites} record(s) remain on this device. They are kept safely until sync succeeds.</span>
+              </div>
+              <button type="button" className="offline-sync-details-toggle" onClick={() => setShowOfflineSyncDetails(value => !value)}>
+                {showOfflineSyncDetails ? 'Hide details' : 'View details'}
+              </button>
+            </div>
+            {showOfflineSyncDetails && (
+              <div className="offline-sync-monitor-details">
+                {offlineSyncIssues.length === 0 ? (
+                  <p>No recorded sync errors yet. Connect to the internet and select Sync Now.</p>
+                ) : offlineSyncIssues.map(write => (
+                  <article className="offline-sync-issue" key={write.id}>
+                    <div>
+                      <strong>{write.path === '/api/students' || write.path.startsWith('/api/students/') ? 'Student record' : write.path === '/api/results' || write.path.startsWith('/api/results/') ? 'Result record' : write.path === '/api/attendance' ? 'Attendance record' : 'School record'}</strong>
+                      <span>{write.syncAttempts || 0} attempt(s) · {write.lastSyncAttemptAt ? new Date(write.lastSyncAttemptAt).toLocaleString('en-GB') : 'Not attempted yet'}</span>
+                    </div>
+                    <p>{write.lastSyncError}</p>
+                  </article>
+                ))}
+                <button type="button" className="sync-now-button" onClick={syncNow} disabled={!isOnline || syncingOffline}>
+                  <RotateCcw size={14} className={syncingOffline ? 'sync-spinning' : ''} /> {syncingOffline ? 'Retrying...' : 'Retry Sync'}
+                </button>
+              </div>
+            )}
+          </section>
+        )}
         {errorText && (
           <div className="error-banner">
             <span>{errorText}</span>

@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { enqueueOfflineWrite, listOfflineWrites, readOfflineCache, removeOfflineWrite, withOfflineSyncLock, writeOfflineCache, type OfflineWrite } from './offlineStore';
+import { enqueueOfflineWrite, listOfflineWrites, readOfflineCache, removeOfflineWrite, updateOfflineWrite, withOfflineSyncLock, writeOfflineCache, type OfflineWrite } from './offlineStore';
 
 const SUPABASE_URL = 'https://kpendnweidrocsnrgjyg.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_KhLZTwN8RIqtxBvJaLjybw_57_12Ggb';
@@ -1053,6 +1053,7 @@ const runOfflineSyncQueue = async (isLockValid: () => boolean = () => true): Pro
   for (const write of writes.sort((a, b) => a.createdAt - b.createdAt)) {
     if (!navigator.onLine || !isLockValid()) break;
     try {
+      await updateOfflineWrite({ ...write, syncAttempts: (write.syncAttempts || 0) + 1, lastSyncAttemptAt: Date.now() });
       if (write.method === 'PUT' && (write.path.startsWith('/api/students/') || write.path.startsWith('/api/results/'))) await assertOfflineEditUnchanged(write);
       if (write.path === '/api/attendance') {
         const remoteSheet = await onlineApi.get('/api/attendance', {
@@ -1144,6 +1145,16 @@ const runOfflineSyncQueue = async (isLockValid: () => boolean = () => true): Pro
       console.warn('Offline school data is still waiting to sync:', error);
       window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
       const message = error instanceof Error ? error.message : 'An offline record could not be synced. It remains safely queued.';
+      try {
+        await updateOfflineWrite({
+          ...write,
+          syncAttempts: (write.syncAttempts || 0) + 1,
+          lastSyncAttemptAt: Date.now(),
+          lastSyncError: message.slice(0, 1000),
+        });
+      } catch (trackingError) {
+        console.warn('Could not save the offline sync error details; the original queued record remains:', trackingError);
+      }
       syncErrors.push(message);
       // A network interruption should pause the queue. A data conflict or a
       // record-specific validation/permission error should not block unrelated

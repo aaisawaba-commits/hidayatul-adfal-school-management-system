@@ -8,6 +8,9 @@ export type OfflineWrite = {
   createdAt: number;
   baseUpdatedAt?: string | null;
   baseSnapshot?: Record<string, unknown>;
+  syncAttempts?: number;
+  lastSyncAttemptAt?: number;
+  lastSyncError?: string;
 };
 
 const DB_NAME = 'hidayatul-adfal-offline';
@@ -81,6 +84,11 @@ export const listOfflineWrites = async (userId: string): Promise<OfflineWrite[]>
 
 export const removeOfflineWrite = async (id: string): Promise<void> => {
   await withStore(QUEUE_STORE, 'readwrite', store => store.delete(id));
+};
+
+export const updateOfflineWrite = async (write: OfflineWrite): Promise<void> => {
+  await withStore(QUEUE_STORE, 'readwrite', store => store.put(write));
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
 };
 
 export const countOfflineWrites = async (userId: string): Promise<number> => {
