@@ -179,14 +179,32 @@ export const withOfflineSyncLock = async (run: () => Promise<void>): Promise<boo
 export const restoreOfflineWrites = async (userId: string, value: unknown): Promise<number> => {
   if (!Array.isArray(value)) throw new Error('The backup file does not contain a valid list of records.');
   const valid = value.filter((item): item is OfflineWrite => {
-    if (!item || typeof item !== 'object') return false;
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
     const write = item as Partial<OfflineWrite>;
-    return typeof write.id === 'string' && Boolean(write.id) &&
-      typeof write.userId === 'string' && write.userId === userId &&
-      (write.method === 'POST' || write.method === 'PUT') &&
-      typeof write.path === 'string' && /^\/api\/(students|attendance|results)(\/[A-Za-z0-9_-]+)?$/.test(write.path) &&
-      Boolean(write.body) && typeof write.body === 'object' && !Array.isArray(write.body) &&
-      Number.isFinite(write.createdAt);
+    if (typeof write.id !== 'string' || !write.id || write.id.length > 512 ||
+        typeof write.userId !== 'string' || write.userId !== userId ||
+        typeof write.path !== 'string' || write.path.length > 256 ||
+        !write.body || typeof write.body !== 'object' || Array.isArray(write.body) ||
+        typeof write.createdAt !== 'number' || !Number.isFinite(write.createdAt) || write.createdAt < 0) {
+      return false;
+    }
+
+    // Only accept the exact API/method combinations produced by this app's
+    // offline queue. A hand-edited backup must not introduce other requests.
+    const allowedPost = write.method === 'POST' &&
+      (write.path === '/api/students' || write.path === '/api/results');
+    const allowedPut = write.method === 'PUT' && (
+      write.path === '/api/attendance' ||
+      /^\/api\/students\/[A-Za-z0-9_-]+$/.test(write.path) ||
+      /^\/api\/results\/[A-Za-z0-9_-]+$/.test(write.path)
+    );
+    if (!allowedPost && !allowedPut) return false;
+
+    if (write.baseUpdatedAt !== undefined &&
+        write.baseUpdatedAt !== null && typeof write.baseUpdatedAt !== 'string') return false;
+    if (write.baseSnapshot !== undefined &&
+        (!write.baseSnapshot || typeof write.baseSnapshot !== 'object' || Array.isArray(write.baseSnapshot))) return false;
+    return true;
   });
   if (valid.length !== value.length) {
     throw new Error('This backup contains invalid records or belongs to a different account. Nothing was imported.');
