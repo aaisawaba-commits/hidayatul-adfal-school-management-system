@@ -382,6 +382,39 @@ Deno.serve(async (req) => {
       return reply({ created: true, phone, linkedChildren: selected.length, message: "Parent Portal account created. The parent can sign in with this phone number and PIN." });
     }
 
+    if (action === "delete-account") {
+      if (!isGlobal) return reply({ error: "Only the Owner, Principal or Headmaster can permanently delete accounts." }, 403);
+      const targetId = clean(body.targetId, 80);
+      const accountType = clean(body.accountType, 20);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(targetId) ||
+          !["staff", "parent"].includes(accountType) || body.confirmation !== "DELETE") {
+        return reply({ error: "Account details or deletion confirmation are invalid." }, 400);
+      }
+      if (targetId === authData.user.id) return reply({ error: "You cannot delete your own signed-in account." }, 400);
+      const { data: target, error: targetError } = await admin.from("profiles")
+        .select("id,email,full_name,role,is_active").eq("id", targetId).maybeSingle();
+      if (targetError) throw targetError;
+      if (!target) return reply({ error: "The selected account was not found." }, 404);
+      if (accountType === "parent" && target.role !== "parent") return reply({ error: "This account is not a Parent Account." }, 400);
+      if (accountType === "staff" && (target.role === "parent" || globalRoles.includes(String(target.role || "")))) {
+        return reply({ error: "This staff account is protected or belongs to a different account category." }, 403);
+      }
+      const { error: deleteError } = await admin.auth.admin.deleteUser(targetId);
+      if (deleteError) {
+        console.error("Permanent account deletion failed:", deleteError);
+        return reply({ error: "The account could not be permanently deleted. No school records were intentionally removed. Check linked records and try again." }, 409);
+      }
+      const { error: auditError } = await admin.from("school_activity_audit_logs").insert({
+        actor_id: authData.user.id,
+        action: "account_permanently_deleted",
+        entity_type: accountType + "_account",
+        entity_id: targetId,
+        details: { full_name: target.full_name || null, email: target.email || null, role: target.role || null },
+      });
+      if (auditError) console.error("Account deletion audit could not be written:", auditError);
+      return reply({ deleted: true, accountType, message: "The account was permanently deleted from school sign-in." });
+    }
+
     if (action === "management-data") {
       if (!canManageLinks) return reply({ error: "You do not have permission to manage parent-child links." }, 403);
       const { data: parents, error: parentError } = await admin.from("profiles")
