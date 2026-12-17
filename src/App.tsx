@@ -4681,7 +4681,7 @@ if (passwordRecovery) {
                             .map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
                         </select>
                       ) : <span className="class-tag">{roleLabelFor(m.role)}</span>}
-                      {['owner', 'principal', 'headmaster'].includes(role || '') && m.role !== 'owner' && m.role !== 'parent' && m.userId !== user.userId && <button type="button" className="delete-btn" onClick={() => removeStaff(m)} title="Permanently delete staff account"><Trash2 size={15}/></button>}
+                      {['owner', 'principal', 'headmaster'].includes(role || '') && m.role !== 'owner' && m.role !== 'parent' && m.role !== 'inactive' && m.userId !== user.userId && <button type="button" className="delete-btn" onClick={() => removeStaff(m)} title="Permanently delete staff account"><Trash2 size={15}/></button>}
                     </div>
                   ))}
                   {team.length === 0 && (
