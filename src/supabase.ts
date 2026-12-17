@@ -236,7 +236,7 @@ const onlineApi = {
         data: {
           user: {
             userId: user.id,
-            email: user.email || profile?.email || '',
+            email: user.user_metadata?.contact_email || profile?.email || user.email || '',
             name: profile?.full_name || user.user_metadata?.full_name || user.email || '',
             phone: profile?.phone || '',
           },
