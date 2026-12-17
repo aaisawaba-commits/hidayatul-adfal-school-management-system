@@ -187,15 +187,19 @@ Deno.serve(async (req) => {
         }
       }
       const positionsByStudent = new Map<string, Record<string, number>>();
+      const classSizesByStudent = new Map<string, Record<string, number>>();
       for (const student of activeStudents) {
         const positions: Record<string, number> = {};
+        const classSizes: Record<string, number> = {};
         for (const [groupKey, group] of rankingGroups) {
           if (!group.some(item => item.studentId === student.id)) continue;
           const [, session, term] = groupKey.split("|");
           const position = rankings.get(groupKey + "|" + student.id);
           if (position) positions[session + "|" + term] = position;
+          classSizes[session + "|" + term] = group.length;
         }
         positionsByStudent.set(student.id, positions);
+        classSizesByStudent.set(student.id, classSizes);
       }
 
       const { data: attendanceRows, error: attendanceError } = await admin.from("school_attendance")
@@ -275,6 +279,7 @@ Deno.serve(async (req) => {
           className: student.class_name,
           gender: student.gender,
           positions: positionsByStudent.get(student.id) || {},
+          classSizes: classSizesByStudent.get(student.id) || {},
           results: (results || []).filter((row: any) => row.student_id === student.id),
           attendance,
           fees: feesByStudent.get(student.id) || [],
