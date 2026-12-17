@@ -8,6 +8,7 @@ on:
       - "supabase/functions/school-backups/**"
       - "supabase/functions/verify-report/**"
       - "supabase/functions/account-requests/**"
+      - "supabase/functions/account-profile/**"
       - "supabase/functions/parent-notifications/**"
       - "supabase/config.toml"
       - ".github/workflows/deploy-school-fees.yml"
@@ -44,4 +45,5 @@ jobs:
           supabase functions deploy school-backups --project-ref kpendnweidrocsnrgjyg --yes
           supabase functions deploy verify-report --project-ref kpendnweidrocsnrgjyg --yes
           supabase functions deploy account-requests --project-ref kpendnweidrocsnrgjyg --yes
+          supabase functions deploy account-profile --project-ref kpendnweidrocsnrgjyg --yes
           supabase functions deploy parent-notifications --project-ref kpendnweidrocsnrgjyg --yes
