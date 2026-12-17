@@ -91,22 +91,10 @@ export function printReportElement(elementId: string, title: string) {
     return;
   }
 
+  // Keep the report's original CSS instead of freezing computed screen styles.
+  // Copying computed styles locks every child (especially the table wrapper and
+  // table columns) to the phone viewport width, even when the outer sheet is A4.
   const clone = source.cloneNode(true) as HTMLElement;
-  const sourceNodes = [source, ...Array.from(source.querySelectorAll<HTMLElement>('*'))];
-  const cloneNodes = [clone, ...Array.from(clone.querySelectorAll<HTMLElement>('*'))];
-
-  sourceNodes.forEach((node, index) => {
-    const target = cloneNodes[index];
-    if (!target) return;
-    const computed = window.getComputedStyle(node);
-    Array.from(computed).forEach(property => {
-      target.style.setProperty(
-        property,
-        computed.getPropertyValue(property),
-        computed.getPropertyPriority(property),
-      );
-    });
-  });
 
   const sourceImages = Array.from(source.querySelectorAll<HTMLImageElement>('img'));
   const cloneImages = Array.from(clone.querySelectorAll<HTMLImageElement>('img'));
@@ -114,23 +102,40 @@ export function printReportElement(elementId: string, title: string) {
     if (cloneImages[index]) cloneImages[index].src = image.currentSrc || image.src;
   });
 
-  // Parent Portal wraps the report in a responsive child card that applies
-  // max-width: 100%. That screen constraint is copied inline above, so clear
-  // it for the standalone A4 print document or the report remains phone-width.
   clone.style.setProperty('width', '190mm', 'important');
   clone.style.setProperty('max-width', 'none', 'important');
   clone.style.setProperty('min-width', '0', 'important');
   clone.style.setProperty('flex', 'none', 'important');
-  clone.style.setProperty('min-height', '277mm', 'important');
   clone.style.setProperty('height', 'auto', 'important');
+  clone.style.setProperty('min-height', '277mm', 'important');
   clone.style.setProperty('margin', '0 auto', 'important');
   clone.style.setProperty('box-sizing', 'border-box', 'important');
 
+  // Load the app's real stylesheets in the standalone native print WebView.
+  // A base URL also makes relative images/fonts resolve correctly.
+  const stylesheetLinks = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][href]'))
+    .map(link => '<link rel="stylesheet" href="' + escapeHtml(link.href) + '">')
+    .join('');
+  const inlineStyles = Array.from(document.querySelectorAll<HTMLStyleElement>('style'))
+    .map(style => '<style>' + (style.textContent || '') + '</style>')
+    .join('');
+
   const html = '<!doctype html><html><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<base href="' + escapeHtml(document.baseURI) + '">' +
     '<title>' + escapeHtml(title) + '</title>' +
-    '<style>@page{size:A4 portrait;margin:5mm}html,body{margin:0!important;padding:0!important;background:#fff!important}body{font-family:Arial,sans-serif;color:#111}#print-report{width:190mm!important;max-width:none!important;min-width:0!important;min-height:277mm!important;margin:0 auto!important;box-sizing:border-box!important;break-inside:avoid!important;page-break-inside:avoid!important}img{max-width:100%}</style>' +
-    '</head><body>' + clone.outerHTML + '</body></html>';
+    stylesheetLinks + inlineStyles +
+    '<style>' +
+    '@page{size:A4 portrait;margin:5mm}' +
+    'html,body{width:100%!important;margin:0!important;padding:0!important;background:#fff!important}' +
+    'body{font-family:Arial,sans-serif;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+    '#print-report,.report-sheet{display:block!important;position:static!important;float:none!important;width:190mm!important;max-width:none!important;min-width:0!important;height:auto!important;min-height:277mm!important;margin:0 auto!important;padding:14px!important;box-sizing:border-box!important;overflow:visible!important;break-inside:avoid!important;page-break-inside:avoid!important}' +
+    '#print-report *,.report-sheet *{box-sizing:border-box}' +
+    '#print-report .table-wrap,.report-sheet .table-wrap{display:block!important;width:100%!important;max-width:none!important;min-width:0!important;overflow:visible!important}' +
+    '#print-report table,.report-sheet table{display:table!important;width:100%!important;max-width:none!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse!important;white-space:normal!important}' +
+    '#print-report th,#print-report td,.report-sheet th,.report-sheet td{overflow-wrap:anywhere!important;word-break:normal!important}' +
+    '#print-report img,.report-sheet img{max-width:100%;object-fit:contain}' +
+    '</style></head><body>' + clone.outerHTML + '</body></html>';
 
   void Printer.print({
     content: html,
