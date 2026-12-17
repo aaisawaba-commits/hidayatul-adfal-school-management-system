@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, supabase, syncOfflineWrites } from './supabase';
 import { downloadBlobFile, exportRowsCsv, printRowsPdf, type ExportColumn } from './exportUtils';
-import { clearUserOfflineCache, countOfflineWrites, getOfflineCacheSummary, listOfflineWrites, requestPersistentOfflineStorage, restoreOfflineWrites, type OfflineWrite } from './offlineStore';
+import { clearUserOfflineCache, countOfflineWrites, getOfflineCacheSummary, getOfflineStorageEstimate, listOfflineWrites, requestPersistentOfflineStorage, restoreOfflineWrites, type OfflineWrite } from './offlineStore';
 import { getLatestLocalBackup, listLocalBackups, saveLocalBackup } from './backupStore';
 import { downloadCloudBackup, listCloudBackups, saveCloudBackup } from './cloudBackup';
 import {
@@ -298,11 +298,17 @@ function App() {
   const [showOfflineSyncDetails, setShowOfflineSyncDetails] = useState(false);
   const [offlineCacheSummary, setOfflineCacheSummary] = useState<{ count: number; latestSavedAt: number | null }>({ count: 0, latestSavedAt: null });
   const [offlineStoragePersistent, setOfflineStoragePersistent] = useState<boolean | null>(null);
+  const [offlineStorageEstimate, setOfflineStorageEstimate] = useState<{ usage: number | null; quota: number | null; percentUsed: number | null } | null>(null);
   const [syncingOffline, setSyncingOffline] = useState(false);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [errorText, setErrorText] = useState('');
   useEffect(() => {
-    if (user?.userId) requestPersistentOfflineStorage().then(setOfflineStoragePersistent);
+    if (user?.userId) {
+      requestPersistentOfflineStorage().then(setOfflineStoragePersistent);
+      getOfflineStorageEstimate().then(setOfflineStorageEstimate);
+    } else {
+      setOfflineStorageEstimate(null);
+    }
     const updateConnection = () => setIsOnline(navigator.onLine);
     const updateCacheSummary = () => {
       if (!user?.userId) { setOfflineCacheSummary({ count: 0, latestSavedAt: null }); return; }
@@ -2549,6 +2555,8 @@ if (passwordRecovery) {
             {offlineCacheSummary.count > 0 && <div className="date-chip" title={'Offline data saved: ' + offlineCacheSummary.count + ' on this device' + (offlineCacheSummary.latestSavedAt ? ' · Last updated: ' + new Date(offlineCacheSummary.latestSavedAt).toLocaleString('en-GB') : '')}><Database size={14} /> Offline data saved: {offlineCacheSummary.count}</div>}
             {offlineStoragePersistent === true && <div className="date-chip" title="The browser has agreed to protect this app's local offline data from automatic storage cleanup"><ShieldCheck size={14} /> Data protected</div>}
             {offlineStoragePersistent === false && <div className="date-chip" title="The browser may clear locally saved offline data when device storage is low. Sync pending records regularly and keep a separate backup." style={{ color: '#b45309' }}><AlertTriangle size={14} /> Offline backup advised</div>}
+            {offlineStorageEstimate?.percentUsed !== null && offlineStorageEstimate?.percentUsed !== undefined && <div className="date-chip" title="Estimated browser storage use across this site on this device. This is not limited to school data."><Database size={14} /> Device storage: {offlineStorageEstimate.percentUsed}% used</div>}
+            {offlineStorageEstimate?.percentUsed !== null && offlineStorageEstimate?.percentUsed !== undefined && offlineStorageEstimate.percentUsed >= 85 && <div className="date-chip" title="Device storage is getting low. Sync pending changes and create a separate backup. The app will not delete your offline data automatically." style={{ color: '#b45309' }}><AlertTriangle size={14} /> Storage nearly full</div>}
             <div className="date-chip">
               <Clock3 size={15} />
               {new Date().toLocaleDateString('en-GB', {
