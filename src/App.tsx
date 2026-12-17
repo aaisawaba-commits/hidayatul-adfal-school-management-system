@@ -228,6 +228,7 @@ const roleLabelFor = (role: string) => ({
   admission_officer_senior: 'Admission Officer · Senior',
   teacher: 'Teacher',
   inactive: 'Inactive',
+  parent: 'Parent / Guardian',
 } as Record<string, string>)[role] || role.replaceAll('_', ' ');
 const staffRoleOptionsFor = (actorRole: string | null) => {
   const allOptions = [
@@ -2478,6 +2479,13 @@ if (passwordRecovery) {
                 SCHOOL WORKSPACE <span>/</span>
               </span>
               <h1>{pageTitle}</h1>
+              <div className="account-status-chip" role="status" aria-label={"Account status: Active. Role: " + roleLabelFor(role || 'teacher')}>
+                <span className="account-status-indicator" />
+                <span className="account-status-caption">ACCOUNT STATUS</span>
+                <strong>ACTIVE</strong>
+                <span className="account-status-divider" />
+                <span className="account-status-role">{roleLabelFor(role || 'teacher')}</span>
+              </div>
             </div>
           </div>
           <div className="topbar-right">
