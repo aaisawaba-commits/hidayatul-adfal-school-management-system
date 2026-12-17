@@ -3590,3 +3590,94 @@ input, select, textarea, button {
   .account-status-caption { font-size: 8px; }
   .account-status-role { overflow-wrap: anywhere; }
 }
+
+
+/* Keep account identity and sign-out controls visible at every screen size. */
+.topbar-left {
+  min-width: 0;
+}
+.topbar-left > div {
+  min-width: 0;
+}
+.account-status-chip {
+  display: inline-flex;
+  visibility: visible;
+  opacity: 1;
+  position: relative;
+  z-index: 1;
+}
+.topbar-signout-button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 11px;
+  border: 1px solid #d7e2da;
+  border-radius: 9px;
+  background: #f7faf7;
+  color: #174c3d;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.topbar-signout-button:hover {
+  background: #edf4ef;
+  border-color: #a9c5b2;
+}
+@media (max-width: 780px) {
+  .topbar {
+    height: auto !important;
+    min-height: 0;
+    padding: 11px 12px !important;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    overflow: visible;
+  }
+  .topbar-left {
+    width: 100%;
+    flex: 1 1 100%;
+    align-items: flex-start;
+  }
+  .topbar-left > div {
+    flex: 1 1 auto;
+    width: 0;
+  }
+  .account-status-chip {
+    max-width: 100%;
+    margin-top: 7px;
+    white-space: normal;
+  }
+  .topbar-right {
+    width: 100%;
+    flex: 1 1 100%;
+    min-width: 0;
+    overflow: visible;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .topbar-signout-button {
+    min-height: 34px;
+    padding: 0 10px;
+    border-color: #ffffff70;
+    background: #ffffff;
+    color: #174c3d;
+  }
+  .topbar-right .top-avatar {
+    display: grid;
+  }
+  .sidebar {
+    display: flex;
+  }
+  .sidebar-bottom {
+    position: sticky;
+    bottom: 0;
+    padding-top: 8px;
+    padding-bottom: 5px;
+    background: #153e34;
+  }
+}

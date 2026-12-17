@@ -2536,7 +2536,11 @@ if (passwordRecovery) {
                 year: 'numeric',
               })}
             </div>
-            <div className="top-avatar">
+            <button type="button" className="topbar-signout-button" onClick={signOut} title="Sign out of your account">
+              <LogOut size={16} />
+              <span>Sign Out</span>
+            </button>
+            <div className="top-avatar" aria-hidden="true">
               {(user.name || user.email || 'S').slice(0, 1).toUpperCase()}
             </div>
           </div>
