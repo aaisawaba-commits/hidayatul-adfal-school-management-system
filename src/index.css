@@ -3618,7 +3618,9 @@ input, select, textarea, button {
   border-radius: 9px;
   background: #f7faf7;
   color: #174c3d;
-  font: 700 11px/1 inherit;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
   white-space: nowrap;
   cursor: pointer;
 }
