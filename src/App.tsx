@@ -1110,7 +1110,7 @@ if (passwordRecovery) {
           setUser(data.user || currentUser);
           setProfilePhone(data.user?.phone || '');
           setProfileName(data.user?.name || currentUser.name || '');
-          setProfileEmail(data.user?.email || currentUser.email || '');
+          setProfileEmail(String(data.user?.email || currentUser.email || '').endsWith('@parents.hidayatuladfal.school') ? '' : (data.user?.email || currentUser.email || ''));
           setRole(data.role);
           if (data.role) {
             await loadCore(data.role);
@@ -1737,7 +1737,7 @@ if (passwordRecovery) {
       window.setTimeout(() => document.getElementById('parent-' + section + '-' + parentDashboard[0].id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 180);
       return;
     }
-    if (parentSelectedChildId) document.getElementById('parent-' + section + '-' + parentSelectedChildId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (parentSelectedChildId) window.setTimeout(() => document.getElementById('parent-' + section + '-' + parentSelectedChildId)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 180);
   };
   const markParentNotificationRead = async (notificationId: string) => {
     try {
