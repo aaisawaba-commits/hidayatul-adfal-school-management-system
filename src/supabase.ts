@@ -1025,6 +1025,24 @@ if (path === '/api/team/invite') {
       return { data: unwrap({ ok: true }, error) };
     }
 
+    const accountMatch = path.match(/^\/api\/accounts\/([^/]+)$/);
+    if (accountMatch) {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) throw new Error('Your session has expired. Sign in again.');
+      const { data, error } = await supabase.functions.invoke('account-requests', {
+        body: { action: 'delete-account', accountType: 'staff', targetId: decodeURIComponent(accountMatch[1]), confirmation: 'DELETE' },
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (error) {
+        const payload = await error.context?.clone?.().json?.().catch(() => null);
+        throw new Error(payload?.error || error.message || 'The staff account could not be deleted.');
+      }
+      if (data?.error) throw new Error(data.error);
+      return { data };
+    }
+
     const teamMatch = path.match(/^\/api\/team\/([^/]+)$/);
     if (teamMatch) {
       const userId = decodeURIComponent(teamMatch[1]);

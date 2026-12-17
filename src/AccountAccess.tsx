@@ -204,6 +204,20 @@ export function ParentLinkManager({ role }: { role: string }) {
   });
   const selectableStudents = filteredStudents.filter(student => !linkedIds.has(student.id));
   const selectedParent = parents.find(parent => parent.userId === parentId);
+  const deleteParentAccount = async () => {
+    if (!selectedParent || !['owner', 'principal', 'headmaster'].includes(role)) return;
+    const confirmation = window.prompt('Permanently delete ' + selectedParent.fullName + ' and remove their Parent Portal sign-in? Type DELETE to continue.');
+    if (confirmation !== 'DELETE') return;
+    setBusyId('delete-parent'); setError(''); setNotice('');
+    try {
+      const result = await invokeAccountRequests({ action: 'delete-account', accountType: 'parent', targetId: selectedParent.userId, confirmation });
+      setParents(previous => previous.filter(parent => parent.userId !== selectedParent.userId));
+      setParentId(previous => previous === selectedParent.userId ? (parents.find(parent => parent.userId !== selectedParent.userId)?.userId || '') : previous);
+      setLinks(previous => previous.filter(link => link.parent_user_id !== selectedParent.userId));
+      setNotice(result.message || 'Parent Account permanently deleted.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'The Parent Account could not be deleted.'); }
+    finally { setBusyId(''); }
+  };
   const resetParentPin = async () => {
     if (!selectedParent || !isStrongParentPin(resetPin)) { setError('Choose an 8-digit PIN with at least 4 different digits; avoid simple sequences.'); return; }
     setResetBusy(true); setError(''); setNotice('');
@@ -266,6 +280,10 @@ export function ParentLinkManager({ role }: { role: string }) {
         {parents.length === 0 ? <p className="form-hint">No active Parent Accounts are available yet. Create a parent login above, then return here to link children.</p> : <>
           <Field label="Parent Account"><select value={parentId} onChange={e => { setParentId(e.target.value); setSelectedIds([]); }}>{parents.map(parent => <option key={parent.userId} value={parent.userId}>{parent.fullName} · {parent.phone || parent.email}</option>)}</select></Field>
           <p className="form-hint">{selectedParent?.fullName || 'Selected parent'} currently has {linkedIds.size} linked child(ren).</p>
+          {selectedParent && ['owner', 'principal', 'headmaster'].includes(role) && <div className="account-request-actions" style={{ margin: '8px 0 14px' }}>
+            <button type="button" className="delete-btn" disabled={busyId === 'delete-parent' || busyId === 'bulk'} onClick={() => void deleteParentAccount()}>{busyId === 'delete-parent' ? 'Deleting Account…' : 'Permanently Delete Parent Account'}</button>
+            <p className="form-hint">This permanently removes the parent's sign-in. Student, result, attendance and fee records are not selected for deletion.</p>
+          </div>}
           {selectedParent?.phoneLogin && <div style={{ display: 'flex', alignItems: 'end', gap: 10, flexWrap: 'wrap', border: '1px solid var(--border-color, #e5e7eb)', borderRadius: 10, padding: 12, margin: '12px 0' }}>
             <div style={{ minWidth: 180, flex: 1 }}>
               <Field label="Reset Parent PIN (8 digits)">
