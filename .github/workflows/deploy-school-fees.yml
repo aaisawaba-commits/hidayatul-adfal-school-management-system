@@ -10,6 +10,7 @@ on:
       - "supabase/functions/account-requests/**"
       - "supabase/functions/account-profile/**"
       - "supabase/functions/parent-notifications/**"
+      - "supabase/functions/parent-portal/**"
       - "supabase/config.toml"
       - ".github/workflows/deploy-school-fees.yml"
   workflow_dispatch:
@@ -47,3 +48,4 @@ jobs:
           supabase functions deploy account-requests --project-ref kpendnweidrocsnrgjyg --yes
           supabase functions deploy account-profile --project-ref kpendnweidrocsnrgjyg --yes
           supabase functions deploy parent-notifications --project-ref kpendnweidrocsnrgjyg --yes
+          supabase functions deploy parent-portal --project-ref kpendnweidrocsnrgjyg --yes
