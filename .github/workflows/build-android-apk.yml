@@ -33,11 +33,11 @@ jobs:
       - name: Install web dependencies
         run: npm ci
 
+      - name: Install Capacitor Android and native export tools
+        run: npm install --no-save @capacitor/core@7 @capacitor/android@7 @capacitor/cli@7 @capacitor/filesystem@7 @bcyesil/capacitor-plugin-printer@0.0.6
+
       - name: Build website
         run: npm run build
-
-      - name: Install Capacitor Android tools
-        run: npm install --no-save @capacitor/core@7 @capacitor/android@7 @capacitor/cli@7
 
       - name: Create Android project
         run: npx cap add android

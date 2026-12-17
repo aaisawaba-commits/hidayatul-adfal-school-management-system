@@ -19,6 +19,8 @@ jobs:
         with:
           node-version: 22
       - run: npm install
+      - name: Install native export and print APIs
+        run: npm install --no-save @capacitor/filesystem@7 @bcyesil/capacitor-plugin-printer@0.0.6
       - run: npm run build
       - uses: actions/configure-pages@v5
         with:
