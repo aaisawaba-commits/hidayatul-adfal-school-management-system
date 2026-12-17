@@ -1045,6 +1045,8 @@ const offlineCachePaths = new Set([
   '/api/students/class-history',
   // Staff can view their permitted class/subject assignments offline; cache remains user-scoped.
   '/api/assignments',
+  // Parent dashboard data is scoped to the signed-in parent and is read-only; cache it for offline viewing.
+  '/api/parent/dashboard',
 ]);
 
 const currentOfflineUserId = async (): Promise<string | null> => {
