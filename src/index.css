@@ -3398,3 +3398,140 @@ input, select, textarea, button {
   .dashboard-school-brand strong { font-size: 11px; }
   .mobile-bottom-nav button { font-size: 8px; }
 }
+
+
+/* Consistent responsive treatment across every school module. */
+@media (max-width: 780px) {
+  /* Sign-in and account pages */
+  .login-page { grid-template-columns: minmax(0, 1fr); }
+  .login-art { display: none; }
+  .login-panel { min-height: 100vh; min-height: 100svh; padding: 24px 18px; gap: 28px; }
+  .login-content { max-width: 460px; }
+  .login-content h2 { font-size: clamp(29px, 8vw, 38px); }
+  .access-card { width: calc(100% - 24px); padding: 25px 18px; }
+
+  /* Page headings, cards, forms and action groups */
+  .section-intro { align-items: flex-start; flex-direction: column; gap: 10px; }
+  .section-intro .count-pill { white-space: normal; max-width: 100%; }
+  .panel, .table-panel, .form-panel, .attendance-panel { padding: 13px; }
+  .panel-heading { align-items: flex-start; gap: 9px; }
+  .panel-heading h3, .attendance-heading h3 { overflow-wrap: anywhere; }
+  .action-row, .action-buttons, .filter-actions, .report-actions,
+  .backup-preview-actions, .attendance-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    max-width: 100%;
+  }
+  .action-row > button, .action-buttons > button,
+  .filter-actions > button, .report-actions > button {
+    min-height: 38px;
+  }
+  .field { min-width: 0; }
+  .field input, .field select, .field textarea,
+  input, select, textarea { min-width: 0; max-width: 100%; }
+  .form-two, .form-three { grid-template-columns: minmax(0, 1fr); }
+  .search-box { width: 100%; max-width: 100%; }
+  .search-box input { min-width: 0; }
+  .section-intro > div { width: 100%; }
+
+  /* Students, results and student records */
+  .students-layout, .results-layout, .team-layout { grid-template-columns: minmax(0, 1fr); }
+  .student-profile-details, .student-profile-attendance-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .student-profile-attendance-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .student-profile-results > div { grid-template-columns: minmax(0, 1fr); }
+  .student-profile-modal, .report-builder { width: 100%; max-width: 100%; }
+  .student-cell { min-width: 150px; }
+  .score-list-controls { width: 100%; }
+  .score-list-controls .quiet-btn { flex: 0 1 auto; }
+
+  /* Attendance and history */
+  .attendance-controls, .attendance-heading,
+  .attendance-history-heading, .history-detail-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 9px;
+  }
+  .attendance-controls > *, .attendance-heading > *,
+  .attendance-history-heading > *, .history-detail-heading > * {
+    min-width: 0;
+    max-width: 100%;
+    flex: 1 1 145px;
+  }
+  .history-filters, .legacy-attendance-controls,
+  .attendance-student-search-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .legacy-attendance-stats, .attendance-student-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .attendance-date-breakdown { grid-template-columns: minmax(0, 1fr); }
+  .status-options { gap: 7px; }
+
+  /* Fees, finance and budgeting */
+  .fees-grid, .student-fee-category-grid,
+  .backup-grid, .deletion-grid, .promotion-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .student-fee-category-card, .student-fee-accordion,
+  .student-fee-accordion-content { min-width: 0; }
+  .student-fee-values span { align-items: flex-start; }
+  .student-fee-values b { overflow-wrap: anywhere; }
+  .student-fee-actions button { flex: 1 1 120px; }
+  .account-request-row { grid-template-columns: minmax(0, 1fr); }
+  .account-request-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .parent-link-row { flex-wrap: wrap; }
+  .parent-link-row > div { min-width: 0; flex: 1 1 180px; }
+
+  /* Reports, parent portal and school settings */
+  .report-controls, .report-student-meta, .report-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .parent-child-card, .parent-child-card > *,
+  .parent-child-card .panel { min-width: 0; max-width: 100%; }
+  .parent-child-card .report-controls { grid-template-columns: minmax(0, 1fr); }
+  .parent-child-card .report-controls .field { width: 100%; }
+  .login-mode-switch { width: 100%; }
+  .backup-preview-modal { width: 100%; max-height: calc(100svh - 16px); }
+  .backup-preview-stats { grid-template-columns: minmax(0, 1fr); }
+  .backup-preview-actions { flex-direction: column-reverse; }
+  .backup-preview-actions button { width: 100%; justify-content: center; }
+  .account-request-actions button { justify-content: center; }
+  .message-row, .team-row { min-width: 0; overflow-wrap: anywhere; }
+
+  /* Wide data stays readable and scrolls inside its own frame */
+  .table-wrap, .results-table-scroll, .backup-preview-table-wrap,
+  .report-table-wrap, .attendance-table-wrap {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+  .table-wrap table, .results-table-scroll table,
+  .backup-preview-table-wrap table { min-width: 620px; }
+  .app-footer { padding-bottom: 8px; }
+}
+
+@media (max-width: 480px) {
+  .page-content { padding-inline: 9px; }
+  .panel, .table-panel, .form-panel, .attendance-panel { padding: 11px; border-radius: 12px; }
+  .section-intro h2, .welcome-row h2 { overflow-wrap: anywhere; }
+  .section-intro p, .welcome-row p { overflow-wrap: anywhere; }
+  .primary-btn, .quiet-btn { max-width: 100%; white-space: normal; }
+  .attendance-student-stats, .legacy-attendance-stats,
+  .student-profile-attendance-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .account-request-actions { grid-template-columns: minmax(0, 1fr); }
+  .student-fee-accordion-trigger { min-width: 0; }
+  .student-fee-accordion-identity { overflow-wrap: anywhere; }
+  .parent-child-card .report-controls .field input { min-height: 42px; }
+  .backup-preview-modal { padding: 13px; }
+  .backup-preview-heading { flex-wrap: wrap; }
+  .backup-preview-heading > * { min-width: 0; max-width: 100%; }
+  .mobile-bottom-nav { padding-inline: 3px; }
+  .mobile-bottom-nav button { min-width: 0; }
+}
