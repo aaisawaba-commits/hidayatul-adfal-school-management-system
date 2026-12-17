@@ -1044,14 +1044,14 @@ const assertOfflineEditUnchanged = async (write: OfflineWrite): Promise<void> =>
   }
 };
 
-const runOfflineSyncQueue = async (): Promise<void> => {
+const runOfflineSyncQueue = async (isLockValid: () => boolean = () => true): Promise<void> => {
   if (typeof navigator !== 'undefined' && !navigator.onLine) return;
   const userId = await currentOfflineUserId();
   if (!userId) return;
   const writes = await listOfflineWrites(userId);
   const syncErrors: string[] = [];
   for (const write of writes.sort((a, b) => a.createdAt - b.createdAt)) {
-    if (!navigator.onLine) break;
+    if (!navigator.onLine || !isLockValid()) break;
     try {
       if (write.method === 'PUT' && (write.path.startsWith('/api/students/') || write.path.startsWith('/api/results/'))) await assertOfflineEditUnchanged(write);
       if (write.path === '/api/attendance') {
@@ -1156,7 +1156,7 @@ export const syncOfflineWrites = async (): Promise<void> => {
       );
       return;
     }
-    const acquired = await withOfflineSyncLock(runOfflineSyncQueue);
+    const acquired = await withOfflineSyncLock(isLockValid => runOfflineSyncQueue(isLockValid));
     if (!acquired) return;
   };
 
