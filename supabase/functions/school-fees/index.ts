@@ -209,42 +209,69 @@ Deno.serve(async (req) => {
     }
 
     if (action === "audit-history") {
-      const { data, error } = await admin.from("school_fee_audit_logs").select("*")
-        .order("created_at", { ascending: false }).limit(300);
-      if (error) throw error;
-      const actorIds = [...new Set((data || []).map((log: any) => log.actor_id).filter(Boolean))];
+      let scopedLogs: any[] = [];
+      if (!actorSection) {
+        const { data, error } = await admin.from("school_fee_audit_logs").select("*")
+          .order("created_at", { ascending: false }).limit(300);
+        if (error) throw error;
+        scopedLogs = data || [];
+      } else {
+        // Collect every fee entity in this actor's section before limiting audit rows.
+        // This prevents other sections' recent activity from hiding this section's history.
+        const sectionAccounts: any[] = [];
+        for (let start = 0; ; start += 1000) {
+          const { data, error } = await admin.from("school_fee_accounts").select("id,class_name")
+            .order("id").range(start, start + 999);
+          if (error) throw error;
+          sectionAccounts.push(...(data || []).filter((row: any) => classAllowed(row.class_name)));
+          if (!data || data.length < 1000) break;
+        }
+
+        const sectionConfigs: any[] = [];
+        for (let start = 0; ; start += 1000) {
+          const { data, error } = await admin.from("school_fee_configurations").select("id,class_name")
+            .order("id").range(start, start + 999);
+          if (error) throw error;
+          sectionConfigs.push(...(data || []).filter((row: any) => classAllowed(row.class_name)));
+          if (!data || data.length < 1000) break;
+        }
+
+        const scopedEntityIds = new Set<string>([
+          ...sectionAccounts.map((row: any) => row.id),
+          ...sectionConfigs.map((row: any) => row.id),
+        ]);
+        const scopedAccountIds = sectionAccounts.map((row: any) => row.id);
+        for (let offset = 0; offset < scopedAccountIds.length; offset += 200) {
+          const batch = scopedAccountIds.slice(offset, offset + 200);
+          for (let start = 0; ; start += 1000) {
+            const { data, error } = await admin.from("school_fee_payments").select("id")
+              .in("account_id", batch).order("id").range(start, start + 999);
+            if (error) throw error;
+            for (const payment of data || []) scopedEntityIds.add(payment.id);
+            if (!data || data.length < 1000) break;
+          }
+        }
+
+        const entityIds = [...scopedEntityIds];
+        const logBatches: any[][] = [];
+        for (let offset = 0; offset < entityIds.length; offset += 100) {
+          const batch = entityIds.slice(offset, offset + 100);
+          const { data, error } = await admin.from("school_fee_audit_logs").select("*")
+            .in("entity_id", batch).order("created_at", { ascending: false }).limit(300);
+          if (error) throw error;
+          logBatches.push(data || []);
+        }
+        scopedLogs = logBatches.flat()
+          .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+          .slice(0, 300);
+      }
+
+      const actorIds = [...new Set(scopedLogs.map((log: any) => log.actor_id).filter(Boolean))];
       const { data: staffProfiles, error: staffError } = actorIds.length
         ? await admin.from("profiles").select("id,full_name").in("id", actorIds)
         : { data: [], error: null } as any;
       if (staffError) throw staffError;
       const staffNames = new Map((staffProfiles || []).map((profile: any) => [profile.id, profile.full_name || "Unknown staff"]));
-      let scopedEntityIds = new Set<string>();
-      if (actorSection) {
-        const [{ data: sectionAccounts, error: sectionAccountsError }, { data: sectionConfigs, error: sectionConfigsError }] = await Promise.all([
-          admin.from("school_fee_accounts").select("id,class_name").then((result: any) => ({ ...result, data: (result.data || []).filter((row: any) => classAllowed(row.class_name)) })),
-          admin.from("school_fee_configurations").select("id,class_name"),
-        ]);
-        if (sectionAccountsError) throw sectionAccountsError;
-        if (sectionConfigsError) throw sectionConfigsError;
-        scopedEntityIds = new Set<string>([
-          ...(sectionAccounts || []).map((row: any) => row.id),
-          ...(sectionConfigs || []).filter((row: any) => classAllowed(row.class_name)).map((row: any) => row.id),
-        ]);
-        const scopedAccountIds = (sectionAccounts || []).map((row: any) => row.id);
-        if (scopedAccountIds.length) {
-          const { data: sectionPayments, error: sectionPaymentsError } = await admin.from("school_fee_payments").select("id").in("account_id", scopedAccountIds);
-          if (sectionPaymentsError) throw sectionPaymentsError;
-          for (const payment of sectionPayments || []) scopedEntityIds.add(payment.id);
-        }
-      }
-      const scopedLogs = actorSection
-        ? (data || []).filter((log: any) => {
-            const afterClass = log.after_data?.class_name || log.after_data?.className;
-            const beforeClass = log.before_data?.class_name || log.before_data?.className;
-            return (log.entity_id && scopedEntityIds.has(log.entity_id)) ||
-              (afterClass && classAllowed(afterClass)) || (beforeClass && classAllowed(beforeClass));
-          })
-        : (data || []);
       const auditLogs = scopedLogs.map((log: any) => ({
         ...log, actor_name: staffNames.get(log.actor_id) || "Unknown staff",
       }));
