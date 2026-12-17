@@ -72,6 +72,70 @@ const buildPrintHtml = (title: string, rows: any[], columns: ExportColumn[], det
   return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escapeHtml(title) + '</title><style>body{font:11px Arial,sans-serif;color:#111;padding:18px}h1{font-size:18px;margin-bottom:4px}p{font-size:11px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:5px;text-align:left;overflow-wrap:anywhere}th{background:#eee}thead{display:table-header-group}tr{break-inside:avoid}@page{size:landscape;margin:10mm}@media print{body{padding:0}}</style></head><body><h1>HIDAYATUL ADFAL GROUP OF SCHOOL</h1><h2>' + escapeHtml(title) + '</h2><p>' + escapeHtml(details) + ' · Records: ' + rows.length + ' · Generated: ' + escapeHtml(new Date().toLocaleString()) + '</p><table><thead><tr>' + heading + '</tr></thead><tbody>' + body + '</tbody></table></body></html>';
 };
 
+
+/**
+ * Print a report-sheet element using the native Android print plugin when the
+ * app is running inside Capacitor. Browser users continue to use the browser
+ * print dialog. Computed styles are copied inline so the native print WebView
+ * receives the same report design without depending on the app's CSS bundle.
+ */
+export function printReportElement(elementId: string, title: string) {
+  const source = document.getElementById(elementId);
+  if (!source) {
+    window.alert('The report sheet could not be found. Please reopen the report and try again.');
+    return;
+  }
+
+  if (!Capacitor.isNativePlatform()) {
+    window.print();
+    return;
+  }
+
+  const clone = source.cloneNode(true) as HTMLElement;
+  const sourceNodes = [source, ...Array.from(source.querySelectorAll<HTMLElement>('*'))];
+  const cloneNodes = [clone, ...Array.from(clone.querySelectorAll<HTMLElement>('*'))];
+
+  sourceNodes.forEach((node, index) => {
+    const target = cloneNodes[index];
+    if (!target) return;
+    const computed = window.getComputedStyle(node);
+    Array.from(computed).forEach(property => {
+      target.style.setProperty(
+        property,
+        computed.getPropertyValue(property),
+        computed.getPropertyPriority(property),
+      );
+    });
+  });
+
+  const sourceImages = Array.from(source.querySelectorAll<HTMLImageElement>('img'));
+  const cloneImages = Array.from(clone.querySelectorAll<HTMLImageElement>('img'));
+  sourceImages.forEach((image, index) => {
+    if (cloneImages[index]) cloneImages[index].src = image.currentSrc || image.src;
+  });
+
+  clone.style.setProperty('width', '190mm', 'important');
+  clone.style.setProperty('min-height', '277mm', 'important');
+  clone.style.setProperty('height', 'auto', 'important');
+  clone.style.setProperty('margin', '0 auto', 'important');
+  clone.style.setProperty('box-sizing', 'border-box', 'important');
+
+  const html = '<!doctype html><html><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<title>' + escapeHtml(title) + '</title>' +
+    '<style>@page{size:A4 portrait;margin:5mm}html,body{margin:0!important;padding:0!important;background:#fff!important}body{font-family:Arial,sans-serif;color:#111}#print-report{width:190mm!important;min-height:277mm!important;margin:0 auto!important;box-sizing:border-box!important;break-inside:avoid!important;page-break-inside:avoid!important}img{max-width:100%}</style>' +
+    '</head><body>' + clone.outerHTML + '</body></html>';
+
+  void Printer.print({
+    content: html,
+    name: title.replace(/[^a-z0-9-_ ]/gi, '').trim() || 'Student Academic Report',
+    orientation: 'portrait',
+  }).catch(error => {
+    const message = error instanceof Error ? error.message : 'The report print preview could not be opened. Please try again.';
+    window.alert(message);
+  });
+}
+
 export function printRowsPdf(title: string, rows: any[], columns: ExportColumn[], details = '') {
   if (!rows.length) throw new Error('There are no records to print.');
   const html = buildPrintHtml(title, rows, columns, details);
