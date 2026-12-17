@@ -3681,3 +3681,29 @@ input, select, textarea, button {
     background: #153e34;
   }
 }
+
+
+/* Final mobile header fix: prevent the account identity column collapsing to zero width. */
+@media (max-width: 780px) {
+  .topbar-left > div {
+    width: auto !important;
+    min-width: 0;
+    flex: 1 1 0;
+  }
+  .account-status-chip {
+    display: inline-flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    width: fit-content;
+    max-width: 100%;
+  }
+  .topbar-right .topbar-signout-button {
+    display: inline-flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    order: -1;
+    flex: 0 0 auto;
+    position: relative;
+    z-index: 2;
+  }
+}
