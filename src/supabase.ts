@@ -500,6 +500,19 @@ const onlineApi = {
   },
 
   async post(path: string, body: AnyRow = {}): Promise<ApiResponse> {
+    if (path === '/api/account/update') {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) throw new Error('Your session has expired. Sign in again.');
+      const { data, error } = await supabase.functions.invoke('account-profile', {
+        body,
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (error) throw new Error(error.message || 'Account details could not be updated.');
+      if (data?.error) throw new Error(data.error);
+      return { data };
+    }
     if (path === '/api/students/promote') {
       const sourceClass = String(body.sourceClass || '').trim();
       const moves = Array.isArray(body.moves) ? body.moves : [];
