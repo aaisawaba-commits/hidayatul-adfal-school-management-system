@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { enqueueOfflineWrite, listOfflineWrites, readOfflineCache, removeOfflineWrite, writeOfflineCache, type OfflineWrite } from './offlineStore';
+import { enqueueOfflineWrite, listOfflineWrites, readOfflineCache, removeOfflineWrite, withOfflineSyncLock, writeOfflineCache, type OfflineWrite } from './offlineStore';
 
 const SUPABASE_URL = 'https://kpendnweidrocsnrgjyg.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_KhLZTwN8RIqtxBvJaLjybw_57_12Ggb';
@@ -1156,7 +1156,8 @@ export const syncOfflineWrites = async (): Promise<void> => {
       );
       return;
     }
-    await runOfflineSyncQueue();
+    const acquired = await withOfflineSyncLock(runOfflineSyncQueue);
+    if (!acquired) return;
   };
 
   offlineSyncInFlight = run();
