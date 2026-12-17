@@ -959,7 +959,7 @@ if (path === '/api/team/invite') {
         .from('school_students')
         .update({ archived_at: null })
         .eq('id', decodeURIComponent(restoreMatch[1]))
-        .select('*')
+        .select('id,admission_no,full_name,class_name,gender,guardian,phone,date_of_birth,home_address,archived_at,created_at')
         .single();
       return { data: { student: mapStudent(unwrap(data, error)) } };
     }
@@ -979,7 +979,7 @@ if (path === '/api/team/invite') {
           home_address: String(body.homeAddress || '').trim() || null,
         })
         .eq('id', studentId)
-        .select('*')
+        .select('id,admission_no,full_name,class_name,gender,guardian,phone,date_of_birth,home_address,archived_at,created_at')
         .single();
       return { data: { student: mapStudent(unwrap(data, error)) } };
     }
