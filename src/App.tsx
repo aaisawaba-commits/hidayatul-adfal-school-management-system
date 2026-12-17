@@ -505,6 +505,11 @@ function App() {
   const [archiveFromDate, setArchiveFromDate] = useState('');
   const [archiveToDate, setArchiveToDate] = useState('');
   const [profilePhone, setProfilePhone] = useState('');
+  const [profileName, setProfileName] = useState('');
+  const [profileEmail, setProfileEmail] = useState('');
+  const [profileCurrentPassword, setProfileCurrentPassword] = useState('');
+  const [profileNewPassword, setProfileNewPassword] = useState('');
+  const [profileConfirmPassword, setProfileConfirmPassword] = useState('');
   const [loginEmail, setLoginEmail] = useState('');
   const [loginMode, setLoginMode] = useState<'staff' | 'parent'>('staff');
   const [loginPhone, setLoginPhone] = useState('');
@@ -1104,6 +1109,8 @@ if (passwordRecovery) {
           if (!active) return;
           setUser(data.user || currentUser);
           setProfilePhone(data.user?.phone || '');
+          setProfileName(data.user?.name || currentUser.name || '');
+          setProfileEmail(String(data.user?.email || currentUser.email || '').endsWith('@parents.hidayatuladfal.school') ? '' : (data.user?.email || currentUser.email || ''));
           setRole(data.role);
           if (data.role) {
             await loadCore(data.role);
@@ -1723,6 +1730,15 @@ if (passwordRecovery) {
     } catch (err) { fail(err); }
     finally { setParentTestBusy(false); }
   };
+  const goToParentSection = (section: 'results' | 'attendance' | 'fees') => {
+    if (!parentSelectedChildId && parentDashboard.length) {
+      setParentSelectedChildId(parentDashboard[0].id);
+      setParentChildSearch('');
+      window.setTimeout(() => document.getElementById('parent-' + section + '-' + parentDashboard[0].id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 180);
+      return;
+    }
+    if (parentSelectedChildId) window.setTimeout(() => document.getElementById('parent-' + section + '-' + parentSelectedChildId)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 180);
+  };
   const markParentNotificationRead = async (notificationId: string) => {
     try {
       await api.post('/api/parent/notification/read', { notificationId });
@@ -1739,13 +1755,27 @@ if (passwordRecovery) {
   const sendMessage = async (e: React.FormEvent) => { e.preventDefault(); await api.post('/api/messages', { message: messageText }); setMessageText(''); await loadMessages(); flash('Message sent to school management.'); };
   const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!profileCurrentPassword) { setErrorText('Enter your current password to confirm account changes.'); return; }
+    if (profileNewPassword && profileNewPassword.length < 8) { setErrorText('A new password must contain at least 8 characters.'); return; }
+    if (profileNewPassword !== profileConfirmPassword) { setErrorText('The new passwords do not match.'); return; }
     setBusy(true);
     setErrorText('');
     try {
-      const { data } = await api.post('/api/profile', { phone: profilePhone.trim() });
+      const { data } = await api.post('/api/account/update', {
+        currentPassword: profileCurrentPassword,
+        fullName: profileName.trim(),
+        email: profileEmail.trim(),
+        phone: profilePhone.trim(),
+        newPassword: profileNewPassword,
+      });
       setProfilePhone(data.phone || '');
-      setUser(prev => prev ? { ...prev, phone: data.phone || '' } : prev);
-      flash('Your phone number has been updated successfully.');
+      setProfileName(data.fullName || profileName.trim());
+      setProfileEmail(data.email || profileEmail.trim());
+      setUser(prev => prev ? { ...prev, name: data.fullName || profileName.trim(), email: data.loginEmail || prev.email, phone: data.phone || '' } : prev);
+      setProfileCurrentPassword('');
+      setProfileNewPassword('');
+      setProfileConfirmPassword('');
+      flash('Your account details have been updated successfully.');
     } catch (err) {
       fail(err);
     } finally {
@@ -2391,7 +2421,7 @@ if (passwordRecovery) {
             .filter(n =>
               (accountantRoles.includes(role || '') ? ['profile', 'school-fees', 'school-fees-analysis', 'student-fee-payment-history'].includes(n.id) : true) &&
               (role === 'parent'
-                ? n.id === 'parent-portal-home'
+                ? ['parent-portal-home', 'profile'].includes(n.id)
                 : (!admissionOfficerRoles.includes(role || '') || n.id === 'students' || n.id === 'student-statistics' || n.id === 'parent-accounts')) &&
               (n.id !== 'parent-portal-home' || role === 'parent') &&
               (n.id !== 'staff-attendance' || (role !== 'parent' && !accountantRoles.includes(role || ''))) &&
@@ -2467,9 +2497,15 @@ if (passwordRecovery) {
       )}
       <nav className="mobile-bottom-nav" aria-label="Primary navigation">
         {role === 'parent' ? (
-          <button className={tab === 'parent-portal-home' ? 'active' : ''} onClick={() => setTab('parent-portal-home')}>
-            <Users size={19} /><span>My Children</span>
-          </button>
+          <>
+            <button className={tab === 'parent-portal-home' ? 'active' : ''} onClick={() => setTab('parent-portal-home')}>
+              <Users size={18} /><span>My Children</span>
+            </button>
+            <button onClick={() => { setTab('parent-portal-home'); goToParentSection('results'); }}><ChartNoAxesCombined size={18} /><span>Results</span></button>
+            <button onClick={() => { setTab('parent-portal-home'); goToParentSection('attendance'); }}><CalendarCheck size={18} /><span>Attendance</span></button>
+            <button onClick={() => { setTab('parent-portal-home'); goToParentSection('fees'); }}><Wallet size={18} /><span>School Fees</span></button>
+            <button className={tab === 'profile' ? 'active' : ''} onClick={() => setTab('profile')}><UserPlus size={18} /><span>Account</span></button>
+          </>
         ) : (
           <>
             {!accountantRoles.includes(role || '') && (
@@ -3001,7 +3037,7 @@ if (passwordRecovery) {
                   </div>
                   <GraduationCap />
                 </div>
-                <div className="panel-heading" style={{ marginTop: 18 }}>
+                <div className="panel-heading" id={'parent-results-' + child.id} style={{ marginTop: 18, scrollMarginTop: 90 }}>
                   <div><span className="eyebrow">PUBLISHED ACADEMIC RECORD</span><h4>Student report sheet</h4><p>{parentReportSession} · {parentReportTerm}</p></div>
                   <button type="button" className="primary-btn" disabled={!child.results?.some((result: any) => result.session === parentReportSession && (result.term || '1st Term') === parentReportTerm)} onClick={() => { setParentPrintStudentId(child.id); window.setTimeout(() => window.print(), 180); }}><Download size={15} /> Print / Save PDF</button>
                 </div>
@@ -3048,7 +3084,7 @@ if (passwordRecovery) {
                     </div>
                   ) : <p className="form-hint">No published results are available for this student in the selected session and term.</p>;
                 })()}
-                <h4>Attendance history</h4>
+                <h4 id={'parent-attendance-' + child.id} style={{ scrollMarginTop: 90 }}>Attendance history</h4>
                 {(() => {
                   const range = parentAttendanceRanges[child.id] || { from: '', to: '' };
                   const records = (child.attendance || []).filter((row: any) =>
@@ -3081,6 +3117,7 @@ if (passwordRecovery) {
                     </>
                   );
                 })()}
+                <div id={'parent-fees-' + child.id} style={{ scrollMarginTop: 90 }}>
                 <ParentFeeLedger
                   fees={child.fees || []}
                   studentName={child.fullName}
@@ -3089,6 +3126,7 @@ if (passwordRecovery) {
                   session={parentReportSession}
                   term={parentReportTerm}
                 />
+                </div>
               </div>
                 ))}
               </>
@@ -4502,35 +4540,38 @@ if (passwordRecovery) {
             <div className="section-intro">
               <div>
                 <span className="eyebrow">YOUR ACCOUNT</span>
-                <h2>My Profile</h2>
-                <p>Update your contact phone number. You can only edit your own profile details.</p>
+                <h2>Account Settings</h2>
+                <p>Update your own name, email address, phone number or password. Your current password is required to confirm changes.</p>
               </div>
             </div>
             <form className="panel form-panel" onSubmit={saveProfile}>
               <div className="panel-heading">
-                <div><span className="eyebrow">STAFF PROFILE</span><h3>Contact information</h3></div>
+                <div><span className="eyebrow">PERSONAL ACCOUNT</span><h3>Personal information</h3></div>
                 <UserPlus />
               </div>
               <Field label="Full name">
-                <input value={user.name || ''} readOnly />
+                <input required minLength={2} maxLength={120} autoComplete="name" value={profileName} onChange={e => setProfileName(e.target.value)} />
               </Field>
               <Field label="Email address">
-                <input value={user.email || ''} readOnly />
+                <input type="email" autoComplete="email" value={profileEmail} onChange={e => setProfileEmail(e.target.value)} placeholder="Enter your email address" />
               </Field>
               <Field label="Phone number">
-                <input
-                  type="tel"
-                  autoComplete="tel"
-                  maxLength={30}
-                  value={profilePhone}
-                  onChange={e => setProfilePhone(e.target.value)}
-                  placeholder="Enter your phone number"
-                />
+                <input type="tel" autoComplete="tel" maxLength={30} value={profilePhone} onChange={e => setProfilePhone(e.target.value)} placeholder="Enter your phone number" />
               </Field>
-              <button className="primary-btn" disabled={busy}>
-                {busy ? 'Saving…' : 'Save profile'} <Check size={16}/>
+              <div className="panel-heading" style={{ marginTop: 12 }}><div><span className="eyebrow">SECURITY</span><h3>Change password</h3></div><ShieldCheck /></div>
+              <Field label="New password (optional)">
+                <input type="password" autoComplete="new-password" minLength={8} value={profileNewPassword} onChange={e => setProfileNewPassword(e.target.value)} placeholder="At least 8 characters" />
+              </Field>
+              <Field label="Confirm new password">
+                <input type="password" autoComplete="new-password" value={profileConfirmPassword} onChange={e => setProfileConfirmPassword(e.target.value)} placeholder="Re-enter new password" />
+              </Field>
+              <Field label="Current password (required)">
+                <input type="password" autoComplete="current-password" required value={profileCurrentPassword} onChange={e => setProfileCurrentPassword(e.target.value)} placeholder="Confirm it's you" />
+              </Field>
+              <button className="primary-btn" disabled={busy || profileName.trim().length < 2}>
+                {busy ? 'Saving…' : 'Save account changes'} <Check size={16}/>
               </button>
-              <p className="form-hint">Your phone number is saved on your own staff profile. Other staff members cannot edit it through this page.</p>
+              <p className="form-hint">For phone-based Parent Portal accounts, the phone number remains the sign-in ID. An email entered here is saved as a contact email; it does not replace phone sign-in.</p>
             </form>
           </section>
         )}

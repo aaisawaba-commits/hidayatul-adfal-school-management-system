@@ -17,3 +17,6 @@ verify_jwt = false
 
 [functions.account-requests]
 verify_jwt = false
+
+[functions.account-profile]
+verify_jwt = false
