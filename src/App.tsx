@@ -7,7 +7,6 @@ import { downloadCloudBackup, listCloudBackups, saveCloudBackup } from './cloudB
 import {
   Activity,
   AlertTriangle,
-  ArrowDownRight,
   ArrowUpRight,
   BookOpen,
   CalendarCheck,
@@ -108,7 +107,6 @@ type Result = {
   exam: number;
   total: number;
 };
-type Me = { role: string | null; user: User };
 const gradeFor = (score: number) => {
   if (score >= 70) return 'A';
   if (score >= 60) return 'B';
@@ -1967,7 +1965,7 @@ if (passwordRecovery) {
           '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
         }[char] || char));
         const heading = columns.map(([label]) => '<th>' + escapeHtml(label) + '</th>').join('');
-        const body = dateFilteredRows.map(row => '<tr>' + columns.map(([label, key]) => {
+        const body = dateFilteredRows.map(row => '<tr>' + columns.map(([, key]) => {
           const value = key === 'deleted_at' && row[key] ? new Date(row[key]).toLocaleString() : row[key];
           return '<td>' + escapeHtml(value == null ? '' : value) + '</td>';
         }).join('') + '</tr>').join('');
@@ -4170,7 +4168,7 @@ if (passwordRecovery) {
               {deletePreviewRows.length>0&&<div className="form-panel"><Field label="Type DELETE to confirm"><input value={deleteConfirmWord} onChange={e=>setDeleteConfirmWord(e.target.value)} autoComplete="off" placeholder="DELETE"/></Field><button type="button" className="deletion-danger-btn" onClick={deleteSelectedScores} disabled={deleteBusy||deleteConfirmWord.trim()!=='DELETE'}>{deleteBusy?'Deleting…':'Permanently delete selected scores'} <Trash2 size={16}/></button><p className="form-hint">This action is permanent. A complete audit history is stored in the database.</p></div>}
             </div>}
             <div className="panel table-panel">
-              <div className="panel-heading"><div><span className="eyebrow">AUDIT LOG</span><h3>Deletion history</h3><p>Review all deleted score records across classes, sessions and terms.</p></div><button type="button" className="primary-btn" onClick={loadScoreDeletionHistory} disabled={deleteHistoryLoading}>{deleteHistoryLoading?'Loading…':'Load history'} <RotateCcw size={15}/></button></div>
+              <div className="panel-heading"><div><span className="eyebrow">AUDIT LOG</span><h3>Deletion history</h3><p>Review all deleted score records across classes, sessions and terms.</p></div><button type="button" className="primary-btn" onClick={() => loadScoreDeletionHistory(0)} disabled={deleteHistoryLoading}>{deleteHistoryLoading?'Loading…':'Load history'} <RotateCcw size={15}/></button></div>
               <Field label="Search all deletion records"><input value={deleteHistorySearch} onChange={e=>setDeleteHistorySearch(e.target.value)} placeholder="Search student, admission no., class, subject, session, term or staff role/name"/></Field>
               <button type="button" className="quiet-btn" onClick={() => loadScoreDeletionHistory(0)} disabled={deleteHistoryLoading}>Search history</button>
               <div className="fees-grid" style={{ marginTop: 12 }}><Field label="Export from date"><input type="date" value={deleteHistoryExportFrom} onChange={e => setDeleteHistoryExportFrom(e.target.value)} /></Field><Field label="Export to date"><input type="date" value={deleteHistoryExportTo} min={deleteHistoryExportFrom || undefined} onChange={e => setDeleteHistoryExportTo(e.target.value)} /></Field></div>
