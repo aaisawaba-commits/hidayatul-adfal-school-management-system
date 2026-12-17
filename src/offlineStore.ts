@@ -11,9 +11,10 @@ export type OfflineWrite = {
 };
 
 const DB_NAME = 'hidayatul-adfal-offline';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const CACHE_STORE = 'api-cache';
 const QUEUE_STORE = 'write-queue';
+const SYNC_LOCK_STORE = 'sync-lock';
 
 const openDb = (): Promise<IDBDatabase> => new Promise((resolve, reject) => {
   if (typeof indexedDB === 'undefined') {
@@ -30,6 +31,9 @@ const openDb = (): Promise<IDBDatabase> => new Promise((resolve, reject) => {
     if (!db.objectStoreNames.contains(QUEUE_STORE)) {
       const store = db.createObjectStore(QUEUE_STORE, { keyPath: 'id' });
       store.createIndex('userId', 'userId', { unique: false });
+    }
+    if (!db.objectStoreNames.contains(SYNC_LOCK_STORE)) {
+      db.createObjectStore(SYNC_LOCK_STORE, { keyPath: 'id' });
     }
   };
   request.onsuccess = () => resolve(request.result);
@@ -111,6 +115,66 @@ export const requestPersistentOfflineStorage = async (): Promise<boolean | null>
   }
 };
 
+
+// IndexedDB-backed cross-tab lock for browsers that do not support Web Locks.
+// Read/write transactions serialize lock acquisition across tabs on the same device.
+export const withOfflineSyncLock = async (run: () => Promise<void>): Promise<boolean> => {
+  const owner = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : String(Date.now()) + '-' + Math.random().toString(36).slice(2);
+  const lockId = 'global-offline-sync';
+  const leaseMs = 120_000;
+
+  const acquireOrRenew = async (allowExpired: boolean): Promise<boolean> => {
+    const db = await openDb();
+    return await new Promise<boolean>((resolve, reject) => {
+      const tx = db.transaction(SYNC_LOCK_STORE, 'readwrite');
+      const store = tx.objectStore(SYNC_LOCK_STORE);
+      const request = store.get(lockId);
+      let acquired = false;
+      request.onsuccess = () => {
+        const current = request.result as { id: string; owner: string; expiresAt: number } | undefined;
+        const now = Date.now();
+        if (current?.owner === owner || !current || (allowExpired && current.expiresAt <= now)) {
+          store.put({ id: lockId, owner, expiresAt: now + leaseMs });
+          acquired = true;
+        }
+      };
+      request.onerror = () => { try { tx.abort(); } catch { /* transaction already finished */ } };
+      tx.oncomplete = () => { db.close(); resolve(acquired); };
+      tx.onerror = () => { db.close(); reject(tx.error || new Error('Could not coordinate offline sync between tabs.')); };
+      tx.onabort = () => { db.close(); reject(tx.error || new Error('Offline sync lock transaction was aborted.')); };
+    });
+  };
+
+  const release = async (): Promise<void> => {
+    const db = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(SYNC_LOCK_STORE, 'readwrite');
+      const store = tx.objectStore(SYNC_LOCK_STORE);
+      const request = store.get(lockId);
+      request.onsuccess = () => {
+        const current = request.result as { id: string; owner: string } | undefined;
+        if (current?.owner === owner) store.delete(lockId);
+      };
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => { db.close(); reject(tx.error || new Error('Could not release offline sync lock.')); };
+      tx.onabort = () => { db.close(); reject(tx.error || new Error('Offline sync lock release was aborted.')); };
+    });
+  };
+
+  if (!await acquireOrRenew(true)) return false;
+  const heartbeat = window.setInterval(() => {
+    void acquireOrRenew(false).catch(error => console.warn('Offline sync lock renewal failed:', error));
+  }, 30_000);
+  try {
+    await run();
+    return true;
+  } finally {
+    window.clearInterval(heartbeat);
+    await release();
+  }
+};
 
 export const restoreOfflineWrites = async (userId: string, value: unknown): Promise<number> => {
   if (!Array.isArray(value)) throw new Error('The backup file does not contain a valid list of records.');
