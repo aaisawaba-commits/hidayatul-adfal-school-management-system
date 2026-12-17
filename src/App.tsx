@@ -2030,15 +2030,16 @@ if (passwordRecovery) {
     } catch (err) { fail(err); }
   };
   const removeStaff = async (member: any) => {
-    if (!isManagementRole(role) || !member?.userId || member.userId === user?.userId || member.role === 'owner') {
-      fail(new Error('You do not have permission to deactivate this staff account.'));
+    if (!['owner', 'principal', 'headmaster'].includes(role || '') || !member?.userId || member.userId === user?.userId || member.role === 'owner' || member.role === 'parent') {
+      fail(new Error('Only the Owner, Principal or Headmaster can permanently delete eligible staff accounts.'));
       return;
     }
-    if (!window.confirm('Deactivate access for ' + (member.name || member.email) + '? Their saved class assignments and historical records will be kept.')) return;
+    const confirmation = window.prompt('Permanently delete the staff sign-in for ' + (member.name || member.email) + '? Type DELETE to continue. Historical records will be retained where linked records permit.');
+    if (confirmation !== 'DELETE') return;
     try {
-      await api.delete('/api/team/' + encodeURIComponent(member.userId));
+      await api.delete('/api/accounts/' + encodeURIComponent(member.userId));
       await loadTeam();
-      flash('Staff account deactivated. Historical assignments were kept.');
+      flash('Staff account permanently deleted from school sign-in.');
     } catch (err) { fail(err); await loadTeam(); }
   };
   useEffect(() => {
@@ -4676,7 +4677,7 @@ if (passwordRecovery) {
                             .map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
                         </select>
                       ) : <span className="class-tag">{roleLabelFor(m.role)}</span>}
-                      {isManagementRole(role) && m.role !== 'owner' && m.userId !== user.userId && <button type="button" className="delete-btn" onClick={() => removeStaff(m)} title="Deactivate staff access"><X size={15}/></button>}
+                      {['owner', 'principal', 'headmaster'].includes(role || '') && m.role !== 'owner' && m.role !== 'parent' && m.userId !== user.userId && <button type="button" className="delete-btn" onClick={() => removeStaff(m)} title="Permanently delete staff account"><Trash2 size={15}/></button>}
                     </div>
                   ))}
                   {team.length === 0 && (
