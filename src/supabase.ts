@@ -1487,7 +1487,8 @@ export const api = {
         if (!userId) throw error;
         const resultId = decodeURIComponent(resultPathMatch[1]);
         const cached = await readOfflineCache<ApiResponse>(offlineCacheKey(userId, '/api/results'));
-        const existing = cached?.data?.items?.find((item: AnyRow) => String(item.id) === resultId);
+        if (!cached?.data?.items) throw new Error('Open the results list while online before editing marks offline.');
+        const existing = cached.data.items.find((item: AnyRow) => String(item.id) === resultId);
         const ca1 = Number(body.ca1), ca2 = Number(body.ca2), exam = Number(body.exam);
         if (![ca1, ca2, exam].every(Number.isFinite) || ca1 < 0 || ca1 > 20 || ca2 < 0 || ca2 > 20 || exam < 0 || exam > 60) throw error;
         const updatedResult = { ...(existing || {}), ...body, id: resultId, ca1, ca2, exam, total: ca1 + ca2 + exam };
