@@ -38,7 +38,7 @@ const validateAttendancePayload = (body: AnyRow): void => {
   const date = String(body.date || '');
   const className = String(body.className || '').trim();
   const entries = body.entries;
-  const validDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(date) &&
+  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date) &&
     (() => { const [y, m, d] = date.split('-').map(Number); const parsed = new Date(Date.UTC(y, m - 1, d)); return parsed.getUTCFullYear() === y && parsed.getUTCMonth() === m - 1 && parsed.getUTCDate() === d; })();
   if (!validDate || !className) throw new Error('Choose a valid attendance date and class.');
   if (!Array.isArray(entries) || entries.length === 0) throw new Error('Attendance cannot be saved without student records.');
