@@ -51,7 +51,20 @@ export default function SchoolFees({ classOptions, role }: { classOptions: strin
 
   const request = useCallback(async (body: Record<string, unknown>) => {
     const { data, error: invokeError } = await supabase.functions.invoke('school-fees', { body });
-    if (invokeError) throw new Error(invokeError.message || 'School Fees request failed.');
+    if (invokeError) {
+      const message = String(invokeError.message || invokeError);
+      const networkFailure = typeof navigator !== 'undefined' && (
+        !navigator.onLine || /failed to fetch|network|load failed|failed to send a request/i.test(message)
+      );
+      if (networkFailure && (body.action === 'record-payment' || body.action === 'void-payment')) {
+        throw new Error(
+          body.action === 'record-payment'
+            ? 'Connection interrupted. The payment status could not be confirmed. Check Payment History before trying again to avoid recording the same payment twice.'
+            : 'Connection interrupted. The receipt status could not be confirmed. Refresh Payment History before trying this action again.'
+        );
+      }
+      throw new Error(message || 'School Fees request failed.');
+    }
     if (data?.error) throw new Error(data.error);
     return data;
   }, []);
