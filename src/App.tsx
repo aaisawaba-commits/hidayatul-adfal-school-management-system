@@ -2131,7 +2131,7 @@ if (passwordRecovery) {
                   </div>
                   <div className="panel-heading" style={{ marginTop: 16 }}>
                     <div><h4>Student report sheet</h4><p>{publicReportSession} · {publicReportTerm}</p></div>
-                    <button type="button" className="primary-btn" disabled={!reportRows.length} onClick={() => printReportElement('print-report', 'Student Academic Report · ' + child.fullName)}><Download size={15} /> Print / Save PDF</button>
+                    <button type="button" className="primary-btn" disabled={!reportRows.length} onClick={() => printReportElement('print-report', 'Student Academic Report · ' + publicPortalResult.student.fullName)}><Download size={15} /> Print / Save PDF</button>
                   </div>
                   {reportRows.length ? (
                     <div className="report-sheet" id="print-report">
@@ -3043,7 +3043,7 @@ if (passwordRecovery) {
                 </div>
                 <div className="panel-heading" id={'parent-results-' + child.id} style={{ marginTop: 18, scrollMarginTop: 90 }}>
                   <div><span className="eyebrow">PUBLISHED ACADEMIC RECORD</span><h4>Student report sheet</h4><p>{parentReportSession} · {parentReportTerm}</p></div>
-                  <button type="button" className="primary-btn" disabled={!child.results?.some((result: any) => result.session === parentReportSession && (result.term || '1st Term') === parentReportTerm)} onClick={() => printReportElement('print-report', 'Student Academic Report · ' + publicPortalResult.student.fullName)}><Download size={15} /> Print / Save PDF</button>
+                  <button type="button" className="primary-btn" disabled={!child.results?.some((result: any) => result.session === parentReportSession && (result.term || '1st Term') === parentReportTerm)} onClick={() => printReportElement('print-report', 'Student Academic Report · ' + child.fullName)}><Download size={15} /> Print / Save PDF</button>
                 </div>
                 {(() => {
                   const rows = (child.results || []).filter((result: any) => result.session === parentReportSession && (result.term || '1st Term') === parentReportTerm);
