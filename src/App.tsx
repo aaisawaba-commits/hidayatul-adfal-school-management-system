@@ -3050,6 +3050,7 @@ if (passwordRecovery) {
                   const rows = (child.results || []).filter((result: any) => result.session === parentReportSession && (result.term || '1st Term') === parentReportTerm);
                   const total = rows.reduce((sum: number, result: any) => sum + Number(result.total || 0), 0);
                   const average = rows.length ? total / rows.length : 0;
+                  const position = Number(child.positions?.[parentReportSession + '|' + parentReportTerm] || 0);
                   return rows.length ? (
                     <div className="report-sheet" id={parentPrintStudentId === child.id ? 'print-report' : undefined}>
                       <div className="report-school-heading">
@@ -3078,6 +3079,7 @@ if (passwordRecovery) {
                       <div className="report-summary">
                         <span><b>Total:</b> {total}</span>
                         <span><b>Average:</b> {average.toFixed(1)}%</span>
+                        <span><b>Position:</b> {position ? position + (position === 1 ? 'st' : position === 2 ? 'nd' : position === 3 ? 'rd' : 'th') : 'Not available'}</span>
                         <span><b>Overall Grade:</b> {gradeFor(average)}</span>
                       </div>
                       <div className="report-remarks">
