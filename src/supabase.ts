@@ -1431,6 +1431,17 @@ export const api = {
   },
 
   async put(path: string, body: AnyRow = {}): Promise<ApiResponse> {
+    const classRenameMatch = path.match(/^\/api\/classes\/([^/]+)$/);
+    if (classRenameMatch) {
+      const oldClassName = decodeURIComponent(classRenameMatch[1]);
+      const newClassName = String(body.newClassName || '').trim();
+      if (!newClassName) throw new Error('Enter a valid new class name.');
+      const { data, error } = await supabase.rpc('school_rename_class', {
+        p_old_class_name: oldClassName,
+        p_new_class_name: newClassName,
+      });
+      return { data: unwrap(data, error) };
+    }
     if (path === '/api/attendance') validateAttendancePayload(body);
     if (/^\/api\/results\/[^/]+$/.test(path)) validateResultMarks(body);
     const studentPathMatch = path.match(/^\/api\/students\/([^/]+)$/);
@@ -1665,6 +1676,12 @@ export const api = {
   async delete(path: string): Promise<ApiResponse> {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       throw new Error('This action needs an internet connection. No changes were made. Reconnect to the internet and try again.');
+    }
+    const classDeleteMatch = path.match(/^\/api\/classes\/([^/]+)$/);
+    if (classDeleteMatch) {
+      const className = decodeURIComponent(classDeleteMatch[1]);
+      const { data, error } = await supabase.rpc('school_delete_class', { p_class_name: className });
+      return { data: unwrap(data, error) };
     }
     try {
       return await onlineApi.delete(path);
