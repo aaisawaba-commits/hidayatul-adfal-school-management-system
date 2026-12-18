@@ -232,6 +232,7 @@ const roleLabelFor = (role: string) => ({
 } as Record<string, string>)[role] || role.replaceAll('_', ' ');
 const staffRoleOptionsFor = (actorRole: string | null) => {
   const allOptions = [
+    ...(actorRole === 'owner' ? [{ value: 'owner', label: 'School Owner' }] : []),
     { value: 'accountant_primary', label: 'Accountant · Primary' },
     { value: 'accountant_junior', label: 'Accountant · Junior' },
     { value: 'accountant_senior', label: 'Accountant · Senior' },
@@ -4677,7 +4678,7 @@ if (passwordRecovery) {
                   <ArrowUpRight size={16} />
                 </button>
                 <p className="form-hint">
-                  A secure invitation email is sent to the address above. The invited staff member must open that email, set a password and sign in with the same email. If Supabase email delivery is unavailable, a manual invitation link will appear here.
+                  A secure invitation email is sent to the address above. The invited staff member must open that email, set a password and sign in with the same email. Only an active School Owner can invite another School Owner.
                 </p>
                 {inviteLink && (
                   <div className="notice-banner">
