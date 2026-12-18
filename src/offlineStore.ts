@@ -155,21 +155,20 @@ export const removeOfflineWrite = async (id: string, userId: string): Promise<vo
 
 export const updateOfflineWrite = async (write: OfflineWrite): Promise<void> => {
   if (!write.userId || !write.id) throw new Error('Offline change is missing its account owner.');
+  const { id, userId, createdAt } = write;
+  const encryptedPayload = await encryptOfflineValue(userId, write);
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(QUEUE_STORE, 'readwrite');
     const store = tx.objectStore(QUEUE_STORE);
-    const request = store.get(write.id);
+    const request = store.get(id);
     request.onsuccess = () => {
-      const existing = request.result as OfflineWrite | undefined;
-      if (existing && existing.userId !== write.userId) {
+      const existing = request.result as { userId?: string } | undefined;
+      if (existing && existing.userId !== userId) {
         tx.abort();
         return;
       }
-      const { id, userId, createdAt } = write;
-      void encryptOfflineValue(userId, write).then(encryptedPayload => {
-        store.put({ id, userId, createdAt, encryptedPayload });
-      }).catch(() => { try { tx.abort(); } catch { /* transaction already finished */ } });
+      store.put({ id, userId, createdAt, encryptedPayload });
     };
     tx.oncomplete = () => { db.close(); resolve(); };
     tx.onerror = () => { db.close(); reject(tx.error || new Error('Could not update the offline change.')); };
@@ -310,25 +309,24 @@ export const restoreOfflineWrites = async (userId: string, value: unknown): Prom
   if (valid.length !== value.length) {
     throw new Error('This backup contains invalid records or belongs to a different account. Nothing was imported.');
   }
+  const encryptedWrites = await Promise.all(valid.map(async write => ({
+    id: write.id, userId, createdAt: write.createdAt,
+    encryptedPayload: await encryptOfflineValue(userId, { ...write, userId }),
+  })));
   const db = await openDb();
   return await new Promise<number>((resolve, reject) => {
     const tx = db.transaction(QUEUE_STORE, 'readwrite');
     const store = tx.objectStore(QUEUE_STORE);
     let restored = 0;
-
-    for (const write of valid) {
+    for (const write of encryptedWrites) {
       const existing = store.get(write.id);
       existing.onsuccess = () => {
         // A backup must never replace a newer pending write already on this device.
         if (existing.result) return;
-        void encryptOfflineValue(userId, { ...write, userId }).then(encryptedPayload => {
-          const add = store.add({ id: write.id, userId, createdAt: write.createdAt, encryptedPayload });
-          add.onsuccess = () => { restored += 1; };
-          add.onerror = () => { try { tx.abort(); } catch { /* transaction already finished */ } };
-        }).catch(() => { try { tx.abort(); } catch { /* transaction already finished */ } });
+        const add = store.add(write);
+        add.onsuccess = () => { restored += 1; };
       };
     }
-
     tx.oncomplete = () => { db.close(); resolve(restored); };
     tx.onerror = () => { db.close(); reject(tx.error || new Error('Could not restore the offline backup.')); };
     tx.onabort = () => { db.close(); reject(tx.error || new Error('Offline backup restore was aborted.')); };
