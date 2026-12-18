@@ -764,7 +764,6 @@ if (path === '/api/team/invite') {
 
   const accessToken = sessionData.session?.access_token;
 
-  console.log('INVITE SESSION:', !!accessToken);
 
   if (!accessToken) {
     throw new Error('Your session has expired. Sign in again.');
