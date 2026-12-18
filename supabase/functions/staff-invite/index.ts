@@ -50,7 +50,10 @@ const redirectTo=appUrl+"/?invite_code="+encodeURIComponent(inviteCode);
     entity_id: String(invite.id),
     details: { role: "owner", email, full_name: fullName }
    });
-   if (auditError) console.error("Owner invitation audit entry could not be saved:", auditError);
+   if (auditError) {
+    console.error("Owner invitation audit entry could not be saved:", auditError);
+    return reply({emailed:true,email,joinUrl:null,auditWarning:true});
+   }
   }
   return reply({emailed:true,email,joinUrl:null});
  }catch(err){console.error("Staff invitation failed:",err);return reply({error:"The invitation could not be sent. Check Supabase email settings and try again."},500);}
