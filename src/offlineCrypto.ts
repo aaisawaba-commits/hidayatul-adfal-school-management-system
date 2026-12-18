@@ -23,7 +23,7 @@ const openKeyDb = (): Promise<IDBDatabase> => new Promise((resolve, reject) => {
   request.onerror = () => reject(request.error || new Error('Could not open secure offline key storage.'));
 });
 
-const getDeviceKey = async (userId: string): Promise<CryptoKey> => {
+const getDeviceKey = async (userId: string, createIfMissing = true): Promise<CryptoKey> => {
   if (!userId) throw new Error('A signed-in account is required for offline encryption.');
   const db = await openKeyDb();
   try {
@@ -34,6 +34,7 @@ const getDeviceKey = async (userId: string): Promise<CryptoKey> => {
       request.onerror = () => reject(request.error || new Error('Could not read the offline encryption key.'));
     });
     if (existing) return existing;
+    if (!createIfMissing) throw new Error('The existing offline encryption key is missing.');
 
     const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
     try {
@@ -81,7 +82,7 @@ export const encryptOfflineValue = async (userId: string, value: unknown): Promi
 
 export const decryptOfflineValue = async <T,>(userId: string, value: EncryptedOfflineValue): Promise<T> => {
   try {
-    const key = await getDeviceKey(userId);
+    const key = await getDeviceKey(userId, false);
     const plaintext = await crypto.subtle.decrypt(
       { name: 'AES-GCM', iv: new Uint8Array(value.iv) },
       key,
