@@ -55,3 +55,10 @@ Thresholds should be tuned against normal school usage to avoid excessive false 
 - Weekly: check GitHub CodeQL and dependency-audit results, plus recent Supabase Auth and Edge Function errors.
 - Monthly: review staff roles, audit-log access, backup availability, and whether log retention is adequate.
 - Immediately: investigate suspected account compromise, unexpected privileged changes, or exposed credentials.
+
+
+## Daily scheduled monitoring
+
+A separate ChatGPT task named **School Security Check** is enabled for the project owner's connected Supabase account. It checks the latest 24 hours of production Auth, Auth Audit, PostgREST, Postgres, and Edge Function logs each day (Africa/Lagos schedule, approximately 08:00). It aggregates patterns and sends a notification when configured investigation thresholds are met. It is read-only and must not change database settings, roles, permissions, or school records.
+
+The scheduled check depends on the Supabase connection and log availability in the ChatGPT account. It is supplementary operational monitoring, not an in-app alerting service, guaranteed 24/7 incident response, or replacement for Supabase-native alerting. If the connection is unavailable, the check should report that monitoring could not be completed. Thresholds are starting points and require human review; a 4xx or RLS denial alone does not prove an attack.
