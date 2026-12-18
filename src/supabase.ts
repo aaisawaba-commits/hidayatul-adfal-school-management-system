@@ -1193,7 +1193,7 @@ const runOfflineSyncQueue = async (isLockValid: () => boolean = () => true): Pro
         if (write.path === '/api/results' && synced.data?.result) {
           const cacheKey = offlineCacheKey(write.userId, '/api/results');
           try {
-            const cached = await readOfflineCache<ApiResponse>(cacheKey);
+            const cached = await readOfflineCache<ApiResponse>(cacheKey, write.userId);
             if (cached?.data?.items) {
               const result = synced.data.result;
               const exists = cached.data.items.some((item: AnyRow) => item.id === result.id);
@@ -1217,7 +1217,7 @@ const runOfflineSyncQueue = async (isLockValid: () => boolean = () => true): Pro
         if (write.path.startsWith('/api/students/')) {
           const cacheKey = offlineCacheKey(write.userId, '/api/students');
           try {
-            const cached = await readOfflineCache<ApiResponse>(cacheKey);
+            const cached = await readOfflineCache<ApiResponse>(cacheKey, write.userId);
             if (cached?.data?.items && synced.data?.student) {
               await writeOfflineCache({
                 key: cacheKey, userId: write.userId,
@@ -1233,7 +1233,7 @@ const runOfflineSyncQueue = async (isLockValid: () => boolean = () => true): Pro
         if (write.path.startsWith('/api/results/') && synced.data?.result) {
           const cacheKey = offlineCacheKey(write.userId, '/api/results');
           try {
-            const cached = await readOfflineCache<ApiResponse>(cacheKey);
+            const cached = await readOfflineCache<ApiResponse>(cacheKey, write.userId);
             if (cached?.data?.items) {
               await writeOfflineCache({
                 key: cacheKey, userId: write.userId,
@@ -1357,7 +1357,7 @@ export const api = {
       const queuedBody = { ...body, localId };
       await enqueueOfflineWrite({ id: 'student-register:' + localId, userId, method: 'POST', path, body: queuedBody, createdAt: Date.now() });
       const cacheKey = offlineCacheKey(userId, '/api/students');
-      const cached = await readOfflineCache<ApiResponse>(cacheKey);
+      const cached = await readOfflineCache<ApiResponse>(cacheKey, userId);
       if (cached?.data?.items) {
         await writeOfflineCache({ key: cacheKey, userId, value: { data: { ...cached.data, items: [student, ...cached.data.items] } }, savedAt: Date.now() });
       }
@@ -1402,7 +1402,7 @@ export const api = {
         };
         await enqueueOfflineWrite({ id: 'student-register:' + localId, userId, method: 'POST', path, body: { ...body, localId }, createdAt: Date.now() });
         const cacheKey = offlineCacheKey(userId, '/api/students');
-        const cached = await readOfflineCache<ApiResponse>(cacheKey);
+        const cached = await readOfflineCache<ApiResponse>(cacheKey, userId);
         if (cached?.data?.items) {
           await writeOfflineCache({ key: cacheKey, userId, value: { data: { ...cached.data, items: [student, ...cached.data.items] } }, savedAt: Date.now() });
         }
@@ -1558,7 +1558,7 @@ export const api = {
         const userId = await currentOfflineUserId();
         if (!userId) throw error;
         const resultId = decodeURIComponent(resultPathMatch[1]);
-        const cached = await readOfflineCache<ApiResponse>(offlineCacheKey(userId, '/api/results'));
+        const cached = await readOfflineCache<ApiResponse>(offlineCacheKey(userId, '/api/results'), userId);
         if (!cached?.data?.items) throw new Error('Open the results list while online before editing marks offline.');
         const existing = cached.data.items.find((item: AnyRow) => String(item.id) === resultId);
         const ca1 = Number(body.ca1), ca2 = Number(body.ca2), exam = Number(body.exam);
@@ -1593,7 +1593,7 @@ export const api = {
         const userId = await currentOfflineUserId();
         if (!userId) throw error;
         const studentId = decodeURIComponent(studentPathMatch[1]);
-        const cached = await readOfflineCache<ApiResponse>(offlineCacheKey(userId, '/api/students'));
+        const cached = await readOfflineCache<ApiResponse>(offlineCacheKey(userId, '/api/students'), userId);
         const existing = cached?.data?.items?.find((item: AnyRow) => item.id === studentId);
         if (!existing) throw new Error('This student is not available in the offline cache. Open the student list while online first.');
         if (studentId.startsWith('offline-student-')) {
@@ -1640,7 +1640,7 @@ export const api = {
       if (!userId) throw error;
       const config = { params: { date: body.date, className: body.className } };
       const key = offlineCacheKey(userId, '/api/attendance', config);
-      const cached = await readOfflineCache<ApiResponse>(key);
+      const cached = await readOfflineCache<ApiResponse>(key, userId);
       await enqueueOfflineWrite({
         id: 'attendance:' + userId + ':' + String(body.date) + ':' + String(body.className),
         userId,
