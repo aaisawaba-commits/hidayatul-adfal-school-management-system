@@ -19,7 +19,6 @@ type ActivityRow = {
 const label = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, char => char.toUpperCase());
 const dateTime = (value: string) => new Date(value).toLocaleString('en-NG', { timeZone: 'Africa/Lagos' });
 const dateKey = (value: string | Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit' }).format(typeof value === 'string' ? new Date(value) : value);
-const valueText = (value: any) => value === null || value === undefined ? '—' : typeof value === 'object' ? JSON.stringify(value) : String(value);
 
 export default function StaffActivityAudit() {
   const [rows, setRows] = useState<ActivityRow[]>([]);
@@ -189,8 +188,6 @@ export default function StaffActivityAudit() {
     { label: 'Class', value: row => row.class_name || '' },
     { label: 'Section', value: row => row.section || '' },
     { label: 'Details', value: row => (row.details?.changed_fields || []).join(', ') },
-    { label: 'Old Values', value: row => JSON.stringify(row.details?.old_values || {}) },
-    { label: 'New Values', value: row => JSON.stringify(row.details?.new_values || {}) },
   ];
 
   return (
@@ -337,18 +334,15 @@ export default function StaffActivityAudit() {
               <td><button type="button" className="quiet-btn" onClick={() => setExpandedId(expandedId === row.id ? null : row.id)}>{expandedId === row.id ? 'Hide' : 'View'}</button></td>
             </tr>{expandedId === row.id && <tr key={row.id + '-details'}><td colSpan={7}>
               <strong>Activity details</strong>
-              <div style={{marginTop:10,overflowX:'auto'}}>
-                <table><thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead>
-                  <tbody>{[...new Set([...Object.keys(row.details?.old_values || {}), ...Object.keys(row.details?.new_values || {})])].map(field => <tr key={field}>
-                    <td><strong>{label(field)}</strong></td>
-                    <td>{valueText(row.details?.old_values?.[field])}</td>
-                    <td>{valueText(row.details?.new_values?.[field])}</td>
-                  </tr>)}
-                  {!Object.keys(row.details?.old_values || {}).length && !Object.keys(row.details?.new_values || {}).length && <tr><td colSpan={3}>No before-and-after values are available for this record. New tracking starts after the database update is applied.</td></tr>}
-                  </tbody>
-                </table>
+              <div style={{marginTop:10}}>
+                <strong>Changed fields</strong>
+                <p className="muted-text" style={{marginTop:6}}>For privacy, this audit view records which fields changed, not the private before-and-after contents.</p>
+                <ul style={{margin:'8px 0',paddingLeft:22}}>
+                  {(row.details?.changed_fields || []).length
+                    ? row.details.changed_fields.map((field: string) => <li key={field}>{label(field)}</li>)
+                    : <li>No field-level details are available for this older record.</li>}
+                </ul>
               </div>
-              <details style={{marginTop:10}}><summary>View raw activity data</summary><pre style={{whiteSpace:'pre-wrap',margin:'8px 0',fontSize:12}}>{JSON.stringify({record_id:row.entity_id,section:row.section,...row.details}, null, 2)}</pre></details>
             </td></tr>}</Fragment>)}{!pageRows.length && <tr><td colSpan={7}>{loading ? 'Loading activity history…' : 'No activity records match these filters.'}</td></tr>}</tbody>
           </table>
         </div>
