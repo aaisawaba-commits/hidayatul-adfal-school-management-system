@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
 
   const { data: student, error: studentError } = await admin
     .from("school_students")
-    .select("id,admission_no,full_name,class_name")
+    .select("id,full_name,class_name")
     .eq("id", studentId)
     .maybeSingle();
 
@@ -74,7 +74,6 @@ Deno.serve(async (req) => {
 REPORT CARD VERIFIED
 
 Student: ${escapeText(student.full_name)}
-Admission No.: ${escapeText(student.admission_no)}
 Class: ${escapeText(student.class_name)}
 Session: ${escapeText(session)}
 Term: ${escapeText(term)}
