@@ -74,7 +74,7 @@ export default function StaffActivityAudit() {
     if (staffFilter && row.actor_name !== staffFilter) return false;
     if (actionFilter && row.action !== actionFilter) return false;
     if (classFilter && row.class_name !== classFilter) return false;
-    const haystack = [row.actor_name, row.action, row.entity_type, row.class_name, row.section, row.details?.subject, row.details?.session, row.details?.term, row.entity_id, ...(row.details?.changed_fields || [])].join(' ').toLowerCase();
+    const haystack = [row.actor_name, row.action, row.entity_type, row.class_name, row.section, row.details?.subject, row.details?.session, row.details?.term, row.details?.staff_name, row.details?.staff_role, row.details?.payroll_month, row.details?.payment_status, row.details?.effective_from, row.entity_id, ...(row.details?.changed_fields || [])].join(' ').toLowerCase();
     return !search.trim() || haystack.includes(search.trim().toLowerCase());
   }), [rows, search, fromDate, toDate, staffFilter, actionFilter, classFilter]);
 
@@ -187,7 +187,7 @@ export default function StaffActivityAudit() {
     { label: 'Record Type', value: row => label(row.entity_type) },
     { label: 'Class', value: row => row.class_name || '' },
     { label: 'Section', value: row => row.section || '' },
-    { label: 'Details', value: row => (row.details?.changed_fields || []).join(', ') },
+    { label: 'Details', value: row => [row.details?.staff_name, row.details?.payroll_month, row.details?.payment_status, ...(row.details?.changed_fields || [])].filter(Boolean).join(', ') },
   ];
 
   return (
@@ -330,10 +330,17 @@ export default function StaffActivityAudit() {
             <tbody>{pageRows.map(row => <Fragment key={row.id}><tr>
               <td>{dateTime(row.created_at)}</td>
               <td>{row.actor_name}</td><td>{label(row.action)}</td><td>{label(row.entity_type)}</td><td>{row.class_name || '—'}</td>
-              <td>{[row.details?.subject,row.details?.session,row.details?.term,(row.details?.changed_fields || []).join(', ')].filter(Boolean).join(' · ') || 'Record change'}</td>
+              <td>{[row.details?.staff_name,row.details?.payroll_month,row.details?.payment_status,row.details?.subject,row.details?.session,row.details?.term,(row.details?.changed_fields || []).join(', ')].filter(Boolean).join(' · ') || 'Record change'}</td>
               <td><button type="button" className="quiet-btn" onClick={() => setExpandedId(expandedId === row.id ? null : row.id)}>{expandedId === row.id ? 'Hide' : 'View'}</button></td>
             </tr>{expandedId === row.id && <tr key={row.id + '-details'}><td colSpan={7}>
               <strong>Activity details</strong>
+              {(row.details?.staff_name || row.details?.payroll_month || row.details?.payment_status || row.details?.effective_from) && <div style={{display:'flex',gap:16,flexWrap:'wrap',marginTop:10}}>
+                {row.details?.staff_name && <span><strong>Staff:</strong> {row.details.staff_name}</span>}
+                {row.details?.staff_role && <span><strong>Role:</strong> {label(row.details.staff_role)}</span>}
+                {row.details?.payroll_month && <span><strong>Payroll month:</strong> {row.details.payroll_month.slice(0,7)}</span>}
+                {row.details?.payment_status && <span><strong>Payment status:</strong> {row.details.payment_status}</span>}
+                {row.details?.effective_from && <span><strong>Effective from:</strong> {row.details.effective_from}</span>}
+              </div>}
               <div style={{marginTop:10}}>
                 <strong>Changed fields</strong>
                 <p className="muted-text" style={{marginTop:6}}>For privacy, this audit view records which fields changed, not the private before-and-after contents.</p>
