@@ -485,8 +485,12 @@ Deno.serve(async (req) => {
           ? await admin.from("school_parent_links").select("parent_user_id,student_id").in("student_id", ids)
           : { data: [], error: null } as any;
         if (linksError) throw linksError;
+        // Section staff should only receive contact details for parents linked
+        // to at least one student in their own section.
+        const sectionParentIds = new Set((links || []).map((link: any) => String(link.parent_user_id)));
+        const sectionParents = (parents || []).filter((parent: any) => sectionParentIds.has(String(parent.id)));
         return reply({
-          parents: (parents || []).map((p: any) => ({ userId: p.id, fullName: p.full_name || "", email: p.email || "", phone: p.phone || "", phoneLogin: String(p.email || "").toLowerCase().endsWith("@parents.hidayatuladfal.school"), isActive: p.is_active === true })),
+          parents: sectionParents.map((p: any) => ({ userId: p.id, fullName: p.full_name || "", email: p.email || "", phone: p.phone || "", phoneLogin: String(p.email || "").toLowerCase().endsWith("@parents.hidayatuladfal.school"), isActive: p.is_active === true })),
           students, links: links || [],
         });
       }
