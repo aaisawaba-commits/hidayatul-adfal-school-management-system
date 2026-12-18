@@ -16,8 +16,11 @@ const normalizeNigeriaPhone = (value: string) => {
   return "+" + digits;
 };
 const parentLoginEmail = (phone: string) => "parent-" + phone.replace(/\D/g, "") + "@parents.hidayatuladfal.school";
-const sha256Hex = async (value: string) => {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+const hmacSha256Hex = async (value: string, secret: string) => {
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+  );
+  const digest = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest)).map(v => v.toString(16).padStart(2, "0")).join("");
 };
 const clientIpForRateLimit = (req: Request) =>
@@ -78,7 +81,7 @@ Deno.serve(async (req) => {
       }
       const clientIp = clientIpForRateLimit(req);
       if (!clientIp) return reply({ error: "Request protection is temporarily unavailable. Please try again shortly." }, 503);
-      const ipHash = await sha256Hex(clientIp);
+      const ipHash = await hmacSha256Hex(clientIp, serviceKey);
       const { data: requestAllowed, error: rateLimitError } = await admin.rpc(
         "school_check_public_request_rate_limit",
         { p_ip_hash: ipHash },
