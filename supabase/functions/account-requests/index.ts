@@ -16,6 +16,13 @@ const normalizeNigeriaPhone = (value: string) => {
   return "+" + digits;
 };
 const parentLoginEmail = (phone: string) => "parent-" + phone.replace(/\D/g, "") + "@parents.hidayatuladfal.school";
+const sha256Hex = async (value: string) => {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest)).map(v => v.toString(16).padStart(2, "0")).join("");
+};
+const clientIpForRateLimit = (req: Request) =>
+  (req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") ||
+    req.headers.get("x-forwarded-for")?.split(",")[0] || "").trim().slice(0, 100);
 const isStrongParentPin = (value: string) => /^\d{8}$/.test(value) && new Set(value).size >= 4 && value !== "12345678" && value !== "87654321";
 const sectionForClass = (value: string) => {
   const name = value.trim().toLowerCase();
@@ -69,6 +76,21 @@ Deno.serve(async (req) => {
           !["primary", "junior", "senior", "all"].includes(requestedSection)) {
         return reply({ error: "Enter a valid name, email address, account type and school section." }, 400);
       }
+      const clientIp = clientIpForRateLimit(req);
+      if (!clientIp) return reply({ error: "Request protection is temporarily unavailable. Please try again shortly." }, 503);
+      const ipHash = await sha256Hex(clientIp);
+      const { data: requestAllowed, error: rateLimitError } = await admin.rpc(
+        "school_check_public_request_rate_limit",
+        { p_ip_hash: ipHash },
+      );
+      if (rateLimitError) {
+        console.error("Public account request rate limit failed:", rateLimitError);
+        return reply({ error: "Request protection is temporarily unavailable. Please try again shortly." }, 503);
+      }
+      if (requestAllowed !== true) {
+        return reply({ error: "Too many account requests have been submitted from this network. Please try again in about an hour." }, 429);
+      }
+
       const { data: existingProfile, error: profileError } = await admin.from("profiles")
         .select("id,role,is_active").ilike("email", email).maybeSingle();
       if (profileError) return reply({ error: "The account status could not be checked. Please try again." }, 500);
