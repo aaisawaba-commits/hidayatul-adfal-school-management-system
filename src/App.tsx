@@ -1665,6 +1665,7 @@ if (passwordRecovery) {
       const { data } = await api.post('/api/team/invite', inviteForm);
       setInviteForm({ fullName: '', email: '', role: 'teacher' });
       if (data.emailed) {
+        if (data.auditWarning) setErrorText('Invitation email was sent, but its audit entry could not be saved. Please ask the School Owner to apply the audit append-permission migration before inviting another Owner.');
         flash('Invitation email sent to ' + data.email + '.');
       } else {
         setErrorText(data.deliveryError || 'Email could not be sent. Share the secure link manually.');
