@@ -28,11 +28,14 @@ const openBackupDb = (): Promise<IDBDatabase> => new Promise((resolve, reject) =
 });
 
 export const listLocalBackups = async (userId: string): Promise<LocalBackup[]> => {
+  if (!userId) return [];
   const db = await openBackupDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, 'readonly');
     const request = tx.objectStore(STORE).index('userId').getAll(userId);
-    request.onsuccess = () => resolve((request.result as LocalBackup[]).sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+    request.onsuccess = () => resolve((request.result as LocalBackup[])
+      .filter(item => item.userId === userId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
     request.onerror = () => reject(request.error || new Error('Could not read local backups.'));
     tx.oncomplete = () => db.close();
     tx.onerror = () => { db.close(); reject(tx.error || new Error('Could not read local backups.')); };
@@ -45,6 +48,7 @@ export const getLatestLocalBackup = async (userId: string): Promise<LocalBackup 
 };
 
 export const saveLocalBackup = async (userId: string, payload: any): Promise<void> => {
+  if (!userId) throw new Error('A signed-in account is required to save a local backup.');
   const createdAt = new Date().toISOString();
   const record: LocalBackup = {
     id: userId + ':' + createdAt.slice(0, 10),
