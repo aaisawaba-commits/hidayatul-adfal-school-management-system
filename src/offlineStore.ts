@@ -82,30 +82,69 @@ export const getOfflineCacheSummary = async (userId: string): Promise<OfflineCac
   return { count: records.length, latestSavedAt: records.reduce((latest, record) => Math.max(latest, record.savedAt || 0), 0) || null };
 };
 
-export const readOfflineCache = async <T,>(key: string): Promise<T | null> => {
+export const readOfflineCache = async <T,>(key: string, userId: string): Promise<T | null> => {
+  if (!userId || !key.startsWith(userId + ':')) return null;
   const record = await withStore<CacheRecord | undefined>(CACHE_STORE, 'readonly', store => store.get(key));
-  return record ? record.value as T : null;
+  return record && record.userId === userId && record.key.startsWith(userId + ':')
+    ? record.value as T
+    : null;
 };
 
 export const writeOfflineCache = async (record: CacheRecord): Promise<void> => {
+  if (!record.userId || !record.key.startsWith(record.userId + ':')) {
+    throw new Error('Offline cache ownership could not be verified.');
+  }
   await withStore(CACHE_STORE, 'readwrite', store => store.put(record));
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('school-offline-cache-updated', { detail: { userId: record.userId } }));
 };
 
 export const enqueueOfflineWrite = async (write: OfflineWrite): Promise<void> => {
+  if (!write.userId || !write.id) throw new Error('Offline change is missing its account owner.');
   await withStore(QUEUE_STORE, 'readwrite', store => store.put(write));
 };
 
 export const listOfflineWrites = async (userId: string): Promise<OfflineWrite[]> => {
-  return await withStore<OfflineWrite[]>(QUEUE_STORE, 'readonly', store => store.index('userId').getAll(userId));
+  if (!userId) return [];
+  const records = await withStore<OfflineWrite[]>(QUEUE_STORE, 'readonly', store => store.index('userId').getAll(userId));
+  return records.filter(record => record.userId === userId);
 };
 
-export const removeOfflineWrite = async (id: string): Promise<void> => {
-  await withStore(QUEUE_STORE, 'readwrite', store => store.delete(id));
+export const removeOfflineWrite = async (id: string, userId: string): Promise<void> => {
+  if (!id || !userId) return;
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(QUEUE_STORE, 'readwrite');
+    const store = tx.objectStore(QUEUE_STORE);
+    const request = store.get(id);
+    request.onsuccess = () => {
+      const record = request.result as OfflineWrite | undefined;
+      if (record?.userId === userId) store.delete(id);
+    };
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onerror = () => { db.close(); reject(tx.error || new Error('Could not remove the synced offline change.')); };
+    tx.onabort = () => { db.close(); reject(tx.error || new Error('Removing the offline change was cancelled.')); };
+  });
 };
 
 export const updateOfflineWrite = async (write: OfflineWrite): Promise<void> => {
-  await withStore(QUEUE_STORE, 'readwrite', store => store.put(write));
+  if (!write.userId || !write.id) throw new Error('Offline change is missing its account owner.');
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(QUEUE_STORE, 'readwrite');
+    const store = tx.objectStore(QUEUE_STORE);
+    const request = store.get(write.id);
+    request.onsuccess = () => {
+      const existing = request.result as OfflineWrite | undefined;
+      if (existing && existing.userId !== write.userId) {
+        tx.abort();
+        return;
+      }
+      store.put(write);
+    };
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onerror = () => { db.close(); reject(tx.error || new Error('Could not update the offline change.')); };
+    tx.onabort = () => { db.close(); reject(tx.error || new Error('Offline change ownership check failed.')); };
+  });
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('school-offline-sync-progress'));
 };
 
