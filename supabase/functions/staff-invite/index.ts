@@ -24,7 +24,8 @@ Deno.serve(async req=>{
   const ranks:Record<string,number>={owner:100,principal:95,headmaster:90,principal_junior:85,principal_senior:85,headmaster_primary:85,exam_officer_primary:70,exam_officer_junior:70,exam_officer:70,admission_officer_primary:60,admission_officer_junior:60,admission_officer_senior:60,accountant:75,accountant_primary:75,accountant_junior:75,accountant_senior:75,teacher:10};
   if(!email.includes("@")||!fullName||!ranks[role]) return reply({error:"Enter the staff member’s full name, a valid email address and an access level."},400);
   const actorRole=String(actor.role||""), actorSection=mgmt(actorRole), global=["owner","principal","headmaster"].includes(actorRole);
-  if((!global&&!actorSection)||ranks[actorRole]<=ranks[role]) return reply({error:"Your role does not have permission to invite this access level."},403);
+  const canInviteAnotherOwner = actorRole === "owner" && role === "owner";
+  if((!global&&!actorSection)||(ranks[actorRole]<=ranks[role]&&!canInviteAnotherOwner)) return reply({error:"Your role does not have permission to invite this access level."},403);
   if(actorSection&&role!=="teacher"&&(mgmt(role)||admission(role)||exam(role)||accountant(role))!==actorSection) return reply({error:"You can invite only staff for your own school section."},403);
   const inviteCode=crypto.randomUUID().replaceAll("-","")+crypto.randomUUID().replaceAll("-","");
   const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(inviteCode));
@@ -40,6 +41,19 @@ const redirectTo=appUrl+"/?invite_code="+encodeURIComponent(inviteCode);
    if(/already registered|already exists|user already/i.test(msg)) return reply({error:"This email already has a Supabase account. Ask the staff member to sign in or use password recovery."},409);
    const deliveryError=/email.*not authorized|email_address_not_authorized/i.test(msg)?"Supabase’s default email service blocks addresses outside your project team. Configure Custom SMTP.":/rate limit|too many requests|over_email_send_rate_limit|429/i.test(msg)?"Supabase’s default email limit has been reached. Configure Custom SMTP.":"Supabase could not deliver the invitation email. Check the project's SMTP settings.";
    return reply({emailed:false,email,deliveryError,joinUrl:null});
+  }
+  if (role === "owner") {
+   const { error: auditError } = await admin.from("school_activity_audit_logs").insert({
+    actor_id: auth.user.id,
+    action: "staff_owner_invited",
+    entity_type: "staff_invitation",
+    entity_id: String(invite.id),
+    details: { role: "owner", email, full_name: fullName }
+   });
+   if (auditError) {
+    console.error("Owner invitation audit entry could not be saved:", auditError);
+    return reply({emailed:true,email,joinUrl:null,auditWarning:true});
+   }
   }
   return reply({emailed:true,email,joinUrl:null});
  }catch(err){console.error("Staff invitation failed:",err);return reply({error:"The invitation could not be sent. Check Supabase email settings and try again."},500);}
