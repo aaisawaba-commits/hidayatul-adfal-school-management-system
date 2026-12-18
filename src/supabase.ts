@@ -1674,14 +1674,14 @@ export const api = {
   },
 
   async delete(path: string): Promise<ApiResponse> {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      throw new Error('This action needs an internet connection. No changes were made. Reconnect to the internet and try again.');
+    }
     const classDeleteMatch = path.match(/^\/api\/classes\/([^/]+)$/);
     if (classDeleteMatch) {
       const className = decodeURIComponent(classDeleteMatch[1]);
       const { data, error } = await supabase.rpc('school_delete_class', { p_class_name: className });
       return { data: unwrap(data, error) };
-    }
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      throw new Error('This action needs an internet connection. No changes were made. Reconnect to the internet and try again.');
     }
     try {
       return await onlineApi.delete(path);
