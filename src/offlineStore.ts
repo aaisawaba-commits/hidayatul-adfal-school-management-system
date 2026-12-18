@@ -1,3 +1,4 @@
+import { decryptOfflineValue, encryptOfflineValue, isEncryptedOfflineValue } from './offlineCrypto';
 type CacheRecord = { key: string; userId: string; value: unknown; savedAt: number };
 export type OfflineWrite = {
   id: string;
@@ -84,29 +85,55 @@ export const getOfflineCacheSummary = async (userId: string): Promise<OfflineCac
 
 export const readOfflineCache = async <T,>(key: string, userId: string): Promise<T | null> => {
   if (!userId || !key.startsWith(userId + ':')) return null;
-  const record = await withStore<CacheRecord | undefined>(CACHE_STORE, 'readonly', store => store.get(key));
-  return record && record.userId === userId && record.key.startsWith(userId + ':')
-    ? record.value as T
-    : null;
+  const record = await withStore<any>(CACHE_STORE, 'readonly', store => store.get(key));
+  if (!record || record.userId !== userId || !record.key.startsWith(userId + ':')) return null;
+  if (isEncryptedOfflineValue(record.encryptedValue)) {
+    return await decryptOfflineValue<T>(userId, record.encryptedValue);
+  }
+  // One-time, non-destructive migration of legacy plaintext cache records.
+  const value = record.value as T;
+  const encryptedValue = await encryptOfflineValue(userId, value);
+  await withStore(CACHE_STORE, 'readwrite', store => store.put({
+    key: record.key, userId, savedAt: record.savedAt || Date.now(), encryptedValue,
+  }));
+  return value;
 };
 
 export const writeOfflineCache = async (record: CacheRecord): Promise<void> => {
   if (!record.userId || !record.key.startsWith(record.userId + ':')) {
     throw new Error('Offline cache ownership could not be verified.');
   }
-  await withStore(CACHE_STORE, 'readwrite', store => store.put(record));
+  const encryptedValue = await encryptOfflineValue(record.userId, record.value);
+  await withStore(CACHE_STORE, 'readwrite', store => store.put({
+    key: record.key, userId: record.userId, savedAt: record.savedAt, encryptedValue,
+  }));
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('school-offline-cache-updated', { detail: { userId: record.userId } }));
 };
 
 export const enqueueOfflineWrite = async (write: OfflineWrite): Promise<void> => {
   if (!write.userId || !write.id) throw new Error('Offline change is missing its account owner.');
-  await withStore(QUEUE_STORE, 'readwrite', store => store.put(write));
+  const { id, userId, createdAt } = write;
+  const encryptedPayload = await encryptOfflineValue(userId, write);
+  await withStore(QUEUE_STORE, 'readwrite', store => store.put({ id, userId, createdAt, encryptedPayload }));
 };
 
 export const listOfflineWrites = async (userId: string): Promise<OfflineWrite[]> => {
   if (!userId) return [];
-  const records = await withStore<OfflineWrite[]>(QUEUE_STORE, 'readonly', store => store.index('userId').getAll(userId));
-  return records.filter(record => record.userId === userId);
+  const records = await withStore<any[]>(QUEUE_STORE, 'readonly', store => store.index('userId').getAll(userId));
+  const result: OfflineWrite[] = [];
+  for (const record of records.filter(item => item.userId === userId)) {
+    if (isEncryptedOfflineValue(record.encryptedPayload)) {
+      result.push(await decryptOfflineValue<OfflineWrite>(userId, record.encryptedPayload));
+    } else {
+      // Preserve pending writes and migrate them in place; never discard queue entries.
+      const legacy = record as OfflineWrite;
+      const { id, userId: owner, createdAt } = legacy;
+      const encryptedPayload = await encryptOfflineValue(userId, legacy);
+      await withStore(QUEUE_STORE, 'readwrite', store => store.put({ id, userId: owner, createdAt, encryptedPayload }));
+      result.push(legacy);
+    }
+  }
+  return result;
 };
 
 export const removeOfflineWrite = async (id: string, userId: string): Promise<void> => {
@@ -139,7 +166,10 @@ export const updateOfflineWrite = async (write: OfflineWrite): Promise<void> => 
         tx.abort();
         return;
       }
-      store.put(write);
+      const { id, userId, createdAt } = write;
+      void encryptOfflineValue(userId, write).then(encryptedPayload => {
+        store.put({ id, userId, createdAt, encryptedPayload });
+      }).catch(() => { try { tx.abort(); } catch { /* transaction already finished */ } });
     };
     tx.oncomplete = () => { db.close(); resolve(); };
     tx.onerror = () => { db.close(); reject(tx.error || new Error('Could not update the offline change.')); };
@@ -291,8 +321,11 @@ export const restoreOfflineWrites = async (userId: string, value: unknown): Prom
       existing.onsuccess = () => {
         // A backup must never replace a newer pending write already on this device.
         if (existing.result) return;
-        const add = store.add({ ...write, userId });
-        add.onsuccess = () => { restored += 1; };
+        void encryptOfflineValue(userId, { ...write, userId }).then(encryptedPayload => {
+          const add = store.add({ id: write.id, userId, createdAt: write.createdAt, encryptedPayload });
+          add.onsuccess = () => { restored += 1; };
+          add.onerror = () => { try { tx.abort(); } catch { /* transaction already finished */ } };
+        }).catch(() => { try { tx.abort(); } catch { /* transaction already finished */ } });
       };
     }
 
