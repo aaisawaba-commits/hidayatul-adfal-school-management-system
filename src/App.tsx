@@ -1750,6 +1750,36 @@ if (passwordRecovery) {
   const loadAssignments = async () => { const { data } = await api.get('/api/assignments'); setAssignments(data.assignments || []); };
   const loadMessages = async () => { const { data } = await api.get('/api/messages'); setMessages(data.messages || []); };
   const addClass = async (e: React.FormEvent) => { e.preventDefault(); const { data } = await api.post('/api/classes', { className: newClass }); setClassList(prev => [...prev, data.className]); setNewClass(''); flash('Class added successfully.'); };
+  const renameClass = async (className: string) => {
+    if (role !== 'owner') return;
+    const nextName = window.prompt('Enter the new name for ' + className + ':', className)?.trim();
+    if (!nextName || nextName === className) return;
+    if (!window.confirm('Rename ' + className + ' to ' + nextName + '? Current student, result, attendance, assignment and fee records will keep their data under the new class name.')) return;
+    setBusy(true);
+    try {
+      await api.put('/api/classes/' + encodeURIComponent(className), { newClassName: nextName });
+      setClassList(previous => previous.map(item => item === className ? nextName : item).sort((x, y) => x.localeCompare(y)));
+      setAssignments(previous => previous.map(item => item.className === className ? { ...item, className: nextName } : item));
+      setAssignmentForm(previous => ({ ...previous, className: previous.className === className ? nextName : previous.className }));
+      flash('Class renamed successfully. Existing records were preserved.');
+    } catch (err) { fail(err); }
+    finally { setBusy(false); }
+  };
+  const deleteClass = async (className: string) => {
+    if (role !== 'owner') return;
+    if (!window.confirm('Delete class ' + className + '? This is allowed only when no students, results, attendance, assignments or fee records use it.')) return;
+    const confirmation = window.prompt('Type DELETE to confirm removal of ' + className + ':');
+    if (confirmation !== 'DELETE') return;
+    setBusy(true);
+    try {
+      await api.delete('/api/classes/' + encodeURIComponent(className));
+      setClassList(previous => previous.filter(item => item !== className));
+      await loadAssignments();
+      setAssignmentForm(previous => ({ ...previous, className: previous.className === className ? '' : previous.className }));
+      flash('Class deleted successfully.');
+    } catch (err) { fail(err); }
+    finally { setBusy(false); }
+  };
   const saveAssignment = async (e: React.FormEvent) => { e.preventDefault(); const { data } = await api.post('/api/assignments', assignmentForm);
       await loadAssignments();
       flash(data.replaced ? 'Teacher changed for this class/subject.' : 'Teacher assignment saved.'); };
@@ -4238,7 +4268,7 @@ if (passwordRecovery) {
             </div>
           </section>
         )}
-        {tab === 'classes' && ( <section className="page-content"><div className="section-intro"><div><span className="eyebrow">CLASSROOM ORGANISATION</span><h2>Classes & teacher assignments</h2><p>Create classes and link teachers to their classes or subjects.</p></div></div><div className="team-layout"><form className="panel form-panel" onSubmit={addClass}><h3>Add a class</h3><Field label="Class name"><input required value={newClass} onChange={e=>setNewClass(e.target.value)} placeholder="e.g. JS4 or Primary 7" /></Field><button className="primary-btn full-btn">Add class <Plus size={16}/></button><div className="class-list">{classList.map(c=><span className="class-tag" key={c}>{c}</span>)}</div></form><form className="panel form-panel" onSubmit={saveAssignment}><h3>Assign a teacher</h3><Field label="Choose teacher"><select required value={assignmentForm.userId} onChange={e=>{const m=team.find(x=>x.userId===e.target.value);setAssignmentForm({...assignmentForm,userId:e.target.value,email:m?.email||''});}}><option value="">Select a staff member</option>{team.filter(m=>m.role==='teacher').map(m=><option key={m.userId} value={m.userId}>{m.name||m.email} · {m.email}</option>)}</select></Field><Field label="Teacher email"><input type="email" value={assignmentForm.email} onChange={e=>setAssignmentForm({...assignmentForm,email:e.target.value})}/></Field><Field label="Class"><select value={assignmentForm.className} onChange={e=>setAssignmentForm({...assignmentForm,className:e.target.value})}>{classList.map(c=><option key={c}>{c}</option>)}</select></Field><Field label="Assignment type"><select value={assignmentForm.kind} onChange={e=>setAssignmentForm({...assignmentForm,kind:e.target.value})}><option value="class">Class teacher</option><option value="subject">Subject teacher</option></select></Field>{assignmentForm.kind==='subject' && <Field label="Subject"><input required value={assignmentForm.subject} onChange={e=>setAssignmentForm({...assignmentForm,subject:e.target.value})}/></Field>}<button className="primary-btn full-btn">Save assignment</button></form></div><div className="panel table-panel"><h3>Current assignments</h3>{assignments.map((x,i)=><div className="assignment-row" key={x.id||i}><span>{x.email||x.userId} — {x.kind==='class'?'Class teacher':'Subject teacher'} — {x.className} {x.subject}</span><button type="button" className="delete-btn" onClick={()=>removeAssignment(x)} title="Remove assignment"><X size={15}/></button></div>)}</div></section> )}
+        {tab === 'classes' && ( <section className="page-content"><div className="section-intro"><div><span className="eyebrow">CLASSROOM ORGANISATION</span><h2>Classes & teacher assignments</h2><p>Create classes and link teachers to their classes or subjects.</p></div></div><div className="team-layout"><form className="panel form-panel" onSubmit={addClass}><h3>Add a class</h3><Field label="Class name"><input required value={newClass} onChange={e=>setNewClass(e.target.value)} placeholder="e.g. JS4 or Primary 7" /></Field><button className="primary-btn full-btn">Add class <Plus size={16}/></button><div className="class-list">{classList.map(c=><span className="class-tag" key={c}>{c}{role === 'owner' && <span className="class-actions"><button type="button" className="quiet-btn" disabled={busy} onClick={() => void renameClass(c)} title={'Rename ' + c}>Rename</button><button type="button" className="delete-btn" disabled={busy} onClick={() => void deleteClass(c)} title={'Delete ' + c}><Trash2 size={14}/></button></span>}</span>)}</div></form><form className="panel form-panel" onSubmit={saveAssignment}><h3>Assign a teacher</h3><Field label="Choose teacher"><select required value={assignmentForm.userId} onChange={e=>{const m=team.find(x=>x.userId===e.target.value);setAssignmentForm({...assignmentForm,userId:e.target.value,email:m?.email||''});}}><option value="">Select a staff member</option>{team.filter(m=>m.role==='teacher').map(m=><option key={m.userId} value={m.userId}>{m.name||m.email} · {m.email}</option>)}</select></Field><Field label="Teacher email"><input type="email" value={assignmentForm.email} onChange={e=>setAssignmentForm({...assignmentForm,email:e.target.value})}/></Field><Field label="Class"><select value={assignmentForm.className} onChange={e=>setAssignmentForm({...assignmentForm,className:e.target.value})}>{classList.map(c=><option key={c}>{c}</option>)}</select></Field><Field label="Assignment type"><select value={assignmentForm.kind} onChange={e=>setAssignmentForm({...assignmentForm,kind:e.target.value})}><option value="class">Class teacher</option><option value="subject">Subject teacher</option></select></Field>{assignmentForm.kind==='subject' && <Field label="Subject"><input required value={assignmentForm.subject} onChange={e=>setAssignmentForm({...assignmentForm,subject:e.target.value})}/></Field>}<button className="primary-btn full-btn">Save assignment</button></form></div><div className="panel table-panel"><h3>Current assignments</h3>{assignments.map((x,i)=><div className="assignment-row" key={x.id||i}><span>{x.email||x.userId} — {x.kind==='class'?'Class teacher':'Subject teacher'} — {x.className} {x.subject}</span><button type="button" className="delete-btn" onClick={()=>removeAssignment(x)} title="Remove assignment"><X size={15}/></button></div>)}</div></section> )}
         {tab === 'score-deletion' && scoreDeletionRoles.includes(role || '') && (
           <section className="page-content">
             <div className="section-intro">
