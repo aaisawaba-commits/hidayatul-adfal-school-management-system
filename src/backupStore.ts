@@ -1,3 +1,4 @@
+import { decryptOfflineValue, encryptOfflineValue, isEncryptedOfflineValue } from './offlineCrypto';
 type LocalBackup = {
   id: string;
   userId: string;
@@ -30,16 +31,36 @@ const openBackupDb = (): Promise<IDBDatabase> => new Promise((resolve, reject) =
 export const listLocalBackups = async (userId: string): Promise<LocalBackup[]> => {
   if (!userId) return [];
   const db = await openBackupDb();
-  return new Promise((resolve, reject) => {
+  const raw = await new Promise<any[]>((resolve, reject) => {
     const tx = db.transaction(STORE, 'readonly');
     const request = tx.objectStore(STORE).index('userId').getAll(userId);
-    request.onsuccess = () => resolve((request.result as LocalBackup[])
-      .filter(item => item.userId === userId)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+    request.onsuccess = () => resolve((request.result as any[]).filter(item => item.userId === userId));
     request.onerror = () => reject(request.error || new Error('Could not read local backups.'));
     tx.oncomplete = () => db.close();
     tx.onerror = () => { db.close(); reject(tx.error || new Error('Could not read local backups.')); };
   });
+  const backups: LocalBackup[] = [];
+  for (const item of raw) {
+    if (isEncryptedOfflineValue(item.encryptedPayload)) {
+      backups.push({
+        id: item.id, userId: item.userId, createdAt: item.createdAt,
+        payload: await decryptOfflineValue(userId, item.encryptedPayload),
+      });
+    } else {
+      // Migrate existing local backups in place without deleting their payload.
+      const encryptedPayload = await encryptOfflineValue(userId, item.payload);
+      const migrationDb = await openBackupDb();
+      await new Promise<void>((resolve, reject) => {
+        const tx = migrationDb.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).put({ id: item.id, userId, createdAt: item.createdAt, encryptedPayload });
+        tx.oncomplete = () => { migrationDb.close(); resolve(); };
+        tx.onerror = () => { migrationDb.close(); reject(tx.error || new Error('Could not protect an existing local backup.')); };
+        tx.onabort = () => { migrationDb.close(); reject(tx.error || new Error('Local backup protection was cancelled.')); };
+      });
+      backups.push({ id: item.id, userId, createdAt: item.createdAt, payload: item.payload });
+    }
+  }
+  return backups.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 };
 
 export const getLatestLocalBackup = async (userId: string): Promise<LocalBackup | null> => {
@@ -50,16 +71,12 @@ export const getLatestLocalBackup = async (userId: string): Promise<LocalBackup 
 export const saveLocalBackup = async (userId: string, payload: any): Promise<void> => {
   if (!userId) throw new Error('A signed-in account is required to save a local backup.');
   const createdAt = new Date().toISOString();
-  const record: LocalBackup = {
-    id: userId + ':' + createdAt.slice(0, 10),
-    userId,
-    createdAt,
-    payload,
-  };
+  const id = userId + ':' + createdAt.slice(0, 10);
+  const encryptedPayload = await encryptOfflineValue(userId, payload);
   const db = await openBackupDb();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).put(record);
+    tx.objectStore(STORE).put({ id, userId, createdAt, encryptedPayload });
     tx.oncomplete = () => { db.close(); resolve(); };
     tx.onerror = () => { db.close(); reject(tx.error || new Error('Could not save local backup.')); };
     tx.onabort = () => { db.close(); reject(tx.error || new Error('Local backup save was cancelled.')); };
